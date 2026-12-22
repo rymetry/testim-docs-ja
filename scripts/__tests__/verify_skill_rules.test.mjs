@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   isCliFailure,
+  readServerUrl,
   resolvePwArgs,
   unexpectedErrors,
 } from '../../.claude/skills/verify-testim-docs-ja/scripts/rules.mjs';
@@ -70,8 +71,20 @@ describe('unexpectedErrors', () => {
     assert.match(errors[0], /missing\.png/);
   });
 
+  it('reports that older errors may be lost when the browser drops messages', () => {
+    assert.equal(unexpectedErrors({ ...page, messageCount: 199 }).length, 0);
+    assert.equal(unexpectedErrors({ ...page, messageCount: 200 }).length, 1);
+  });
+
   it('reports an expected 404 that did not happen', () => {
+    const asset = { ...DOCUMENT_404, url: `${BASE}/images/missing.png` };
+    const otherDocumentError = { ...DOCUMENT_404, text: 'logged by the page' };
+
     assert.equal(unexpectedErrors(page, { expect404: true }).length, 1);
+    for (const error of [asset, otherDocumentError]) {
+      const errors = unexpectedErrors({ ...page, consoleErrors: [error] }, { expect404: true });
+      assert.equal(errors.length, 2);
+    }
   });
 });
 
@@ -83,16 +96,39 @@ describe('resolvePwArgs', () => {
     });
     assert.deepEqual(resolvePwArgs(['--raw', 'goto', '/docs/a'], BASE), {
       command: 'goto',
-      args: ['--raw', 'goto', `${BASE}/docs/a`],
+      args: ['goto', `${BASE}/docs/a`, '--raw'],
     });
   });
 
-  it('leaves other commands untouched', () => {
-    const args = ['--raw', 'eval', '() => "/docs/a"'];
-    assert.deepEqual(resolvePwArgs(args, BASE), { command: 'eval', args });
+  it('keeps an output flag from hiding the command behind a boolean value', () => {
+    const { args } = resolvePwArgs(['--raw', 'true', 'kill-all'], BASE);
+
+    assert.equal(args[0], 'true');
   });
 
-  for (const command of ['open', 'attach', 'close', 'close-all', 'kill-all', 'install-browser']) {
+  it('leaves a leading slash alone outside goto', () => {
+    assert.deepEqual(resolvePwArgs(['type', '/docs/a'], BASE).args, ['type', '/docs/a']);
+  });
+
+  it('leaves the arguments of other commands untouched', () => {
+    assert.deepEqual(resolvePwArgs(['eval', '() => "/docs/a"', 'e1'], BASE), {
+      command: 'eval',
+      args: ['eval', '() => "/docs/a"', 'e1'],
+    });
+  });
+
+  for (const command of [
+    'open',
+    'attach',
+    'detach',
+    'close',
+    'close-all',
+    'kill-all',
+    'delete-data',
+    'install',
+    'install-browser',
+    'show',
+  ]) {
     it(`rejects ${command}, also behind an output flag`, () => {
       assert.throws(() => resolvePwArgs([command], BASE));
       assert.throws(() => resolvePwArgs(['--raw', command], BASE));
@@ -143,5 +179,26 @@ describe('isCliFailure', () => {
 
   it('treats a non-zero exit as a failure', () => {
     assert.equal(isCliFailure({ status: 1, stdout: '' }), true);
+  });
+});
+
+describe('readServerUrl', () => {
+  const ready =
+    '{"message":" astro  v7.4.14 ready in 26 ms\\n┃ Local    http://127.0.0.1:4333/","level":"info"}\n';
+
+  it('reads the URL that the server itself listens on', () => {
+    assert.equal(readServerUrl(ready), 'http://127.0.0.1:4333');
+    assert.equal(
+      readServerUrl('\u001b[2m┃\u001b[22m Local    \u001b[36mhttp://127.0.0.1:4334/\u001b[39m\n'),
+      'http://127.0.0.1:4334'
+    );
+  });
+
+  it('ignores the URL of another server that Astro mentions first', () => {
+    const notice =
+      'Starting a new dev server alongside the one already running at http://127.0.0.1:4390/ (pid 1).\n';
+
+    assert.equal(readServerUrl(notice), null);
+    assert.equal(readServerUrl(notice + ready), 'http://127.0.0.1:4333');
   });
 });
