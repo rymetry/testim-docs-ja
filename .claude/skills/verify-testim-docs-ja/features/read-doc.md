@@ -68,18 +68,23 @@ v proof read-doc anchor
 ```
 
 - **編集したページを確認する。** `PAGE` を編集したファイルの slug（`src/content/docs/` からの相対パス、
-  拡張子なし）に変える。記法の漏れ、画像の欠落、モバイル幅でのはみ出しがない。
+  拡張子なし）に、`PHRASE` を編集で加えた語句に変える。編集後の語句が表示され、記法の漏れ、画像の欠落、
+  モバイル幅でのはみ出しがない。
 
 ```bash
 PAGE=overview/testim-overview
+PHRASE='主に 3 つのユースケースに対応しています'
 v pw goto "/docs/$PAGE"
+v expect "document.querySelector('main').innerText.includes('$PHRASE')"
 v expect "document.querySelector('main h1') !== null && document.querySelector('nav [aria-current=page]') !== null"
 v expect "/(^|\n):::/.test(document.querySelector('main').innerText) === false && document.querySelector('main').innerText.includes('{#') === false"
 v expect "[...document.querySelectorAll('.docs-prose img')].every((image) => image.complete && image.naturalWidth > 0)"
-v pw screenshot --full-page
+v pw hover "main >> text=$PHRASE >> nth=0"
+v proof read-doc edited-page
 v pw resize 390 844
 v expect "document.documentElement.scrollWidth <= innerWidth"
-v proof read-doc edited-page
+v pw hover "main >> text=$PHRASE >> nth=0"
+v proof read-doc edited-page-mobile
 v pw resize 1440 900
 ```
 
@@ -92,5 +97,7 @@ v pw resize 1440 900
 - 目次の青い強調はマウスのホバーで、現在位置を示すものではない。
 - 目次は `##` と `###` だけを載せる。`hideToc: true` のページ（変更履歴）には目次がない。
 - 見出し ID は日本語のまま。`location.hash` は `decodeURIComponent` してから比べる。
-- `v pw screenshot --full-page` は `raw/` に保存される。
-- preview では編集が反映されない。表示が古いときは `doctor` を実行する。
+- `PHRASE` は 1 つの段落に収まる、引用符やリンクを含まない語句にする。編集前からある語句では、
+  古い表示を見ていても成功してしまう。
+- dev では保存から反映まで数秒かかる。`PHRASE` の `expect` が反映を待つので、省略しない。
+- preview には編集が反映されず、`proof` が失敗する。`cleanup` → `launch` でビルドし直す。

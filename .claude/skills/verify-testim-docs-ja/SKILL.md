@@ -20,18 +20,18 @@ V=.claude/skills/verify-testim-docs-ja/scripts/verify.mjs
 
 シェル変数は Bash ツールの呼び出しをまたいで残らない。呼び出しごとに定義する。
 
-| コマンド                          | 役割                                                                       |
-| --------------------------------- | -------------------------------------------------------------------------- |
-| `$V launch [--mode preview\|dev]` | ビルド（必要時のみ）、サーバー起動、readiness 確認、ブラウザー起動         |
-| `$V doctor`                       | 読み取り専用の健全性チェック。1 つでも NG なら exit 1                      |
-| `$V pw <args>`                    | Playwright 同梱の `playwright cli` を自分のセッションで実行                |
-| `$V expect "<JS 式>"`             | ページ内で式が真になるまで最大 5 秒待つ。`PASS` / `FAIL`（exit 1）         |
-| `$V get <path>`                   | リダイレクトを追わない GET。status・location・セキュリティヘッダーを表示   |
-| `$V proof <feature> <label>`      | スクリーンショット、ARIA ツリー、URL・commit・コンソールエラーを同時に保存 |
-| `$V cleanup`                      | この run のブラウザーとサーバーだけを停止。証跡は残す                      |
+| コマンド                          | 役割                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------ |
+| `$V launch [--mode preview\|dev]` | ビルド（必要時のみ）、サーバー起動、readiness 確認、ブラウザー起動       |
+| `$V doctor`                       | 読み取り専用の健全性チェック。1 つでも NG なら exit 1                    |
+| `$V pw <args>`                    | Playwright 同梱の `playwright cli` を自分のセッションで実行              |
+| `$V expect "<JS 式>"`             | ページ内の式が `true` になるまで最大 5 秒待つ。`PASS` / `FAIL`（exit 1） |
+| `$V get <path>`                   | リダイレクトを追わない GET。status・location・セキュリティヘッダーを表示 |
+| `$V proof <feature> <label>`      | 画面、ARIA ツリー、URL、commit を保存。ページのエラーがあれば exit 1     |
+| `$V cleanup`                      | この run のブラウザーとサーバーだけを停止。証跡は残す                    |
 
 `--as=<session>` を先頭に付けると（例: `$V --as=search pw ...`）、独立したブラウザーを使う。
-未使用の名前なら自動で開く。
+セッションは `pw goto` で開く。開いていないセッションへのほかの操作は失敗する。
 
 ## Launch
 
@@ -62,7 +62,7 @@ $V launch --mode dev     # astro dev
 - preview は `dist/` が現在のソースと一致していればビルドを省く。ビルドは約 40 秒。
 - preview は起動後の編集を反映しない。編集したら `cleanup` → `launch`。
 - ビルドは `astro build` のみで型チェックをしない。型は `npm run check` で別に確認する。
-- 既定 port は 4331（`--port` で変更可）。使用中なら Astro が黙って次の port に移るので、
+- 既定 port は 4331（`--port` で変更可）。使用中なら Astro が次の port に移るので、
   URL は必ず READY 行から読む。
 
 ### 並走
@@ -78,8 +78,8 @@ $V launch --mode dev     # astro dev
 $V doctor
 ```
 
-挙動がおかしいと思ったら、原因を探る前に実行する。プロセス、ロック、port の所有者、
-代表ページ、検索インデックスの件数、`dist/` の鮮度、commit、ブラウザーを調べる。
+挙動がおかしいと思ったら、原因を探る前に実行する。起動したサーバー、代表ページ、
+検索インデックスの件数、`dist/` の鮮度、ブラウザーを調べる。
 NG が出たインスタンスの結果は証拠にしない。`cleanup` → `launch` でやり直す。
 
 ## Drive
@@ -99,11 +99,13 @@ $V expect "location.pathname === '/docs/administration/api-access'"
 ```
 
 - 対象は role と日本語の accessible name で指定する。CSS クラスや座標は最後の手段。
-- 状態の確認は `expect` で行う。固定 sleep は使わない。
+- 状態の確認は `expect` で行う。固定 sleep は使わない。式の値は `true` でなければならないので、
+  要素の有無は `!== null` のように比較で書く。
+- 「ない」ことの `expect` は、その前に「ある」ことを `expect` で確かめる。
 - `playwright cli` を直接呼ばない。操作に失敗しても exit 0 を返すため、失敗を見落とす。
   `$V pw` は失敗を exit 1 に変換し、操作と出力を transcript に記録する。
 - 利用できる操作の一覧は `npx playwright cli --help`。
-- 機能ごとの手順は独立しているので、`--as` でセッションを分ければ並列に実行できる。
+- `pw` の出力に出る `Console: 1 errors` は、遮断した計測の通信。合否は `proof` が判定する。
 
 ## Evidence
 
@@ -121,8 +123,10 @@ $V expect "location.pathname === '/docs/administration/api-access'"
 - 利用者と同じ経路で操作する。`eval` で状態を書き換えたり、遷移先を直接開いて代用しない。
 - 操作と、その結果の状態の両方を残す。最後の画面だけでは足りない。
 - 画面に加えて URL・フォーカス・HTTP status など、見た目以外の結果も `expect` / `get` で確かめる。
-- `proof` のコンソールエラーが 0 件である（404 ページの 1 件だけは正常）。
-- PNG は自分で開いて見る。`expect` は重なりや崩れを検出しない。
+- `proof` が成功している。前回の `proof` 以降に起きたコンソールエラーと未捕捉の例外が 1 件でもあるか、
+  `dist/` が現在のソースより古ければ失敗する。404 ページだけは `--expect-404` を付ける。
+- PNG は自分で開いて見る。`expect` は重なりや崩れを検出しない。dev の PNG には画面下に Astro の
+  開発ツールバーが写る。
 - 機能ファイルに入口が複数あれば全部通す。通せなかった入口は、試したコマンドと理由を報告する。
 
 外部通信で止めているのは Google Tag Manager / Analytics だけ。本番の計測に検証アクセスを
@@ -135,8 +139,9 @@ $V expect "location.pathname === '/docs/administration/api-access'"
 $V cleanup
 ```
 
-- 失敗した run の後も必ず実行する。launch 自体が途中で失敗した場合は自動で片付く。
-- 止めるのは、記録した pid とこの run のセッションだけ。`pkill`、`close-all`、`kill-all` は使わない。
+- 失敗した run の後も必ず実行する。launch 自体が途中で失敗した場合は自動で片付く。launch を
+  強制終了した場合も、`cleanup` が残りを片付ける。
+- 止めるのは、この run が起動したサーバーとブラウザーだけ。`pkill`、`close-all`、`kill-all` は使わない。
 - 証跡は消えない。`dist/` も次回の launch のために残す。
 - worktree を削除すると証跡も消える。残したいものは先に取り出す。
 

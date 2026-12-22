@@ -5,7 +5,7 @@
 ## Sub-features
 
 - `search-open`: 3 つの入口から検索ダイアログを開く。
-- `search-close`: Escape で閉じ、フォーカスを検索ボタンへ戻す。
+- `search-close`: Escape と×ボタンで閉じ、フォーカスを検索ボタンへ戻す。
 - `search-match`: 一致したページと見出しを、件数と強調表示付きで並べる。
 - `search-filter`: カテゴリで絞り込む。
 - `search-keyboard`: 矢印キーと Enter だけで結果を選ぶ。
@@ -42,6 +42,14 @@ v expect "document.activeElement?.getAttribute('aria-label') === '検索クエ�
 
 ```bash
 v pw press Escape
+v expect "document.querySelector('[role=dialog]') === null && document.activeElement?.getAttribute('aria-label') === '検索'"
+```
+
+- **×ボタンで閉じる。** 結果は Escape と同じ。
+
+```bash
+v pw click "getByRole('button', { name: '検索' })"
+v pw click "getByRole('button', { name: '検索を閉じる' })"
 v expect "document.querySelector('[role=dialog]') === null && document.activeElement?.getAttribute('aria-label') === '検索'"
 ```
 
@@ -94,20 +102,26 @@ v pw press Enter
 v expect "location.pathname === '/docs/administration/api-access' && document.querySelector('main h1').innerText === 'Testim REST API'"
 ```
 
-- **見出しの結果を開く。** URL に見出しの hash が付き、その見出しが画面内に入る。
+- **見出しの結果を開く。** 別のページから開くと、ダイアログが消え、URL に見出しの hash が付き、
+  その見出しが固定ヘッダーの下、画面内に入る。
 
 ```bash
+v pw goto /docs/overview/testim-overview
 v pw press Control+k
 v pw fill "getByRole('combobox', { name: '検索クエリ' })" "API キーの使用"
 v pw click "getByRole('option', { name: 'Testim REST API # API キーの使用' })"
-v expect "decodeURIComponent(location.hash) === '#api-キーの使用'"
-v expect "(() => { const top = document.getElementById('api-キーの使用').getBoundingClientRect().top; return top >= 0 && top < innerHeight; })()"
+v expect "location.pathname === '/docs/administration/api-access' && decodeURIComponent(location.hash) === '#api-キーの使用'"
+v expect "document.querySelector('[role=dialog]') === null"
+v expect "(() => { const top = document.getElementById('api-キーの使用').getBoundingClientRect().top; return top >= document.querySelector('header').getBoundingClientRect().bottom && top < innerHeight; })()"
 v proof search heading-result
 ```
 
 ## Gotchas
 
 - ダイアログを開いている間、検索ボタンは DOM から消える。ボタンを押し直す前に閉じる。
+- 既知の不具合が 2 件あり、手順に含めていない。直したら手順に加える。
+  - 背景をクリックしても、ヘッダーの範囲以外では閉じない。
+  - 表示中のページの見出しを結果から開くと、ダイアログが閉じずに見出しを覆う。
 - 検索対象は title・description・keywords と見出しだけ。本文の語では一致しないので、本文を編集しても
   結果は変わらない。
 - あいまい一致が効くため、短い語や実在語に近い語では 0 件にならない。0 件の確認には `zzzzqqqq` を使う。
