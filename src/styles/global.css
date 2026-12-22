@@ -282,6 +282,10 @@
     word-break: break-word;
     overflow-wrap: anywhere;
   }
+  .docs-prose table td:first-child > code {
+    word-break: normal;
+    overflow-wrap: normal;
+  }
 
   /* 汎用テーブル幅（列数ごとのレイアウト） */
   .docs-prose .md-table-2cols th:nth-child(1),
