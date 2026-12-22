@@ -3,7 +3,7 @@ title: 変更履歴
 description: Testim の新機能、改善、廃止予定をまとめた変更履歴です。
 category: Changelog
 order: 501
-updated: '2025-06-01'
+updated: '2026-12-14'
 sourceUrl: 'https://docs.tricentis.com/testim/content/overview/changelog.htm'
 hideToc: true
 keywords:
@@ -14,6 +14,12 @@ keywords:
 ---
 
 Testim の最新情報をご覧ください。
+
+### CLI からのプロジェクト管理
+
+**追加** — 2026 年 12 月
+
+Testim コマンドラインインターフェース（CLI）で、テストの実行に加えて、プロジェクトとテストを管理できるようになりました。パイプラインやスクリプトから、ブランチ、テスト、スイート、テストプラン、実行、結果、モバイルアプリを操作できます。詳細については、[CLI からプロジェクトを管理する](/docs/cli/manage-projects-from-the-cli)を参照してください。
 
 ### Sealights test stage integration
 

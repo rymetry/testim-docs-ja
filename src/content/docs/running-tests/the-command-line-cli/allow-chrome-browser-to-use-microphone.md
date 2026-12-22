@@ -1,8 +1,8 @@
 ---
 title: Chrome ブラウザでマイクを使用する
 description: Chrome でテストを実行する際に、モックマイクを有効にして音声入力をシミュレートするための CLI フラグ設定方法を説明します。
-category: テスト実行
-order: 6003
+category: Testim CLI
+order: 13006
 updated: '2025-09-22'
 sourceUrl: 'https://docs.tricentis.com/testim/content/running-tests/the-command-line-cli/allow-chrome-browser-to-use-microphone.htm'
 keywords:

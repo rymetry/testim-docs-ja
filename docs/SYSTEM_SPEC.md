@@ -2,7 +2,7 @@
 
 ## 概要
 
-Testim Help Documentation (docs.tricentis.com/testim) の日本語ローカライズサイト。全 288 ページを翻訳済み。
+Testim Help Documentation (docs.tricentis.com/testim) の日本語ローカライズサイト。全 290 ページを翻訳済み。
 
 | 項目           | 値                                                                 |
 | -------------- | ------------------------------------------------------------------ |
@@ -60,7 +60,7 @@ Vercel deploy
 | -------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `docs/GLOSSARY.md`         | 3-tier 用語集 (Tier A: 固有名詞, B: UI label, C: 一般 IT 用語)。`testim_parity.glossary_mask` が参照 |
 | `docs/INVARIANT_TOKENS.md` | 23 種の invariant token pattern 定義。正規表現で英語維持 token をマスク                              |
-| `docs/SIDEBAR_URLS.md`     | 全 288 URL のマスターリスト。カテゴリ・ページ順序の single source of truth                           |
+| `docs/SIDEBAR_URLS.md`     | 全 290 URL のマスターリスト。カテゴリ・ページ順序の single source of truth                           |
 
 ### フォント配信 (Noto Sans JP)
 
@@ -245,7 +245,7 @@ EN 上流欠陥を JA 側に伝搬させない抑制は以下の 2 mechanism の
 | 5   | `PARITY_GUIDE.md`       | パリティ保全、2-mechanism 設計、gate matrix    | 運用   |
 | 6   | `GLOSSARY.md`           | 3-tier 用語分類 (runtime データ)               | データ |
 | 7   | `INVARIANT_TOKENS.md`   | 23 種 invariant token pattern (runtime データ) | データ |
-| 8   | `SIDEBAR_URLS.md`       | マスターページリスト、288 URL                  | データ |
+| 8   | `SIDEBAR_URLS.md`       | マスターページリスト、290 URL                  | データ |
 | 9   | `DOCS_DATE_TRACKING.md` | snapshot ベース変更検知、diff 分類、CI フロー  | 仕様   |
 | 10  | `WRITING_FEATURES.md`   | Markdown 拡張機能リファレンス                  | 参照   |
 | 11  | `UPSTREAM_DEFECTS.md`   | 上流欠陥レジストリ (UD-001..UD-027)            | 運用   |

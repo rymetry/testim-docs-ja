@@ -44,8 +44,11 @@ export default defineConfig({
       warnOnAmbiguous: shouldLogConfigWarnings,
       warnOnMissing: shouldLogConfigWarnings,
     }),
+    '/docs/ai-data-usage-policy': '/docs/overview/testim-overview/use-ai-in-with-testim',
     '/docs/applitools-integration': '/docs/integrations/visual-validation',
     '/docs/changelog': '/docs/overview/changelog',
+    '/docs/overview/testim-overview/use-ai-in-with-testim/ai-data-usage-policy':
+      '/docs/overview/testim-overview/use-ai-in-with-testim',
     '/docs/integrations/grid-management/browserstack-integration-1':
       '/docs/integrations/grid-management/browserstack-integration',
     '/docs/integrations/grid-management/browserstack-integration-copy':

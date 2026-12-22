@@ -3,7 +3,7 @@ title: テストステータス
 description: どのテストに作業が必要かを管理するためにテストにステータスを追加します
 category: TestOps
 order: 15003
-updated: '2025-11-02'
+updated: '2026-12-14'
 sourceUrl: 'https://docs.tricentis.com/testim/content/testops/testops-management/test-status.htm'
 keywords:
   - テストステータス
@@ -32,7 +32,7 @@ keywords:
 :::
 
 :::warning{title="注意"}
-この機能を使用するには、CLI のバージョンを最低 v3.135.0 にアップグレードする必要があります。CLI のインストールについては[コマンドライン CLI](/docs/running-tests/the-command-line-cli#cli-インストール)をお読みください。
+この機能を使用するには、CLI のバージョンを最低 v3.135.0 にアップグレードする必要があります。インストール方法については、[CLI のインストール](/docs/cli/install-the-cli)をお読みください。
 :::
 
 ## テストステータス
@@ -198,7 +198,7 @@ keywords:
 ### CLI 実行
 
 - **失敗した Evaluating テスト**は、CLI 実行サマリーに FAILED-EVALUATING として表示されます。
-- **失敗した Evaluating テスト**は、実行 XML レポートに新しいステータス「failure-evaluating」として追加されます。CLI XML レポートの詳細については、[コマンドライン CLI](/docs/running-tests/the-command-line-cli#その他の一般的なパラメーター)をご覧ください。
+- **失敗した Evaluating テスト**は、実行 XML レポートに新しいステータス「failure-evaluating」として追加されます。CLI XML レポートの詳細については、[コマンドライン CLI](/docs/running-tests/the-command-line-cli#一般的なパラメーター)をご覧ください。
 - **Quarantine テスト**は、実行 XML に「Skipped」フラグ付きで追加されます。
 
 :::note

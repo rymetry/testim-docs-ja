@@ -1,0 +1,453 @@
+
+                                        <h1>Manage projects from the CLI</h1>
+                                        <p>The <span class="mc-variable General.ProductName variable">Testim</span> command line interface (CLI) lets you <a href="cli-overview.htm">manage your test project from a terminal</a>. Your CI pipeline, script, or AI&#160;agent can work with branches, tests, suites, test plans, executions, results, and mobile apps for you.</p>
+                                        <p>This topic lists every project management command and shows you how to use it.</p>
+                                        <h2><a name="before-you-start"></a>Before you start</h2>
+                                        <p>You need the following before you run a project management command:</p>
+                                        <ul>
+                                            <li>
+                                                <p><span class="mc-variable General.ProductName variable">Testim</span> CLI version 4.194.5 or later. Check out <a href="install-the-cli.htm">Install the CLI</a> to install or update it to the latest version.</p>
+                                            </li>
+                                            <li>
+                                                <p>A plan that includes API access. This feature is only available with our professional plan. Check out <a href="https://www.testim.io/pricing/">our pricing</a> to learn more.</p>
+                                            </li>
+                                            <li>
+                                                <p>The same access token and project ID you use to <a href="../running-tests/the-command-line-cli/index.htm">run tests from the CLI</a>.</p>
+                                            </li>
+                                        </ul>
+                                        <h2><a name="run-a-management-command"></a>Run a project management command</h2>
+                                        <p>Every project management command follows the same pattern:</p>
+                                        <div class="codeSnippet"><a class="codeSnippetCopyButton" role="button" href="javascript:void(0);">Copy</a>
+                                            <div class="codeSnippetBody"><pre><code>testim --token "&lt;YOUR ACCESS TOKEN&gt;" --project "&lt;YOUR PROJECT ID&gt;" &lt;management command&gt;</code></pre>
+                                            </div>
+                                        </div>
+                                        <p>If you omit <span class="FileOrFilePath">--token</span> and <span class="FileOrFilePath">--project</span>, the CLI uses the project you signed in to with <span class="FileOrFilePath">testim login</span>.</p>
+                                        <p>Keep the following rules in mind:</p>
+                                        <ul>
+                                            <li>
+                                                <p>Run one management command at a time. If you pass two, the CLI stops before it calls <span class="mc-variable General.ProductName variable">Testim</span>.</p>
+                                            </li>
+                                            <li>
+                                                <p>Don't combine a project management command with <a href="../running-tests/the-command-line-cli/index.htm">test-run flags</a> such as <span class="FileOrFilePath">--grid</span> or <span class="FileOrFilePath">--label</span>. The CLI rejects the combination before it calls <span class="mc-variable General.ProductName variable">Testim</span>.</p>
+                                            </li>
+                                            <li>
+                                                <p>Limit your project management requests to 5 per second per project. Above that limit, commands fail with a 429 error.</p>
+                                            </li>
+                                            <li>
+                                                <p>Add <span class="FileOrFilePath">--json</span> to get machine-readable output instead of a table.</p>
+                                            </li>
+                                            <li>
+                                                <p>Add <span class="FileOrFilePath">--branch</span> to target a branch.</p>
+                                            </li>
+                                        </ul>
+                                        <p>The CLI exits with <span class="FileOrFilePath">0</span> when a command succeeds and a non-zero code when it fails. Error messages never include your token.</p>
+                                        <h3><a name="commands-that-always-return-json"></a>Commands that always return JSON</h3>
+                                        <p>Most commands print a table, and <span class="FileOrFilePath">--json</span> switches them to JSON. The following commands return JSON whether or not you pass <span class="FileOrFilePath">--json</span>:</p>
+                                        <ul>
+                                            <li>
+                                                <p><span class="FileOrFilePath">--get-test</span>
+                                                </p>
+                                            </li>
+                                            <li>
+                                                <p><span class="FileOrFilePath">--get-execution</span>
+                                                </p>
+                                            </li>
+                                            <li>
+                                                <p><span class="FileOrFilePath">--get-test-result</span>
+                                                </p>
+                                            </li>
+                                            <li>
+                                                <p><span class="FileOrFilePath">--get-last-passing-result</span>
+                                                </p>
+                                            </li>
+                                        </ul>
+                                        <p>The CLI prints a short banner before the JSON output. When you parse the output, skip everything before the first <span class="FileOrFilePath">{</span> or <span class="FileOrFilePath">[</span>.</p>
+                                        <h2><a name="get-project-information"></a>Get project information</h2>
+                                        <p>Use this command to get basic details about your project.</p>
+                                        <table style="width: 100%;mc-table-style: url('../resources/stylesheets/tables.css');" class="TableStyle-Table_new" cellspacing="0">
+                                            <col class="TableStyle-Table_new-Column-Column1" />
+                                            <col class="TableStyle-Table_new-Column-Column2" />
+                                            <thead>
+                                                <tr class="TableStyle-Table_new-Head-Header1">
+                                                    <th class="TableStyle-Table_new-HeadE-Column1-Header1">
+                                                        <p class="tableHeader">Command</p>
+                                                    </th>
+                                                    <th class="TableStyle-Table_new-HeadD-Column2-Header1">
+                                                        <p class="tableHeader">What it does</p>
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyB-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--get-project-info</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyA-Column2-Body1">
+                                                        <p class="tableBody">Returns the project ID, name, and type.</p>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                        <h2><a name="manage-branches"></a>Manage branches</h2>
+                                        <p>Use these commands to work with branches from a pipeline. For example, your pipeline can create a branch for a new feature, run the tests on it, and merge it back when the feature ships.</p>
+                                        <table style="width: 100%;mc-table-style: url('../resources/stylesheets/tables.css');" class="TableStyle-Table_new" cellspacing="0">
+                                            <col class="TableStyle-Table_new-Column-Column1" />
+                                            <col class="TableStyle-Table_new-Column-Column2" />
+                                            <thead>
+                                                <tr class="TableStyle-Table_new-Head-Header1">
+                                                    <th class="TableStyle-Table_new-HeadE-Column1-Header1">
+                                                        <p class="tableHeader">Command</p>
+                                                    </th>
+                                                    <th class="TableStyle-Table_new-HeadD-Column2-Header1">
+                                                        <p class="tableHeader">What it does</p>
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--list-branches</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body1">
+                                                        <p class="tableBody">Lists the active branches in your project.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body2">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body2">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--create-branch &lt;name&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body2">
+                                                        <p class="tableBody">Creates a branch from a source branch. Add <span class="FileOrFilePath">--from-branch &lt;branch&gt;</span> to name the source branch.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--merge-branch</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body1">
+                                                        <p class="tableBody">Merges a source branch into a target branch. Add <span class="FileOrFilePath">--source-branch &lt;branch&gt;</span> and <span class="FileOrFilePath">--target-branch &lt;branch&gt;</span> to name the branches. Add <span class="FileOrFilePath">--force-merge</span> to merge even if the branches conflict or the merge has no approval.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body2">
+                                                    <td class="TableStyle-Table_new-BodyB-Column1-Body2">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--delete-branch &lt;name&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyA-Column2-Body2">
+                                                        <p class="tableBody">Archives a branch. Add <span class="FileOrFilePath">--force-delete</span> to archive the branch even if the branches conflict or the merge has no approval.</p>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                        <p>For example, pass this to list your branches as JSON:</p>
+                                        <div class="codeSnippet"><a class="codeSnippetCopyButton" role="button" href="javascript:void(0);">Copy</a>
+                                            <div class="codeSnippetBody"><pre><code>testim --token "&lt;YOUR ACCESS TOKEN&gt;" --project "&lt;YOUR PROJECT ID&gt;" --list-branches --json</code></pre>
+                                            </div>
+                                        </div>
+                                        <h2><a name="manage-tests"></a>Manage tests</h2>
+                                        <p>Use these commands to find tests and change their status. For example, quarantine a flaky test straight from your pipeline.</p>
+                                        <table style="width: 100%;mc-table-style: url('../resources/stylesheets/tables.css');" class="TableStyle-Table_new" cellspacing="0">
+                                            <col class="TableStyle-Table_new-Column-Column1" />
+                                            <col class="TableStyle-Table_new-Column-Column2" />
+                                            <thead>
+                                                <tr class="TableStyle-Table_new-Head-Header1">
+                                                    <th class="TableStyle-Table_new-HeadE-Column1-Header1">
+                                                        <p class="tableHeader">Command</p>
+                                                    </th>
+                                                    <th class="TableStyle-Table_new-HeadD-Column2-Header1">
+                                                        <p class="tableHeader">What it does</p>
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--list-tests</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body1">
+                                                        <p class="tableBody">Lists the tests on a branch with their IDs, labels, and status.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body2">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body2">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--get-test &lt;testId&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body2">
+                                                        <p class="tableBody">Returns the stored record for one test, including its steps. Add <span class="FileOrFilePath">--revision &lt;revisionId&gt;</span> to return a past revision instead. This is read-only: it doesn't change the revision used for runs.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--list-test-revisions &lt;testId&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body1">
+                                                        <p class="tableBody">Lists the 25 newest revisions of the test on the master branch, or on the branch you pass with <span class="FileOrFilePath">--branch</span>.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body2">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body2">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--search-tests &lt;name&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body2">
+                                                        <p class="tableBody">Finds tests by exact name. The match isn't case-sensitive. Add <span class="FileOrFilePath">--branch</span> to search a branch other than <span class="FileOrFilePath">master</span>.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyB-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--set-test-status &lt;testId&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyA-Column2-Body1">
+                                                        <p class="tableBody">Sets a test's status. Add <span class="FileOrFilePath">--test-status</span> with <span class="FileOrFilePath">active</span>, <span class="FileOrFilePath">draft</span>, <span class="FileOrFilePath">evaluating</span>, or <span class="FileOrFilePath">quarantine</span> to pass the new status.</p>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                        <p>For example, pass this to find a test by name on a feature branch:</p>
+                                        <div class="codeSnippet"><a class="codeSnippetCopyButton" role="button" href="javascript:void(0);">Copy</a>
+                                            <div class="codeSnippetBody"><pre><code>testim --token "&lt;YOUR ACCESS TOKEN&gt;" --project "&lt;YOUR PROJECT ID&gt;" --search-tests "login_to_app" --branch "my-feature"</code></pre>
+                                            </div>
+                                        </div>
+                                        <h2><a name="find-suites-and-test-plans"></a>Find suites and test plans</h2>
+                                        <p>Use these commands to find suites and test plans. You can't create or delete them from the CLI.</p>
+                                        <table style="width: 100%;mc-table-style: url('../resources/stylesheets/tables.css');" class="TableStyle-Table_new" cellspacing="0">
+                                            <col class="TableStyle-Table_new-Column-Column1" />
+                                            <col class="TableStyle-Table_new-Column-Column2" />
+                                            <thead>
+                                                <tr class="TableStyle-Table_new-Head-Header1">
+                                                    <th class="TableStyle-Table_new-HeadE-Column1-Header1">
+                                                        <p class="tableHeader">Command</p>
+                                                    </th>
+                                                    <th class="TableStyle-Table_new-HeadD-Column2-Header1">
+                                                        <p class="tableHeader">What it does</p>
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--list-suites</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body1">
+                                                        <p class="tableBody">Lists the suites on a branch.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body2">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body2">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--search-suites &lt;name&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body2">
+                                                        <p class="tableBody">Finds suites by name. Add <span class="FileOrFilePath">--branch</span> to search a branch other than <span class="FileOrFilePath">master</span>.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyB-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--search-test-plans &lt;name&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyA-Column2-Body1">
+                                                        <p class="tableBody">Finds test plans by name. A name is required.</p>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                        <h2><a name="manage-executions-and-results"></a>Manage executions and results</h2>
+                                        <p>Use these commands to triage a failed test run. List your recent test executions, fetch the one that failed, then read the result of the test that failed inside it.</p>
+                                        <table style="width: 100%;mc-table-style: url('../resources/stylesheets/tables.css');" class="TableStyle-Table_new" cellspacing="0">
+                                            <col class="TableStyle-Table_new-Column-Column1" />
+                                            <col class="TableStyle-Table_new-Column-Column2" />
+                                            <thead>
+                                                <tr class="TableStyle-Table_new-Head-Header1">
+                                                    <th class="TableStyle-Table_new-HeadE-Column1-Header1">
+                                                        <p class="tableHeader">Command</p>
+                                                    </th>
+                                                    <th class="TableStyle-Table_new-HeadD-Column2-Header1">
+                                                        <p class="tableHeader">What it does</p>
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--get-execution &lt;executionId&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body1">
+                                                        <p class="tableBody">Returns one test execution with every test in it. Failed tests include their error.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body2">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body2">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--get-test-result &lt;resultId&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body2">
+                                                        <p class="tableBody">Returns one test result, including its step results. Add <span class="FileOrFilePath">--run-params</span> to include run parameters. The result includes <span class="FileOrFilePath">revisionId</span>, the test revision that ran. Pass it to <span class="FileOrFilePath">--get-test --revision</span>.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--get-last-passing-result &lt;testId&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body1">
+                                                        <p class="tableBody">Returns the newest passing result of the test on the branch, or <span class="FileOrFilePath">{ "testResult": null }</span> if it never passed. Add <span class="FileOrFilePath">--branch</span> for a branch other than <span class="FileOrFilePath">master</span>.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body2">
+                                                    <td class="TableStyle-Table_new-BodyB-Column1-Body2">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--list-executions</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyA-Column2-Body2">
+                                                        <p class="tableBody">Lists test executions.</p>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                        <p>Use these flags to filter the list that <span class="FileOrFilePath">--list-executions</span> returns:</p>
+                                        <table style="width: 100%;mc-table-style: url('../resources/stylesheets/tables.css');" class="TableStyle-Table_new" cellspacing="0">
+                                            <col class="TableStyle-Table_new-Column-Column1" />
+                                            <col class="TableStyle-Table_new-Column-Column2" />
+                                            <thead>
+                                                <tr class="TableStyle-Table_new-Head-Header1">
+                                                    <th class="TableStyle-Table_new-HeadE-Column1-Header1">
+                                                        <p class="tableHeader">Flag</p>
+                                                    </th>
+                                                    <th class="TableStyle-Table_new-HeadD-Column2-Header1">
+                                                        <p class="tableHeader">What it does</p>
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--from-date &lt;date&gt;</span>, <span class="FileOrFilePath">--to-date &lt;date&gt;</span></p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body1">
+                                                        <p class="tableBody">Sets a date range. Use the format <span class="FileOrFilePath">YYYY-MM-DD</span> or <span class="FileOrFilePath">YYYY-MM-DDTHH:mm:ss</span>.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body2">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body2">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--exec-status &lt;status&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body2">
+                                                        <p class="tableBody">Filters by execution status. The flag is <span class="FileOrFilePath">--exec-status</span>, not <span class="FileOrFilePath">--status</span>.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--name &lt;name&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body1">
+                                                        <p class="tableBody">Filters by execution name. Add <span class="FileOrFilePath">--strict-name-search</span> for an exact match.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body2">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body2">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--browser &lt;browser&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body2">
+                                                        <p class="tableBody">Filters by browser.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--result-label &lt;label&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body1">
+                                                        <p class="tableBody">Filters by result label.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body2">
+                                                    <td class="TableStyle-Table_new-BodyB-Column1-Body2">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--branch &lt;branch&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyA-Column2-Body2">
+                                                        <p class="tableBody">Filters by branch.</p>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                        <p>Both <span class="FileOrFilePath">--list-executions</span> and <span class="FileOrFilePath">--get-execution</span> return one page at a time. Control the page with <span class="FileOrFilePath">--page</span> and <span class="FileOrFilePath">--page-size</span>. The page size defaults to 200 and can't exceed 500.</p>
+                                        <p>For example, pass this to get the first 50 executions:</p>
+                                        <div class="codeSnippet"><a class="codeSnippetCopyButton" role="button" href="javascript:void(0);">Copy</a>
+                                            <div class="codeSnippetBody"><pre><code>testim --token "&lt;YOUR ACCESS TOKEN&gt;" --project "&lt;YOUR PROJECT ID&gt;" --list-executions --page 0 --page-size 50</code></pre>
+                                            </div>
+                                        </div>
+                                        <h2><a name="manage-mobile-apps"></a>Manage mobile apps</h2>
+                                        <p>These commands only work in native Android and iOS projects. Use them to manage the app library for mobile tests. For example, upload a new build before you trigger a mobile test run.</p>
+                                        <table style="width: 100%;mc-table-style: url('../resources/stylesheets/tables.css');" class="TableStyle-Table_new" cellspacing="0">
+                                            <col class="TableStyle-Table_new-Column-Column1" />
+                                            <col class="TableStyle-Table_new-Column-Column2" />
+                                            <thead>
+                                                <tr class="TableStyle-Table_new-Head-Header1">
+                                                    <th class="TableStyle-Table_new-HeadE-Column1-Header1">
+                                                        <p class="tableHeader">Command</p>
+                                                    </th>
+                                                    <th class="TableStyle-Table_new-HeadD-Column2-Header1">
+                                                        <p class="tableHeader">What it does</p>
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--list-mobile-apps</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body1">
+                                                        <p class="tableBody">Lists the apps in your project's library. With <span class="FileOrFilePath">--json</span>, the output includes <span class="FileOrFilePath">createdAt</span>, the upload date of each app's newest version.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body2">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body2">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--upload-mobile-app &lt;path&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body2">
+                                                        <p class="tableBody">Uploads an <span class="FileOrFilePath">.apk</span> or <span class="FileOrFilePath">.ipa</span> file.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body1">
+                                                    <td class="TableStyle-Table_new-BodyE-Column1-Body1">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--get-mobile-app &lt;appId&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyD-Column2-Body1">
+                                                        <p class="tableBody">Returns one app.</p>
+                                                    </td>
+                                                </tr>
+                                                <tr class="TableStyle-Table_new-Body-Body2">
+                                                    <td class="TableStyle-Table_new-BodyB-Column1-Body2">
+                                                        <p class="tableBody"><span class="FileOrFilePath">--delete-mobile-app &lt;appId&gt;</span>
+                                                        </p>
+                                                    </td>
+                                                    <td class="TableStyle-Table_new-BodyA-Column2-Body2">
+                                                        <p class="tableBody">Deletes an app.</p>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                        <p>For example, pass this to upload an Android build:</p>
+                                        <div class="codeSnippet"><a class="codeSnippetCopyButton" role="button" href="javascript:void(0);">Copy</a>
+                                            <div class="codeSnippetBody"><pre><code>testim --token "&lt;YOUR ACCESS TOKEN&gt;" --project "&lt;YOUR PROJECT ID&gt;" --upload-mobile-app ./builds/app-release.apk</code></pre>
+                                            </div>
+                                        </div>
+                                    

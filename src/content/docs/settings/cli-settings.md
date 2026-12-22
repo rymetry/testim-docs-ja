@@ -2,8 +2,8 @@
 title: CLI 設定
 description: >-
   コマンドラインインターフェース（CLI）を使用してテストを実行するための基本コードの生成方法について説明します。CI 統合とローカルシェルの両方をサポートします。
-category: 設定
-order: 13001
+category: Testim CLI
+order: 13004
 updated: '2025-09-19'
 sourceUrl: 'https://docs.tricentis.com/testim/content/settings/cli-settings.htm'
 keywords:
