@@ -856,7 +856,7 @@ npm run test:py:quick                                 # fast gate only
 | `docs:report-categories`      | `python -m testim_parity.tools.report_frontmatter_categories`         | カテゴリ集計                     |
 | `test:py`                     | `cd scripts/python && uv run pytest`                                  | Python 全 test (default addopts) |
 | `test:py:quick`               | marker filter 付き fast gate                                          | CI fast 相当                     |
-| `test:py:corpus`              | `pytest -m corpus -n auto --dist load`                                | 288×3 matrix 並列                |
+| `test:py:corpus`              | `pytest -m corpus -n auto --dist load`                                | 290×2 matrix 並列                |
 | `test:py:corpus:regen`        | `uv run python -m testim_parity.tools.emit_corpus_oracle`             | committed golden 再生成          |
 | `test:py:corpus:drift`        | drift check (committed vs live Python)                                | 暫定 drift gate                  |
 | `test:mjs`                    | `node --test scripts/__tests__/*.test.mjs`                            | Node 回帰テスト                  |
