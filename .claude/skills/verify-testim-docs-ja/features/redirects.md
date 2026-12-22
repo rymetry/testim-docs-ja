@@ -30,6 +30,7 @@ v launch --mode dev
 ```bash
 v get /docs/changelog | grep -- '-> 301'
 v get /docs/changelog | grep -x 'location: /docs/overview/changelog'
+v get /docs/api-access | grep -- '-> 301'
 v get /docs/api-access | grep -x 'location: /docs/administration/api-access'
 v pw goto /docs/api-access
 v expect "location.pathname === '/docs/administration/api-access' && document.querySelector('main h1').innerText === 'Testim REST API'"
@@ -40,6 +41,8 @@ v proof redirects legacy-url
 
 ```bash
 v get / | grep -x 'x-frame-options: DENY'
+v get / | grep -x 'x-content-type-options: nosniff'
+v get / | grep -x 'referrer-policy: strict-origin-when-cross-origin'
 ```
 
 ## Gotchas

@@ -19,6 +19,9 @@ const STATE_FILE = path.join(VERIFY_DIR, 'state.json');
 const BUILD_STAMP_FILE = path.join(VERIFY_DIR, 'build-stamp.json');
 const ASTRO_BIN = path.join(ROOT, 'node_modules/astro/bin/astro.mjs');
 const PLAYWRIGHT_BIN = path.join(ROOT, 'node_modules/playwright-core/cli.js');
+// Astro の本文キャッシュは remark / rehype プラグインの変更では無効にならない。build は --force で
+// 消せるが、dev の --force は既存のサーバーを止めるので、同じファイルを自分で消す。
+const DEV_CONTENT_CACHE = path.join(ROOT, '.astro/data-store.json');
 const READY_PATH = '/docs/overview/testim-overview';
 const BUILD_INPUTS = [
   'src',
@@ -73,10 +76,18 @@ const identify = (pid) => ({ pid, start: inspectProcess(pid)?.start });
 
 const isRunning = (id) => Boolean(id?.start) && inspectProcess(id.pid)?.start === id.start;
 
+const sendSignal = (pid, signal) => {
+  try {
+    process.kill(pid, signal);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
+};
+
 const stopProcessGroup = async (id) => {
   for (const signal of ['SIGTERM', 'SIGKILL']) {
     if (!isRunning(id)) return;
-    process.kill(-id.pid, signal);
+    sendSignal(-id.pid, signal);
     const deadline = Date.now() + STOP_TIMEOUT_MS;
     while (isRunning(id) && Date.now() < deadline) await sleep(100);
   }
@@ -111,6 +122,11 @@ const requireRunning = () => {
   const state = readJson(STATE_FILE);
   if (state?.status !== 'running') {
     throw new VerifyError('検証用インスタンスがありません。先に launch を実行してください。');
+  }
+  if (!isRunning(state.server)) {
+    throw new VerifyError(
+      `サーバー (pid ${state.server.pid}) が止まっています。cleanup → launch でやり直してください。`
+    );
   }
   return state;
 };
@@ -148,7 +164,7 @@ const staticSiteEnv = {
 const buildSite = (state) => {
   console.log('dist/ が古いか未作成なので astro build を実行します (約 40 秒)...');
   const before = fingerprint();
-  const build = run(process.execPath, [ASTRO_BIN, 'build'], { env: staticSiteEnv });
+  const build = run(process.execPath, [ASTRO_BIN, 'build', '--force'], { env: staticSiteEnv });
   const log = path.join(state.evidenceDir, 'build.log');
   fs.writeFileSync(log, `${build.stdout}${build.stderr}`);
   if (build.status !== 0) {
@@ -158,6 +174,7 @@ const buildSite = (state) => {
 };
 
 const startServer = async (state, port) => {
+  if (state.mode === 'dev') fs.rmSync(DEV_CONTENT_CACHE, { force: true });
   const log = path.join(state.evidenceDir, 'server.log');
   const output = fs.openSync(log, 'w');
   // --ignore-lock: 前面で動く子プロセスになり、利用者の astro dev / preview にも干渉しない。
@@ -253,18 +270,32 @@ const openSessions = (state) =>
     .map(({ name }) => name)
     .filter((name) => name.startsWith(state.sessionPrefix));
 
+const browserPids = (state) =>
+  run('ps', ['-ww', '-axo', 'pid=,command='])
+    .stdout.split('\n')
+    .filter((line) => line.includes('playwright-core') && line.includes(state.sessionPrefix))
+    .map((line) => Number.parseInt(line, 10));
+
 // launch が強制終了されても、起動途中のブラウザーは後から開くので、
 // session 名を引数に持つプロセスがなくなるまで続ける。
 const closeBrowsers = async (state) => {
-  const isAnyRunning = () =>
-    run('ps', ['-ww', '-axo', 'command=']).stdout.includes(state.sessionPrefix);
-  const deadline = Date.now() + STOP_TIMEOUT_MS;
-  while (isAnyRunning()) {
-    if (Date.now() > deadline) {
-      throw new VerifyError(`ブラウザーを閉じられません: ${openSessions(state).join(', ')}`);
-    }
+  const closeOpenSessions = () => {
     for (const session of openSessions(state)) playwrightCli([`-s=${session}`, 'close']);
-    await sleep(100);
+  };
+  // 同じ session 名で同時に起動すると、一覧に載らず close できないプロセスが残る。
+  const terminate = () => {
+    for (const pid of browserPids(state)) sendSignal(pid, 'SIGTERM');
+  };
+  for (const stop of [closeOpenSessions, terminate]) {
+    const deadline = Date.now() + STOP_TIMEOUT_MS;
+    while (browserPids(state).length > 0 && Date.now() < deadline) {
+      stop();
+      await sleep(200);
+    }
+  }
+  const remaining = browserPids(state);
+  if (remaining.length > 0) {
+    throw new VerifyError(`ブラウザーを閉じられません: pid ${remaining.join(', ')}`);
   }
 };
 
@@ -373,14 +404,16 @@ function drive(rawArgs) {
   process.stdout.write(pwOrThrow(state, args));
 }
 
-function expect([expression]) {
+function expect([expression, ...rest]) {
   const state = requireRunning();
-  if (!expression) throw new VerifyError('使い方: expect "<JavaScript 式>"');
+  if (!expression || rest.length > 0) {
+    throw new VerifyError('使い方: expect "<JavaScript 式>" (式全体を引用符で囲む)');
+  }
   // waitForFunction は async の述語が返す Promise を真と見なすので、自分で評価を繰り返す。
   const { ok, actual } = runInPage(
     state,
     `async page => {
-      const evaluate = () => page.evaluate(async () => {
+      const evaluate = async () => page.url().startsWith('${state.url}/') ? page.evaluate(async () => {
         try {
           const value = await (${expression}
           );
@@ -388,7 +421,8 @@ function expect([expression]) {
         } catch (error) {
           return { ok: false, actual: String(error) };
         }
-      }).catch((error) => ({ ok: false, actual: String(error) }));
+      }).catch((error) => ({ ok: false, actual: String(error) }))
+        : { ok: false, actual: '検証対象ではないページを表示中: ' + page.url() };
       const deadline = Date.now() + ${EXPECT_TIMEOUT_MS};
       let result = await evaluate();
       while (!result.ok && Date.now() < deadline) {
@@ -440,8 +474,6 @@ function proof([feature, label, ...flags]) {
   }
   const base = path.join(state.evidenceDir, feature, label);
   fs.mkdirSync(path.dirname(base), { recursive: true });
-  pwOrThrow(state, ['snapshot', `--filename=${base}.aria.yml`]);
-  pwOrThrow(state, ['screenshot', `--filename=${base}.png`]);
   const { consoleErrors, pageErrors, ...page } = runInPage(
     state,
     `async page => {
@@ -461,6 +493,11 @@ function proof([feature, label, ...flags]) {
       };
     }`
   );
+  if (!page.url.startsWith(`${state.url}/`)) {
+    throw new VerifyError(`検証対象ではないページを表示中です: ${page.url}`);
+  }
+  pwOrThrow(state, ['snapshot', `--filename=${base}.aria.yml`]);
+  pwOrThrow(state, ['screenshot', `--filename=${base}.png`]);
   const errors = unexpectedErrors({ ...page, consoleErrors, pageErrors }, { expect404 });
   writeJson(`${base}.json`, {
     ...page,

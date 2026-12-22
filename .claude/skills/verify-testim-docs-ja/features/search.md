@@ -69,16 +69,18 @@ v expect "document.querySelector('[role=dialog]')?.getAttribute('aria-label') ==
 ```bash
 v pw fill "getByRole('combobox', { name: '検索クエリ' })" "REST API"
 v expect "document.querySelector('[role=option][aria-selected=true]')?.innerText.includes('Testim REST API')"
+v expect "document.querySelector('[role=option][aria-selected=true] mark')?.textContent === 'REST'"
 v expect "/件中 20件を表示$/.test(document.querySelector('[role=dialog] [aria-live=polite]')?.textContent)"
 v proof search results
 ```
 
-- **カテゴリで絞り込む。** 表示されるカテゴリ名が `管理者機能` だけになる。
+- **カテゴリで絞り込む。** 表示されるカテゴリ名が `管理者機能` だけになり、`すべて` で元に戻る。
 
 ```bash
 v pw click "getByRole('group', { name: 'カテゴリフィルター' }).getByRole('button', { name: '管理者機能' })"
 v expect "(() => { const badges = [...document.querySelectorAll('[role=option] .rounded-full')]; return badges.length > 0 && badges.every((badge) => badge.textContent === '管理者機能'); })()"
 v pw click "getByRole('group', { name: 'カテゴリフィルター' }).getByRole('button', { name: 'すべて' })"
+v expect "[...document.querySelectorAll('[role=option] .rounded-full')].some((badge) => badge.textContent !== '管理者機能')"
 ```
 
 - **0 件の表示を見る。** 「検索結果が見つかりませんでした」が出る。

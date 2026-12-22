@@ -39,10 +39,11 @@ v pw click "getByRole('link', { name: 'トップページへ戻る' })"
 v expect "location.pathname === '/'"
 ```
 
-- **robots.txt と sitemap を見る。** どちらも 200 を返す。
+- **robots.txt と sitemap を見る。** robots.txt がクロールを許可して sitemap を示し、sitemap が 200 を返す。
 
 ```bash
-v get /robots.txt | grep -- '-> 200'
+v pw goto /robots.txt
+v expect "/^Allow: \/$/m.test(document.body.innerText) && /^Sitemap: https:.*\/sitemap-index\.xml$/m.test(document.body.innerText)"
 v get /sitemap-index.xml | grep -- '-> 200'
 ```
 

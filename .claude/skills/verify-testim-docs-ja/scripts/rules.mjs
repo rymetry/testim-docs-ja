@@ -44,7 +44,13 @@ export function resolvePwArgs(args, baseUrl) {
 
 /** `playwright cli` は操作に失敗しても exit 0 を返すため、出力も見て判定する。 */
 export function isCliFailure({ status, stdout }) {
-  return status !== 0 || /^### Error/m.test(stdout) || /^\{\s*"isError": true/.test(stdout);
+  const isRawEvalException = /^\w*Error\b[\s\S]*?\n {4}at /.test(stdout);
+  return (
+    status !== 0 ||
+    /^### Error/m.test(stdout) ||
+    /^\{\s*"isError": true/.test(stdout) ||
+    isRawEvalException
+  );
 }
 
 export function unexpectedErrors({ url, consoleErrors, pageErrors }, { expect404 = false } = {}) {

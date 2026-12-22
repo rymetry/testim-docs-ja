@@ -46,7 +46,7 @@ v pw goto /docs/recording-tests/how-to-record-a-test
 v expect "document.querySelectorAll('.docs-prose .overflow-x-auto > table').length > 0"
 v pw hover ".docs-prose .overflow-x-auto > table >> nth=0"
 v proof read-doc table
-v expect "[...document.querySelectorAll('.docs-prose img')].every((image) => image.complete && image.naturalWidth > 0)"
+v expect "(() => { const images = [...document.querySelectorAll('.docs-prose img')]; return images.length > 0 && images.every((image) => image.complete && image.naturalWidth > 0); })()"
 ```
 
 - **目次から移動する。** URL に hash が付き、見出しが固定ヘッダーの下、画面内に入る。
@@ -99,5 +99,6 @@ v pw resize 1440 900
 - 見出し ID は日本語のまま。`location.hash` は `decodeURIComponent` してから比べる。
 - `PHRASE` は 1 つの段落に収まる、引用符やリンクを含まない語句にする。編集前からある語句では、
   古い表示を見ていても成功してしまう。
+- 編集したページの画像の検査は、画像が 1 枚もなくても成功する。画像を足したときは PNG で確かめる。
 - dev では保存から反映まで数秒かかる。`PHRASE` の `expect` が反映を待つので、省略しない。
 - preview には編集が反映されず、`proof` が失敗する。`cleanup` → `launch` でビルドし直す。

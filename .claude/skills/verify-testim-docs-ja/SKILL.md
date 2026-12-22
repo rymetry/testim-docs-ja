@@ -61,6 +61,8 @@ $V launch --mode dev     # astro dev
 
 - preview は `dist/` が現在のソースと一致していればビルドを省く。ビルドは約 40 秒。
 - preview は起動後の編集を反映しない。編集したら `cleanup` → `launch`。
+- dev も、remark / rehype プラグインと `astro.config.mjs` の編集は `cleanup` → `launch` で反映する。
+  起動したままでは、キャッシュ済みの本文が古い描画のまま表示される。
 - ビルドは `astro build` のみで型チェックをしない。型は `npm run check` で別に確認する。
 - 既定 port は 4331（`--port` で変更可）。使用中なら Astro が次の port に移るので、
   URL は必ず READY 行から読む。

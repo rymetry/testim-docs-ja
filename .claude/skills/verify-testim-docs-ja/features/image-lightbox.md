@@ -22,12 +22,12 @@ v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=lightbox "$@"
 v pw goto /docs/recording-tests/how-to-record-a-test
 ```
 
-- **画像を開く。** 拡大画像が読み込まれ、キャプションが `New Test の作成` になる。
+- **画像を開く。** クリックした画像と同じ画像が見える状態で表示され、キャプションが `New Test の作成` になる。
 
 ```bash
 v pw click "getByRole('main').getByRole('img', { name: 'New Test の作成' })"
 v expect "document.querySelector('.image-lightbox-backdrop.is-visible .image-lightbox-caption')?.textContent === 'New Test の作成'"
-v expect "document.querySelector('.image-lightbox-body img').naturalWidth > 0"
+v expect "(() => { const enlarged = document.querySelector('.image-lightbox-body img'); const original = [...document.querySelectorAll('.docs-prose img')].find((image) => image.alt === 'New Test の作成'); return enlarged.naturalWidth > 0 && enlarged.src === original.currentSrc && enlarged.checkVisibility({ opacityProperty: true }); })()"
 v proof image-lightbox open
 ```
 
