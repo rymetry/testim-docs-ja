@@ -1,0 +1,116 @@
+# 検索
+
+利用者がキーワードでページと見出しを探し、カテゴリで絞り込み、選んだ場所へ移動する機能。
+
+## Sub-features
+
+- `search-open`: 3 つの入口から検索ダイアログを開く。
+- `search-close`: Escape で閉じ、フォーカスを検索ボタンへ戻す。
+- `search-match`: 一致したページと見出しを、件数と強調表示付きで並べる。
+- `search-filter`: カテゴリで絞り込む。
+- `search-keyboard`: 矢印キーと Enter だけで結果を選ぶ。
+- `search-heading`: 見出しの結果から該当箇所へ直接移動する。
+- `search-empty`: 一致がないことを読み込み中やエラーと区別して示す。
+
+## How to get to it (user POV)
+
+- ドキュメントページのヘッダーにある `検索` ボタン（表示は「ドキュメントを検索」）。
+- `⌘K`（macOS）。
+- `Ctrl+K`。
+
+トップページ（`/`）には検索がない。
+
+## Driving it with verify.mjs
+
+Preconditions:
+
+- `doctor` の「検索インデックスの件数が一致」が `OK`。
+
+```bash
+v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=search "$@"; }
+v pw goto /docs/overview/testim-overview
+```
+
+- **ボタンで開く。** ダイアログが開き、入力欄にフォーカスが移る。
+
+```bash
+v pw click "getByRole('button', { name: '検索' })"
+v expect "document.activeElement?.getAttribute('aria-label') === '検索クエリ'"
+```
+
+- **Escape で閉じる。** ダイアログが消え、フォーカスが検索ボタンに戻る。
+
+```bash
+v pw press Escape
+v expect "document.querySelector('[role=dialog]') === null && document.activeElement?.getAttribute('aria-label') === '検索'"
+```
+
+- **ショートカットで開く。** `⌘K` と `Ctrl+K` のどちらでも同じダイアログが開く。
+
+```bash
+v pw press Meta+k
+v expect "document.querySelector('[role=dialog]')?.getAttribute('aria-label') === 'ドキュメント検索'"
+v pw press Escape
+v expect "document.querySelector('[role=dialog]') === null"
+v pw press Control+k
+v expect "document.querySelector('[role=dialog]')?.getAttribute('aria-label') === 'ドキュメント検索'"
+```
+
+- **一致する結果を見る。** 先頭に `Testim REST API` が選択状態で並び、件数が出る。
+
+```bash
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "REST API"
+v expect "document.querySelector('[role=option][aria-selected=true]')?.innerText.includes('Testim REST API')"
+v expect "/件中 20件を表示$/.test(document.querySelector('[role=dialog] [aria-live=polite]')?.textContent)"
+v proof search results
+```
+
+- **カテゴリで絞り込む。** 表示されるカテゴリ名が `管理者機能` だけになる。
+
+```bash
+v pw click "getByRole('group', { name: 'カテゴリフィルター' }).getByRole('button', { name: '管理者機能' })"
+v expect "(() => { const badges = [...document.querySelectorAll('[role=option] .rounded-full')]; return badges.length > 0 && badges.every((badge) => badge.textContent === '管理者機能'); })()"
+v pw click "getByRole('group', { name: 'カテゴリフィルター' }).getByRole('button', { name: 'すべて' })"
+```
+
+- **0 件の表示を見る。** 「検索結果が見つかりませんでした」が出る。
+
+```bash
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "zzzzqqqq"
+v expect "document.querySelector('[role=dialog] [role=status]')?.innerText.includes('検索結果が見つかりませんでした')"
+v proof search empty
+```
+
+- **キーボードで選ぶ。** 選択が 1 件下がって戻り、Enter で移動する。
+
+```bash
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "REST API"
+v expect "document.querySelector('#search-result-0')?.innerText.includes('Testim REST API')"
+v pw press ArrowDown
+v expect "document.querySelector('#search-result-1')?.getAttribute('aria-selected') === 'true'"
+v pw press ArrowUp
+v expect "document.querySelector('#search-result-0')?.getAttribute('aria-selected') === 'true'"
+v pw press Enter
+v expect "location.pathname === '/docs/administration/api-access' && document.querySelector('main h1').innerText === 'Testim REST API'"
+```
+
+- **見出しの結果を開く。** URL に見出しの hash が付き、その見出しが画面内に入る。
+
+```bash
+v pw press Control+k
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "API キーの使用"
+v pw click "getByRole('option', { name: 'Testim REST API # API キーの使用' })"
+v expect "decodeURIComponent(location.hash) === '#api-キーの使用'"
+v expect "(() => { const top = document.getElementById('api-キーの使用').getBoundingClientRect().top; return top >= 0 && top < innerHeight; })()"
+v proof search heading-result
+```
+
+## Gotchas
+
+- ダイアログを開いている間、検索ボタンは DOM から消える。ボタンを押し直す前に閉じる。
+- 検索対象は title・description・keywords と見出しだけ。本文の語では一致しないので、本文を編集しても
+  結果は変わらない。
+- あいまい一致が効くため、短い語や実在語に近い語では 0 件にならない。0 件の確認には `zzzzqqqq` を使う。
+- 絞り込むと 0 件になる組み合わせがある（例: `REST API` と `TestOps`）。不具合ではない。
+- 表示は最大 20 件。件数表示の総数は翻訳の追加で変わるので、数値を固定で比較しない。
+- 結果に対象ページがないときは、先に `doctor` で `dist/` の鮮度を確認する。

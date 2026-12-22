@@ -17,6 +17,9 @@ pnpm-debug.log*
 playwright-report/
 test-results/
 
+# verify-testim-docs-ja skill の証跡と実行状態
+.verify/
+
 # environment variables
 .env
 .env.production
