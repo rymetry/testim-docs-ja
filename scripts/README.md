@@ -791,7 +791,7 @@ Phase 6b atomic cutover (2026-04-24/25) で detection / pipeline / lib / tools �
 npm run test:mjs                                      # 残存 2 mjs tests
 npm run test:py                                       # Python 全 test (default addopts)
 npm run test:py:quick                                 # fast gate only
-(cd scripts/python && uv run pytest -m corpus -n auto)    # 576 corpus matrix (segments_en / align)
+(cd scripts/python && uv run pytest -m corpus -n auto)    # corpus matrix (全ページ × segments_en / align)
 (cd scripts/python && uv run pytest -m 'recall or boundary or real_repo' -o addopts=)
 ```
 
@@ -856,7 +856,7 @@ npm run test:py:quick                                 # fast gate only
 | `docs:report-categories`      | `python -m testim_parity.tools.report_frontmatter_categories`         | カテゴリ集計                     |
 | `test:py`                     | `cd scripts/python && uv run pytest`                                  | Python 全 test (default addopts) |
 | `test:py:quick`               | marker filter 付き fast gate                                          | CI fast 相当                     |
-| `test:py:corpus`              | `pytest -m corpus -n auto --dist load`                                | 290×2 matrix 並列                |
+| `test:py:corpus`              | `pytest -m corpus -n auto --dist load`                                | 全ページ × 2 suite 並列          |
 | `test:py:corpus:regen`        | `uv run python -m testim_parity.tools.emit_corpus_oracle`             | committed golden 再生成          |
 | `test:py:corpus:drift`        | drift check (committed vs live Python)                                | 暫定 drift gate                  |
 | `test:mjs`                    | `node --test scripts/__tests__/*.test.mjs`                            | Node 回帰テスト                  |
