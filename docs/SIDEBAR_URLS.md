@@ -10,8 +10,8 @@
 
 ## 検証ステータス
 
-- ✅🔍 検証済み(frontmatter・keywords・リンク・lint): 290個
-- ✅   翻訳のみ完了: 0個
+- ✅🔍 検証済み(frontmatter・keywords・リンク・lint): 289個
+- ✅   翻訳のみ完了: 1個
 
 ### アイコンの意味
 - ✅🔍 翻訳完了 + 検証済み（frontmatter、keywords最適化、内部リンク化、lint確認）
