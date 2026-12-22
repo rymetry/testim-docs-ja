@@ -24,19 +24,30 @@ Preconditions:
 - 追加の前提はない。Markdown を編集しながら確認する場合は `launch --mode dev`。
 
 ```bash
-v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=read-doc "$@"; }
+v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=read-doc "$@" || exit 1; }
 ```
 
-- **callout とコードを見る。** 整形された要素があり、`:::` や `{#id}` が本文に漏れていない。
+- **記法が整形されることを見る。** callout とコードの要素があり、`:::` や `{#id}` が本文に漏れていない。
 
 ```bash
 v pw goto /docs/advanced-editing/validations/custom-code
 v expect "document.querySelectorAll('.docs-prose .callout').length > 0 && document.querySelectorAll('.docs-prose .expressive-code').length > 0"
 v expect "/(^|\n):::/.test(document.querySelector('main').innerText) === false && document.querySelector('main').innerText.includes('{#') === false"
-v pw hover ".docs-prose .callout >> nth=0"
-v proof read-doc callout
 v pw hover ".docs-prose .expressive-code >> nth=0"
 v proof read-doc code
+```
+
+- **callout を種類ごとに見る。** 5 種類それぞれで、アイコン、見出し、本文、背景色が PNG に写る。
+
+```bash
+v pw goto /docs/advanced-editing/validations/validate-full-page-visualization
+for kind in info note tip warning; do
+  v pw hover ".docs-prose .callout-$kind >> nth=0"
+  v proof read-doc "callout-$kind"
+done
+v pw goto /docs/administration/api-access
+v pw hover ".docs-prose .callout-danger >> nth=0"
+v proof read-doc callout-danger
 ```
 
 - **表と画像を見る。** Markdown の表が横スクロール枠に入り、画像がすべて読み込まれる。
@@ -100,5 +111,6 @@ v pw resize 1440 900
 - `PHRASE` は 1 つの段落に収まる、引用符やリンクを含まない語句にする。編集前からある語句では、
   古い表示を見ていても成功してしまう。
 - 編集したページの画像の検査は、画像が 1 枚もなくても成功する。画像を足したときは PNG で確かめる。
-- dev では保存から反映まで数秒かかる。`PHRASE` の `expect` が反映を待つので、省略しない。
+- dev では保存から反映まで数秒かかる。保存の直後に開いたページは、古い表示のまま更新されないことがある。
+  `PHRASE` の `expect` が失敗したら、`goto` からもう一度だけやり直す。
 - preview には編集が反映されず、`proof` が失敗する。`cleanup` → `launch` でビルドし直す。

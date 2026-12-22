@@ -18,7 +18,7 @@ Preconditions:
 - 追加の前提はない。
 
 ```bash
-v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=lightbox "$@"; }
+v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=lightbox "$@" || exit 1; }
 v pw goto /docs/recording-tests/how-to-record-a-test
 ```
 

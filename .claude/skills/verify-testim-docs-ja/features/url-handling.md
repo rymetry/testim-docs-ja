@@ -20,13 +20,13 @@ Preconditions:
 - preview のインスタンス。
 
 ```bash
-v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=url-handling "$@"; }
+v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=url-handling "$@" || exit 1; }
 ```
 
 - **存在しない URL を開く。** status が 404 で、案内ページが表示される。
 
 ```bash
-v get /this-page-does-not-exist | grep -- '-> 404'
+v get /this-page-does-not-exist "status: 404"
 v pw goto /this-page-does-not-exist
 v expect "[...document.querySelectorAll('main h2')].some((heading) => heading.innerText === 'ページが見つかりません')"
 v proof url-handling not-found --expect-404
@@ -39,12 +39,15 @@ v pw click "getByRole('link', { name: 'トップページへ戻る' })"
 v expect "location.pathname === '/'"
 ```
 
-- **robots.txt と sitemap を見る。** robots.txt がクロールを許可して sitemap を示し、sitemap が 200 を返す。
+- **robots.txt と sitemap を見る。** robots.txt がクロールを許可して sitemap を示し、sitemap が
+  本番の URL を載せる。
 
 ```bash
 v pw goto /robots.txt
 v expect "/^Allow: \/$/m.test(document.body.innerText) && /^Sitemap: https:.*\/sitemap-index\.xml$/m.test(document.body.innerText)"
-v get /sitemap-index.xml | grep -- '-> 200'
+v get /sitemap-index.xml "status: 200"
+v pw goto /sitemap-0.xml
+v expect "document.documentElement.textContent.includes('https://testim-docs-ja.vercel.app/docs/overview/testim-overview')"
 ```
 
 ## Gotchas

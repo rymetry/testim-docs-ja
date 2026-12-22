@@ -5,7 +5,8 @@
 ## Sub-features
 
 - `search-open`: 3 つの入口から検索ダイアログを開く。
-- `search-close`: Escape と×ボタンで閉じ、フォーカスを検索ボタンへ戻す。
+- `search-close`: Escape と×ボタンで閉じ、フォーカスを検索ボタンへ戻す。本文のスクロールも戻る。
+- `search-mouse`: 結果をクリックして開く。
 - `search-match`: 一致したページと見出しを、件数と強調表示付きで並べる。
 - `search-filter`: カテゴリで絞り込む。
 - `search-keyboard`: 矢印キーと Enter だけで結果を選ぶ。
@@ -27,7 +28,7 @@ Preconditions:
 - `doctor` の「検索インデックスの件数が一致」が `OK`。
 
 ```bash
-v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=search "$@"; }
+v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=search "$@" || exit 1; }
 v pw goto /docs/overview/testim-overview
 ```
 
@@ -43,6 +44,14 @@ v expect "document.activeElement?.getAttribute('aria-label') === '検索クエ�
 ```bash
 v pw press Escape
 v expect "document.querySelector('[role=dialog]') === null && document.activeElement?.getAttribute('aria-label') === '検索'"
+```
+
+- **閉じた後に本文をスクロールする。** ダイアログのスクロール固定が解け、ホイールで本文が動く。
+
+```bash
+v pw mousemove 720 600
+v pw mousewheel 0 400
+v expect "scrollY > 0"
 ```
 
 - **×ボタンで閉じる。** 結果は Escape と同じ。
@@ -102,6 +111,17 @@ v pw press ArrowUp
 v expect "document.querySelector('#search-result-0')?.getAttribute('aria-selected') === 'true'"
 v pw press Enter
 v expect "location.pathname === '/docs/administration/api-access' && document.querySelector('main h1').innerText === 'Testim REST API'"
+```
+
+- **マウスで選ぶ。** ページの結果をクリックすると、そのページが開く。
+
+```bash
+v pw goto /docs/overview/testim-overview
+v pw click "getByRole('button', { name: '検索' })"
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "REST API"
+v expect "document.querySelector('#search-result-0')?.innerText.includes('Testim REST API')"
+v pw click "#search-result-0"
+v expect "location.pathname === '/docs/administration/api-access'"
 ```
 
 - **見出しの結果を開く。** 別のページから開くと、ダイアログが消え、URL に見出しの hash が付き、

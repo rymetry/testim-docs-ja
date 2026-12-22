@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -9,6 +10,7 @@ import {
   BLOCKED_ANALYTICS_ORIGINS,
   VerifyError,
   isCliFailure,
+  readServerUrl,
   resolvePwArgs,
   unexpectedErrors,
 } from './rules.mjs';
@@ -31,8 +33,11 @@ const BUILD_INPUTS = [
   'tsconfig.json',
   'package-lock.json',
 ];
+// dev が起動時にだけ読み、編集しても描画に反映しないもの。
+const DEV_STARTUP_INPUTS = ['src/lib', 'astro.config.mjs', 'package-lock.json'];
 const EXPECT_TIMEOUT_MS = 5_000;
 const SERVER_TIMEOUT_MS = 60_000;
+const CLI_TIMEOUT_MS = 60_000;
 const STOP_TIMEOUT_MS = 10_000;
 
 const run = (command, args, options = {}) =>
@@ -110,8 +115,11 @@ const claimRun = (state) => {
     fs.linkSync(temporary, STATE_FILE);
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
+    const owner = readJson(STATE_FILE);
+    const isActive = isRunning(owner?.astro) || isRunning(owner?.launcher);
     throw new VerifyError(
-      'この checkout には検証用インスタンスの記録があります。使用中でなければ cleanup を実行してください。'
+      `この checkout には検証用インスタンスの記録があります (${owner?.url ?? '起動中'}, ${owner?.mode}, ` +
+        `${isActive ? '動作中。自分が起動したものでなければ止めない' : '停止済み。cleanup で片付く'})。`
     );
   } finally {
     fs.rmSync(temporary);
@@ -123,15 +131,15 @@ const requireRunning = () => {
   if (state?.status !== 'running') {
     throw new VerifyError('検証用インスタンスがありません。先に launch を実行してください。');
   }
-  if (!isRunning(state.server)) {
+  if (!isRunning(state.astro)) {
     throw new VerifyError(
-      `サーバー (pid ${state.server.pid}) が止まっています。cleanup → launch でやり直してください。`
+      `サーバー (pid ${state.astro.pid}) が止まっています。cleanup → launch でやり直してください。`
     );
   }
   return state;
 };
 
-const fingerprint = () => {
+const fingerprint = (inputs) => {
   const hash = createHash('sha256');
   const visit = (target) => {
     const stat = fs.statSync(target);
@@ -141,7 +149,7 @@ const fingerprint = () => {
     }
     hash.update(`${relative(target)}:${stat.size}:${stat.mtimeMs}\n`);
   };
-  for (const input of BUILD_INPUTS) visit(path.join(ROOT, input));
+  for (const input of inputs) visit(path.join(ROOT, input));
   return hash.digest('hex');
 };
 
@@ -152,8 +160,15 @@ const distMtime = () => {
 
 const isBuildFresh = () => {
   const stamp = readJson(BUILD_STAMP_FILE);
-  return Boolean(stamp && stamp.distMtime === distMtime() && stamp.fingerprint === fingerprint());
+  return Boolean(
+    stamp && stamp.distMtime === distMtime() && stamp.fingerprint === fingerprint(BUILD_INPUTS)
+  );
 };
+
+const isRenderingCurrent = (state) =>
+  state.mode === 'preview'
+    ? isBuildFresh()
+    : state.startupFingerprint === fingerprint(DEV_STARTUP_INPUTS);
 
 const staticSiteEnv = {
   ...process.env,
@@ -161,13 +176,25 @@ const staticSiteEnv = {
   ASTRO_TELEMETRY_DISABLED: '1',
 };
 
-const buildSite = (state) => {
+const startAstro = (state, args, log) => {
+  const output = fs.openSync(log, 'w');
+  const child = spawn(process.execPath, [ASTRO_BIN, ...args], {
+    cwd: ROOT,
+    env: staticSiteEnv,
+    detached: true,
+    stdio: ['ignore', output, output],
+  });
+  state.astro = identify(child.pid);
+  writeJson(STATE_FILE, state);
+  return child;
+};
+
+const buildSite = async (state) => {
   console.log('dist/ が古いか未作成なので astro build を実行します (約 40 秒)...');
-  const before = fingerprint();
-  const build = run(process.execPath, [ASTRO_BIN, 'build', '--force'], { env: staticSiteEnv });
+  const before = fingerprint(BUILD_INPUTS);
   const log = path.join(state.evidenceDir, 'build.log');
-  fs.writeFileSync(log, `${build.stdout}${build.stderr}`);
-  if (build.status !== 0) {
+  const [status] = await once(startAstro(state, ['build', '--force'], log), 'exit');
+  if (status !== 0) {
     throw new VerifyError(`astro build が失敗しました: ${relative(log)}`);
   }
   writeJson(BUILD_STAMP_FILE, { fingerprint: before, distMtime: distMtime() });
@@ -176,21 +203,17 @@ const buildSite = (state) => {
 const startServer = async (state, port) => {
   if (state.mode === 'dev') fs.rmSync(DEV_CONTENT_CACHE, { force: true });
   const log = path.join(state.evidenceDir, 'server.log');
-  const output = fs.openSync(log, 'w');
   // --ignore-lock: 前面で動く子プロセスになり、利用者の astro dev / preview にも干渉しない。
-  const child = spawn(
-    process.execPath,
-    [ASTRO_BIN, state.mode, '--ignore-lock', '--host', '127.0.0.1', '--port', port],
-    { cwd: ROOT, env: staticSiteEnv, detached: true, stdio: ['ignore', output, output] }
-  );
-  child.unref();
-  state.server = identify(child.pid);
-  writeJson(STATE_FILE, state);
+  startAstro(
+    state,
+    [state.mode, '--ignore-lock', '--host', '127.0.0.1', '--port', port],
+    log
+  ).unref();
 
   const deadline = Date.now() + SERVER_TIMEOUT_MS;
-  while (isRunning(state.server) && Date.now() < deadline) {
+  while (isRunning(state.astro) && Date.now() < deadline) {
     // 指定 port が使用中だと Astro は次の port に移るので、実際の URL をログから読む。
-    const url = fs.readFileSync(log, 'utf8').match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+    const url = readServerUrl(fs.readFileSync(log, 'utf8'));
     if (url) return url;
     await sleep(100);
   }
@@ -231,7 +254,16 @@ const record = (state, title, output) => {
   );
 };
 
-const playwrightCli = (args) => run(process.execPath, [PLAYWRIGHT_BIN, 'cli', ...args]);
+// PLAYWRIGHT_MCP_* は設定ファイルより優先され、計測の遮断を外したり、利用者のブラウザーに接続したりする。
+const playwrightEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith('PLAYWRIGHT_MCP_'))
+);
+
+const playwrightCli = (args) =>
+  run(process.execPath, [PLAYWRIGHT_BIN, 'cli', ...args], {
+    env: playwrightEnv,
+    timeout: CLI_TIMEOUT_MS,
+  });
 
 const pw = (state, args) => {
   const result = playwrightCli([`-s=${state.sessionPrefix}${sessionName}`, ...args]);
@@ -242,7 +274,7 @@ const pw = (state, args) => {
   return { ...result, closed: false, ok: !isCliFailure(result) };
 };
 
-const pwOrThrow = (state, args) => {
+const pwOrThrow = (state, args, label = args.join(' ')) => {
   const result = pw(state, args);
   if (result.closed) {
     throw new VerifyError(
@@ -250,9 +282,7 @@ const pwOrThrow = (state, args) => {
     );
   }
   if (!result.ok) {
-    throw new VerifyError(
-      `操作に失敗しました: ${args.join(' ')}\n${result.stdout}${result.stderr}`
-    );
+    throw new VerifyError(`操作に失敗しました: ${label}\n${result.stdout}${result.stderr}`);
   }
   return result.stdout;
 };
@@ -262,7 +292,8 @@ const openSession = (state) => {
   console.log(`セッション ${sessionName} を開きました。`);
 };
 
-const runInPage = (state, code) => JSON.parse(pwOrThrow(state, ['--raw', 'run-code', code]));
+const runInPage = (state, code, label) =>
+  JSON.parse(pwOrThrow(state, ['run-code', code, '--raw'], label));
 
 const openSessions = (state) =>
   JSON.parse(playwrightCli(['list', '--json']).stdout)
@@ -314,6 +345,7 @@ const parseOptions = (args, defaults) => {
 async function launch(args) {
   const { mode, port } = parseOptions(args, { mode: 'preview', port: '4331' });
   if (!['preview', 'dev'].includes(mode)) throw new VerifyError('--mode は preview か dev です。');
+  if (!/^\d+$/.test(port)) throw new VerifyError('--port は数字です。');
   if (!fs.existsSync(ASTRO_BIN))
     throw new VerifyError('依存がありません。npm ci を実行してください。');
   const foreign = findForeignServer();
@@ -330,7 +362,8 @@ async function launch(args) {
     status: 'starting',
     mode,
     launcher: identify(process.pid),
-    server: null,
+    astro: null,
+    startupFingerprint: fingerprint(DEV_STARTUP_INPUTS),
     url: null,
     sessionPrefix: `verify-${runId}-`,
     browserConfig: path.join(evidenceDir, 'playwright-cli.json'),
@@ -340,7 +373,7 @@ async function launch(args) {
 
   try {
     fs.mkdirSync(evidenceDir, { recursive: true });
-    if (mode === 'preview' && !isBuildFresh()) buildSite(state);
+    if (mode === 'preview' && !isBuildFresh()) await buildSite(state);
     state.url = await startServer(state, port);
     const ready = await checkReady(state.url);
     if (!ready.pageOk || ready.pages !== ready.expectedPages) {
@@ -357,12 +390,17 @@ async function launch(args) {
       outputDir: path.join(evidenceDir, 'raw'),
     });
     openSession(state);
+    if (pw(state, ['click', '#verify-must-fail']).ok) {
+      throw new VerifyError(
+        'playwright cli の失敗を検出できません。rules.mjs の isCliFailure を直してください。'
+      );
+    }
     writeJson(STATE_FILE, { ...state, status: 'running' });
   } catch (error) {
     await cleanup();
     throw error;
   }
-  console.log(`READY ${state.url} (${mode}, pid ${state.server.pid})`);
+  console.log(`READY ${state.url} (${mode}, pid ${state.astro.pid})`);
   console.log(`証跡: ${relative(evidenceDir)}`);
 }
 
@@ -371,7 +409,6 @@ async function doctor() {
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok, detail });
 
-  check('起動したサーバーが動いている', isRunning(state.server), `pid ${state.server.pid}`);
   try {
     const ready = await checkReady(state.url);
     check('代表ページが 200', ready.pageOk, `${state.url}${READY_PATH}`);
@@ -383,9 +420,7 @@ async function doctor() {
   } catch (error) {
     check('HTTP 応答', false, error.message);
   }
-  if (state.mode === 'preview') {
-    check('dist/ が現在のソースと一致', isBuildFresh(), '不一致なら cleanup → launch');
-  }
+  check('描画が現在のソースと一致', isRenderingCurrent(state), '不一致なら cleanup → launch');
   const sessions = openSessions(state);
   check('ブラウザーセッションが開いている', sessions.length > 0, sessions.join(', ') || 'なし');
 
@@ -424,21 +459,26 @@ function expect([expression, ...rest]) {
       }).catch((error) => ({ ok: false, actual: String(error) }))
         : { ok: false, actual: '検証対象ではないページを表示中: ' + page.url() };
       const deadline = Date.now() + ${EXPECT_TIMEOUT_MS};
-      let result = await evaluate();
+      let result = { ok: false, actual: '時間内に値が決まらない' };
       while (!result.ok && Date.now() < deadline) {
-        await page.waitForTimeout(100);
-        result = await evaluate();
+        const timeout = page.waitForTimeout(deadline - Date.now()).then(() => result);
+        result = await Promise.race([evaluate(), timeout]);
+        if (!result.ok) await page.waitForTimeout(100);
       }
       return result;
-    }`
+    }`,
+    `expect ${expression}`
   );
-  if (!ok) throw new VerifyError(`FAIL ${expression}\n  実際の値: ${actual}`);
-  console.log(`PASS ${expression}`);
+  const verdict = ok ? `PASS ${expression}` : `FAIL ${expression}\n  実際の値: ${actual}`;
+  record(state, 'expect', verdict);
+  if (!ok) throw new VerifyError(verdict);
+  console.log(verdict);
 }
 
-async function get([target]) {
+async function get([target, ...expectedLines]) {
   const state = requireRunning();
-  if (!target?.startsWith('/')) throw new VerifyError('使い方: get /path');
+  if (!target?.startsWith('/'))
+    throw new VerifyError('使い方: get /path ["status: 200"] ["location: /..."]');
   const { response, body } = await http(`${state.url}${target}`);
   const headers = [
     'location',
@@ -449,11 +489,12 @@ async function get([target]) {
   ]
     .filter((name) => response.headers.has(name))
     .map((name) => `${name}: ${response.headers.get(name)}`);
-  const output = [`GET ${target} -> ${response.status}`, ...headers, `bytes: ${body.length}`].join(
-    '\n'
-  );
+  const lines = [`status: ${response.status}`, ...headers, `bytes: ${body.length}`];
+  const missing = expectedLines.filter((line) => !lines.includes(line));
+  const output = [...lines, ...missing.map((line) => `FAIL 応答にない: ${line}`)].join('\n');
   record(state, `get ${target}`, output);
-  console.log(output);
+  console.log(`GET ${target}\n${output}`);
+  if (missing.length > 0) throw new VerifyError('応答が期待と違います。');
 }
 
 function proof([feature, label, ...flags]) {
@@ -467,16 +508,24 @@ function proof([feature, label, ...flags]) {
       '使い方: proof <feature> <label> [--expect-404] (名前は英小文字・数字・ハイフン)'
     );
   }
-  if (state.mode === 'preview' && !isBuildFresh()) {
+  if (!isRenderingCurrent(state)) {
     throw new VerifyError(
-      'dist/ が現在のソースと一致しません。cleanup → launch でやり直してください。'
+      '描画が現在のソースと一致しません。cleanup → launch でやり直してください。'
     );
   }
   const base = path.join(state.evidenceDir, feature, label);
+  if (readJson(`${base}.json`)?.errors.length > 0) {
+    throw new VerifyError(
+      `${relative(base)}.json に失敗の記録があります。原因を調べ、cleanup → launch でやり直してください。`
+    );
+  }
   fs.mkdirSync(path.dirname(base), { recursive: true });
-  const { consoleErrors, pageErrors, ...page } = runInPage(
+  pwOrThrow(state, ['snapshot', `--filename=${base}.aria.yml`]);
+  pwOrThrow(state, ['screenshot', `--filename=${base}.png`]);
+  const { consoleErrors, pageErrors, messageCount, ...page } = runInPage(
     state,
     `async page => {
+      if (!page.url().startsWith('${state.url}/')) return { url: page.url() };
       const messages = await page.consoleMessages({ filter: 'all' });
       const errors = await page.pageErrors({ filter: 'all' });
       await page.clearConsoleMessages();
@@ -486,19 +535,22 @@ function proof([feature, label, ...flags]) {
         url: page.url(),
         title: await page.title(),
         viewport: width + 'x' + height,
+        messageCount: Math.max(messages.length, errors.length),
         consoleErrors: messages
           .filter((message) => message.type() === 'error')
           .map((message) => ({ text: message.text(), url: message.location().url })),
         pageErrors: errors.map(String),
       };
-    }`
+    }`,
+    `proof ${feature} ${label}`
   );
   if (!page.url.startsWith(`${state.url}/`)) {
     throw new VerifyError(`検証対象ではないページを表示中です: ${page.url}`);
   }
-  pwOrThrow(state, ['snapshot', `--filename=${base}.aria.yml`]);
-  pwOrThrow(state, ['screenshot', `--filename=${base}.png`]);
-  const errors = unexpectedErrors({ ...page, consoleErrors, pageErrors }, { expect404 });
+  const errors = unexpectedErrors(
+    { url: page.url, consoleErrors, pageErrors, messageCount },
+    { expect404 }
+  );
   writeJson(`${base}.json`, {
     ...page,
     mode: state.mode,
@@ -528,9 +580,9 @@ async function cleanup() {
       `launch (pid ${state.launcher.pid}) が実行中です。終わるまで待ってください。`
     );
   }
-  await stopProcessGroup(state.server);
+  await stopProcessGroup(state.astro);
   await closeBrowsers(state);
-  fs.rmSync(STATE_FILE);
+  fs.rmSync(STATE_FILE, { force: true });
   console.log(`停止しました。証跡: ${relative(state.evidenceDir)}`);
 }
 

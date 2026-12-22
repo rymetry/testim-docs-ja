@@ -20,7 +20,7 @@ Preconditions:
   並列に実行すると、ほかの手順が途中で失敗する。
 
 ```bash
-v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=redirects "$@"; }
+v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=redirects "$@" || exit 1; }
 v cleanup
 v launch --mode dev
 ```
@@ -28,10 +28,8 @@ v launch --mode dev
 - **旧 URL を開く。** 301 で移転先を示し、ブラウザーでは移転先のページが開く。
 
 ```bash
-v get /docs/changelog | grep -- '-> 301'
-v get /docs/changelog | grep -x 'location: /docs/overview/changelog'
-v get /docs/api-access | grep -- '-> 301'
-v get /docs/api-access | grep -x 'location: /docs/administration/api-access'
+v get /docs/changelog "status: 301" "location: /docs/overview/changelog"
+v get /docs/api-access "status: 301" "location: /docs/administration/api-access"
 v pw goto /docs/api-access
 v expect "location.pathname === '/docs/administration/api-access' && document.querySelector('main h1').innerText === 'Testim REST API'"
 v proof redirects legacy-url
@@ -40,9 +38,7 @@ v proof redirects legacy-url
 - **セキュリティヘッダーを見る。**
 
 ```bash
-v get / | grep -x 'x-frame-options: DENY'
-v get / | grep -x 'x-content-type-options: nosniff'
-v get / | grep -x 'referrer-policy: strict-origin-when-cross-origin'
+v get / "x-frame-options: DENY" "x-content-type-options: nosniff" "referrer-policy: strict-origin-when-cross-origin"
 ```
 
 ## Gotchas

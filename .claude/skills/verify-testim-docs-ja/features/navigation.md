@@ -25,7 +25,7 @@ Preconditions:
 - 追加の前提はない。
 
 ```bash
-v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=navigation "$@"; }
+v() { .claude/skills/verify-testim-docs-ja/scripts/verify.mjs --as=navigation "$@" || exit 1; }
 ```
 
 - **トップページのボタンから入る。** `Testim 概要` が開く。
@@ -35,6 +35,7 @@ v pw goto /
 v proof navigation home
 v pw click "getByRole('link', { name: 'ドキュメントを読む' })"
 v expect "location.pathname === '/docs/overview/testim-overview' && document.querySelector('main h1').innerText === 'Testim 概要'"
+v expect "document.title.startsWith('Testim 概要 ')"
 ```
 
 - **ロゴで戻り、カードから入る。** 同じページが開く。

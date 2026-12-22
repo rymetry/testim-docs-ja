@@ -26,7 +26,7 @@ V=.claude/skills/verify-testim-docs-ja/scripts/verify.mjs
 | `$V doctor`                       | 読み取り専用の健全性チェック。1 つでも NG なら exit 1                    |
 | `$V pw <args>`                    | Playwright 同梱の `playwright cli` を自分のセッションで実行              |
 | `$V expect "<JS 式>"`             | ページ内の式が `true` になるまで最大 5 秒待つ。`PASS` / `FAIL`（exit 1） |
-| `$V get <path>`                   | リダイレクトを追わない GET。status・location・セキュリティヘッダーを表示 |
+| `$V get <path> ["<行>"...]`       | リダイレクトを追わない GET。応答に指定した行がなければ exit 1            |
 | `$V proof <feature> <label>`      | 画面、ARIA ツリー、URL、commit を保存。ページのエラーがあれば exit 1     |
 | `$V cleanup`                      | この run のブラウザーとサーバーだけを停止。証跡は残す                    |
 
@@ -61,8 +61,8 @@ $V launch --mode dev     # astro dev
 
 - preview は `dist/` が現在のソースと一致していればビルドを省く。ビルドは約 40 秒。
 - preview は起動後の編集を反映しない。編集したら `cleanup` → `launch`。
-- dev も、remark / rehype プラグインと `astro.config.mjs` の編集は `cleanup` → `launch` で反映する。
-  起動したままでは、キャッシュ済みの本文が古い描画のまま表示される。
+- dev も、`src/lib/` と `astro.config.mjs` の編集は `cleanup` → `launch` で反映する。起動したままでは
+  古い描画が残ることがあるため、`proof` と `doctor` が失敗する。
 - ビルドは `astro build` のみで型チェックをしない。型は `npm run check` で別に確認する。
 - 既定 port は 4331（`--port` で変更可）。使用中なら Astro が次の port に移るので、
   URL は必ず READY 行から読む。
@@ -81,13 +81,13 @@ $V doctor
 ```
 
 挙動がおかしいと思ったら、原因を探る前に実行する。起動したサーバー、代表ページ、
-検索インデックスの件数、`dist/` の鮮度、ブラウザーを調べる。
+検索インデックスの件数、描画の鮮度、ブラウザーを調べる。
 NG が出たインスタンスの結果は証拠にしない。`cleanup` → `launch` でやり直す。
 
 ## Drive
 
 1. [features/README.md](features/README.md) で、変更に関係する機能を選ぶ。
-2. 機能ファイルのコードブロックを上から順に実行する。どれもそのまま動く。
+2. 機能ファイルのコードブロックを上から順に実行する。どれもそのまま動き、最初の失敗で exit 1 になる。
 3. 地図にない画面は、下の部品で操作を組み立てる。
 
 ```bash
@@ -126,7 +126,7 @@ $V expect "location.pathname === '/docs/administration/api-access'"
 - 操作と、その結果の状態の両方を残す。最後の画面だけでは足りない。
 - 画面に加えて URL・フォーカス・HTTP status など、見た目以外の結果も `expect` / `get` で確かめる。
 - `proof` が成功している。前回の `proof` 以降に起きたコンソールエラーと未捕捉の例外が 1 件でもあるか、
-  `dist/` が現在のソースより古ければ失敗する。404 ページだけは `--expect-404` を付ける。
+  描画が現在のソースより古ければ失敗する。見るのは表示中のタブだけ。404 ページだけは `--expect-404` を付ける。
 - PNG は自分で開いて見る。`expect` は重なりや崩れを検出しない。dev の PNG には画面下に Astro の
   開発ツールバーが写る。
 - 機能ファイルに入口が複数あれば全部通す。通せなかった入口は、試したコマンドと理由を報告する。
