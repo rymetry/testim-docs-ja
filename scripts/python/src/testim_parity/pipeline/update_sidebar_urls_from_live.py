@@ -200,11 +200,15 @@ def fetch_sitemap(fetch_fn: Any = None) -> list[str]:
 
 
 def _toc_sections_to_output_sections(toc_sections: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """TOC ``{title, pages[{url,...}]}`` → ``{title, urls[...]}`` に畳む (mjs 等価)。"""
+    """TOC ``{title, pages[{url,...}]}`` → ``{title, urls[...]}`` に畳む。外部リンクは除く。"""
     return [
         {
             "title": section.get("title", ""),
-            "urls": [resolve_url(page.get("url", "")) for page in section.get("pages", [])],
+            "urls": [
+                url
+                for page in section.get("pages", [])
+                if (url := normalize_url(resolve_url(page.get("url", ""))))
+            ],
         }
         for section in toc_sections
     ]
