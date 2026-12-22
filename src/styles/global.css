@@ -79,7 +79,8 @@
   .docs-prose ol ol {
     @apply mt-2 pl-5;
   }
-  .docs-prose ul ul {
+  .docs-prose ul ul,
+  .docs-prose ol ul {
     list-style-type: circle;
   }
   .docs-prose ul ul ul {
