@@ -123,10 +123,22 @@ describe('isCliFailure', () => {
     );
   });
 
+  it('detects an exception that eval prints without a marker in raw mode', () => {
+    const stdout =
+      'Error: boom\n    at eval (eval at <anonymous> (eval at evaluate (:303:30)), <anonymous>:1:16)\n';
+
+    assert.equal(isCliFailure({ status: 0, stdout }), true);
+  });
+
   it('accepts successful output, including page text that mentions errors', () => {
     assert.equal(isCliFailure({ status: 0, stdout: '### Page\n- Page URL: /\n' }), false);
     assert.equal(isCliFailure({ status: 0, stdout: '"### Error"\n' }), false);
     assert.equal(isCliFailure({ status: 0, stdout: '' }), false);
+    assert.equal(isCliFailure({ status: 0, stdout: '"Error: boom\\n    at x"\n' }), false);
+    assert.equal(
+      isCliFailure({ status: 0, stdout: 'Total messages: 1 (Errors: 1)\n\nError: x\n    at y\n' }),
+      false
+    );
   });
 
   it('treats a non-zero exit as a failure', () => {
