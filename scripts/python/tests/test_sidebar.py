@@ -5,6 +5,7 @@ from __future__ import annotations
 import frontmatter
 import pytest
 
+from testim_parity.pipeline.fetch_translate_images import get_all_pages_list
 from testim_parity.pipeline.update_sidebar_urls_from_live import build_output
 from testim_parity.project import DOCS_DIR, file_path_to_slug, find_md_files
 from testim_parity.sidebar import (
@@ -188,17 +189,20 @@ class TestCommittedSidebarLabels:
 
     def test_sync_keeps_section_label(self) -> None:
         committed = load_sidebar_sections()
-        synced = parse_sidebar_sections(
-            build_output(
-                sections=[
-                    {"title": s["english"], "urls": [item["url"] for item in s["items"]]}
-                    for s in committed
-                ],
-                status_by_url={},
-                existing_header="",
-            )
+        synced_text = build_output(
+            sections=[
+                {"title": s["english"], "urls": [item["url"] for item in s["items"]]}
+                for s in committed
+            ],
+            status_by_url={},
+            existing_header="",
         )
+        synced = parse_sidebar_sections(synced_text)
         assert [s["japanese"] for s in synced] == [s["japanese"] for s in committed]
+        # 新規ページの category は別のパーサーが読むため、同じラベルになることも確認する。
+        assert {p["slug"]: p["categoryJapanese"] for p in get_all_pages_list(synced_text)} == {
+            item["slug"]: s["japanese"] for s in committed for item in s["items"]
+        }
 
     @pytest.mark.parametrize(
         ("old", "current"),

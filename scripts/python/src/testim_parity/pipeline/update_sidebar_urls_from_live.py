@@ -157,7 +157,7 @@ def build_output(
     for section in sections:
         title = section.get("title", "")
         jp = _JP_LABEL_BY_EN.get(title, title)
-        body.append(f"## {title}({jp})")
+        body.append(f"## {title}（{jp}）")
         body.append("")
         for url in section.get("urls", []):
             if url in seen_body:
