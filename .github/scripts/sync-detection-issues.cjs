@@ -164,7 +164,7 @@ async function syncOneIssue({
   body,
   shouldOpenIssue,
   dependsOnToc = false,
-  sidebarSynced,
+  tocFetched,
   key,
   log,
 }) {
@@ -187,9 +187,9 @@ async function syncOneIssue({
   const openIssue = openIssues[0] ?? null;
   const duplicateOpenIssues = openIssues.slice(1);
 
-  if (openIssue && !sidebarSynced && (!shouldOpenIssue || dependsOnToc)) {
+  if (openIssue && !tocFetched && (!shouldOpenIssue || dependsOnToc)) {
     log.warning(
-      `Left open issue #${openIssue.number} (${key}) unchanged — the sidebar sync failed, so this run can miss problems.`,
+      `Left open issue #${openIssue.number} (${key}) unchanged — the TOC could not be fetched, so this run can miss problems.`,
     );
     return;
   }
@@ -303,6 +303,8 @@ module.exports = async function syncDetectionIssues({
     return;
   }
 
+  const tocFetched =
+    sidebarSynced && report.sourceSyncHealth?.summary?.sidebarVerified !== false;
   const issueSpecs = buildIssueSpecs(report);
   const existingIssues = await listManagedIssues({ github, owner, repo });
 
@@ -312,7 +314,7 @@ module.exports = async function syncDetectionIssues({
       owner,
       repo,
       existingIssues,
-      sidebarSynced,
+      tocFetched,
       log,
       ...spec,
     });

@@ -621,7 +621,7 @@ describe('sync-detection-issues partial-run guard', () => {
   });
 });
 
-describe('sync-detection-issues after a failed sidebar sync', () => {
+describe('sync-detection-issues when the TOC could not be fetched', () => {
   const FAMILIES = {
     snapshotDiff: 'snapshot-diff',
     parityRegression: 'parity-regression',
@@ -665,6 +665,20 @@ describe('sync-detection-issues after a failed sidebar sync', () => {
     const { github, updateCalls } = createGithub(openIssues);
 
     await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: false });
+
+    assert.deepEqual(
+      updateCalls.map((call) => call.title),
+      ['source-sync-health', 'parity-followup'],
+    );
+  });
+
+  it('leaves TOC-based issues alone when only the snapshot step missed the TOC', async () => {
+    const report = createReport(true);
+    report.sourceSyncHealth.summary = { sidebarVerified: false };
+    const reportPath = createTempReport(report);
+    const { github, updateCalls } = createGithub(openIssues);
+
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
 
     assert.deepEqual(
       updateCalls.map((call) => call.title),

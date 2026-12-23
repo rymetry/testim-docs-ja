@@ -6,3 +6,4 @@ dist/
 **/.ruff_cache/
 **/.mypy_cache/
 *.log
+docs/SIDEBAR_URLS.md

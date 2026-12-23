@@ -164,8 +164,9 @@ npm run test && npm run build
   5. `docs-actionable-report.json` の 4 family
      (`source-sync-health` / `snapshot-diff` / `parity-regression` /
      `parity-followup`) ごとに GitHub Issue を create / update / close する。
-     手順 1 が失敗した run では、検出漏れを解決済みと扱わないよう、open 中の Issue を
-     close しない。目次に依存する `snapshot-diff` と `parity-regression` は update もしない
+     手順 1 か 2 で目次を取得できなかった run では、検出漏れを解決済みと扱わないよう、
+     問題が見つからなくても open 中の Issue を close しない。目次に依存する
+     `snapshot-diff` と `parity-regression` は update もしない
 - `deep-audit` は `workflow_dispatch` と `section` 指定で実行し、スナップショット diff とレポート生成を走らせる
 - 検出された Issue は次回セッションでメイン作業フローに従い対応する
 - **重複防止**: issue body に `<!-- detection-family: ... -->` の marker を埋め込み、

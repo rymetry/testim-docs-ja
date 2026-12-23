@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ..madcap_toc import TRICENTIS_URL_RE, fetch_toc_data, resolve_url
+from ..madcap_toc import fetch_toc_data, normalize_url, resolve_url
 from ..project import PROJECT_ROOT
 
 __all__ = [
@@ -66,11 +66,6 @@ def _today_ja() -> str:
     # noqa:DTZ005 は ruff の timezone warning を同じ理由で silence する。
     now = datetime.now()  # noqa: DTZ005
     return f"{now.year}年{now.month}月{now.day}日"
-
-
-def normalize_url(href: str | None) -> str | None:
-    """Testim docs の page URL 以外は捨てる。"""
-    return href if href and TRICENTIS_URL_RE.fullmatch(href) else None
 
 
 def parse_existing_status_map(text: str) -> dict[str, str]:

@@ -109,6 +109,12 @@ def resolve_url(url_path: str, base_url: str = DEFAULT_BASE_URL) -> str:
         return url_path
 
 
+def normalize_url(href: str | None) -> str | None:
+    """Testim の文書 page の URL を anchor なしで返す。それ以外は ``None`` を返す。"""
+    url = (href or "").partition("#")[0]
+    return url if TRICENTIS_URL_RE.fullmatch(url) else None
+
+
 def _collect_pages(
     children: list[dict[str, Any]], lookup: dict[int, dict[str, str]]
 ) -> list[dict[str, Any]]:
@@ -262,7 +268,8 @@ def fetch_toc_data(
         raise RuntimeError(f"TOC is incomplete: {len(missing)} entries have no page data")
 
     sections = build_sections(tree, lookup)
-    if not extract_slugs_from_snapshot({"sections": sections}):
+    pages = [page for section in sections for page in section["pages"]]
+    if not any(normalize_url(resolve_url(page["url"], base_url)) for page in pages):
         raise RuntimeError("TOC has no document pages")
     return {"sections": sections, "lookup": lookup, "tree": tree}
 
@@ -297,6 +304,7 @@ __all__ = [
     "build_index_lookup",
     "extract_slug",
     "resolve_url",
+    "normalize_url",
     "build_sections",
     "extract_slugs_from_snapshot",
     "build_sidebar_snapshot",

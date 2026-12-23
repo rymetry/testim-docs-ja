@@ -45,7 +45,7 @@ def test_sidebar_sync_failure_does_not_stop_the_run(workflow: str) -> None:
         "run": "npm run docs:sync-sidebar",
         "continue-on-error": True,
     }
-    assert [name for name, step in steps.items() if "steps.sidebar" in step.get("if", "")] == []
+    assert [name for name, step in steps.items() if "sidebar" in step.get("if", "")] == []
 
 
 def test_issue_sync_knows_whether_the_sidebar_sync_failed() -> None:

@@ -133,6 +133,24 @@ class TestGenerateUntranslatedPlaceholders:
         out = capsys.readouterr().out
         assert "Created" in out
 
+    def test_placeholder_is_created_at_the_path_of_the_page_slug(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        slug = "advanced-editing/handling-ui-actions/drag-drop-step"
+        sidebar = tmp_path / "SIDEBAR_URLS.md"
+        sidebar.write_text(
+            "## Advanced Editing（高度な編集）\n\n"
+            f"- ⏳ https://docs.tricentis.com/testim/content/{slug}.htm\n",
+            encoding="utf-8",
+        )
+        docs_dir = tmp_path / "docs"
+        monkeypatch.setattr(generate_untranslated_placeholders, "_SIDEBAR_FILE", sidebar)
+        monkeypatch.setattr(generate_untranslated_placeholders, "DOCS_DIR", docs_dir)
+
+        assert generate_untranslated_placeholders.main([]) == 0
+
+        assert list(docs_dir.rglob("*.md")) == [docs_dir / f"{slug}.md"]
+
     def test_section_filter_valid_section(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

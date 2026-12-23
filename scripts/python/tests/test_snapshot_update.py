@@ -450,6 +450,20 @@ def test_verify_sidebar_rejects_a_toc_without_document_pages(
     assert not sidebar_path.exists()
 
 
+def test_verify_sidebar_keeps_the_snapshot_when_the_toc_cannot_be_encoded(tmp_path: Path) -> None:
+    sidebar_path = tmp_path / "sidebar.json"
+    sidebar_path.write_text("committed", encoding="utf-8")
+
+    result = verify_sidebar(
+        fetch_toc_fn=lambda: {"sections": [{"title": "Overview \ud800", "pages": []}]},
+        sidebar_path=sidebar_path,
+        stderr=io.StringIO(),
+    )
+
+    assert result["ok"] is False
+    assert sidebar_path.read_text(encoding="utf-8") == "committed"
+
+
 def test_verify_sidebar_dry_run_skips_write(tmp_path: Path) -> None:
     sidebar_path = tmp_path / "sidebar.json"
     result = verify_sidebar(

@@ -259,6 +259,7 @@ _MAIN, _CHUNK = _COMPLETE_TOC
         _toc_files([]),
         _toc_files([("Home", [])]),
         _toc_files([("Overview", [""])]),
+        _toc_files([("Overview", ["https://docs.tricentis.com/tosca/content/overview/a.htm"])]),
     ],
     ids=[
         "main-503",
@@ -269,6 +270,7 @@ _MAIN, _CHUNK = _COMPLETE_TOC
         "no-sections",
         "no-pages",
         "no-document-urls",
+        "only-external-pages",
     ],
 )
 def test_main_keeps_the_file_and_asks_nothing_else_when_toc_is_unusable(
@@ -284,6 +286,20 @@ def test_main_keeps_the_file_and_asks_nothing_else_when_toc_is_unusable(
     assert other_requests == []
     assert "SIDEBAR_URLS.md was not updated" in capsys.readouterr().err
     assert sidebar_path.read_text(encoding="utf-8") == _REAL_SIDEBAR
+
+
+def test_main_lists_a_page_once_when_the_toc_links_to_its_anchors(
+    sidebar_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = f"{_DOCS}/content/overview/a.htm"
+    sidebar_path.write_text(f"## Overview（概要）\n\n- ⏳ {page}\n", encoding="utf-8")
+    anchors = ["/content/overview/a.htm#setup", "/content/overview/a.htm#usage"]
+    _serve(monkeypatch, _toc_files([("Overview", anchors)]))
+
+    assert mod.main([]) == 0
+
+    lines = sidebar_path.read_text(encoding="utf-8").splitlines()
+    assert [line for line in lines if "https://" in line] == [f"- ⏳ {page}"]
 
 
 def test_main_keeps_the_file_when_the_output_cannot_be_encoded(
