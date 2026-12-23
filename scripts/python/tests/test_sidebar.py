@@ -209,22 +209,25 @@ class TestCommittedSidebarLabels:
         ]
 
     @pytest.mark.parametrize(
-        ("old", "current"),
+        ("name", "category"),
         [
+            ("テスト結果", "テスト結果"),
+            ("Results（テスト結果）", "テスト結果"),
             ("結果", "テスト結果"),
             ("Results（結果）", "テスト結果"),
             ("Results(結果)", "テスト結果"),
+            ("管理者機能", "管理者機能"),
+            ("Administration（管理者機能）", "管理者機能"),
             ("管理", "管理者機能"),
             ("Administration（管理）", "管理者機能"),
         ],
     )
-    def test_old_and_current_label_select_the_category_pages(
-        self, category_by_slug: dict[str, str], old: str, current: str
+    def test_current_and_old_names_select_the_category_pages(
+        self, category_by_slug: dict[str, str], name: str, category: str
     ) -> None:
-        pages = {slug for slug, category in category_by_slug.items() if category == current}
+        pages = {slug for slug, value in category_by_slug.items() if value == category}
         assert pages
-        assert get_section_slug_set(old) == pages
-        assert get_section_slug_set(current) == pages
+        assert get_section_slug_set(name) == pages
 
     @pytest.mark.parametrize(
         "mismatched", ["Results（管理）", "Administration（結果）", "Results（結果）extra"]
