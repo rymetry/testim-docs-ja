@@ -217,6 +217,44 @@ test('リダイレクト、robots、sitemapが有効である', async ({ request
   expect(await sitemap.text()).toContain('<sitemapindex');
 });
 
+test('廃止したページの URL が親ページへ転送される', async ({ request }) => {
+  const parent = '/docs/overview/testim-overview/use-ai-in-with-testim';
+  const canonical = `${parent}/ai-data-usage-policy/`;
+  const withoutSlash = [`${parent}/ai-data-usage-policy`, '/docs/ai-data-usage-policy'];
+
+  if (isRemoteTarget) {
+    for (const retired of [canonical, ...withoutSlash]) {
+      const redirect = await request.get(retired, { maxRedirects: 0 });
+      expect(redirect.status(), retired).toBe(301);
+      expect(new URL(redirect.headers().location, 'https://example.invalid').pathname).toBe(parent);
+    }
+    const destination = await request.get(parent, { maxRedirects: 0 });
+    expect(destination.status(), parent).toBe(200);
+  } else {
+    const vercelConfig = JSON.parse(await readFile('vercel.json', 'utf8')) as {
+      redirects?: Array<{ source: string; destination: string; statusCode: number }>;
+    };
+    expect(vercelConfig.redirects).toContainEqual({
+      source: canonical,
+      destination: parent,
+      statusCode: 301,
+    });
+
+    const deploymentConfig = JSON.parse(await readFile('.vercel/output/config.json', 'utf8')) as {
+      routes: Array<{ src?: string; status?: number; headers?: Record<string, string> }>;
+    };
+    for (const retired of withoutSlash) {
+      expect(deploymentConfig.routes).toContainEqual(
+        expect.objectContaining({
+          src: `^${retired}$`,
+          status: 301,
+          headers: { Location: parent },
+        })
+      );
+    }
+  }
+});
+
 test('公開ページにセキュリティヘッダーが付与される', async ({ request }) => {
   if (isRemoteTarget) {
     const response = await request.get('/');

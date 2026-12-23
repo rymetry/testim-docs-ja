@@ -1,17 +1,17 @@
 # Testim Documentation - 全サイドバーURL一覧
 
-取得日: 2026年7月16日
-総数: 288 URL
+取得日: 2026年12月22日
+総数: 290 URL
 
 ## 翻訳ステータス
 
-- ✅ 翻訳済み: 288個
+- ✅ 翻訳済み: 290個
 - ⏳ 未翻訳: 0個
 
 ## 検証ステータス
 
-- ✅🔍 検証済み(frontmatter・keywords・リンク・lint): 288個
-- ✅   翻訳のみ完了: 0個
+- ✅🔍 検証済み(frontmatter・keywords・リンク・lint): 289個
+- ✅   翻訳のみ完了: 1個
 
 ### アイコンの意味
 - ✅🔍 翻訳完了 + 検証済み（frontmatter、keywords最適化、内部リンク化、lint確認）
@@ -31,7 +31,6 @@
 - ✅🔍 https://docs.tricentis.com/testim/content/overview/testim-overview/testim-automate.htm
 - ✅🔍 https://docs.tricentis.com/testim/content/overview/testim-overview/help-ai-assistant.htm
 - ✅🔍 https://docs.tricentis.com/testim/content/overview/testim-overview/use-ai-in-with-testim/index.htm
-- ✅🔍 https://docs.tricentis.com/testim/content/overview/testim-overview/use-ai-in-with-testim/ai-data-usage-policy.htm
 - ✅🔍 https://docs.tricentis.com/testim/content/overview/testim-overview/enhanced-mode-mobile.htm
 
 ## Getting Started（はじめに）
@@ -145,8 +144,6 @@
 ## Running Tests（テスト実行）
 
 - ✅🔍 https://docs.tricentis.com/testim/content/running-tests/running-tests-overview.htm
-- ✅🔍 https://docs.tricentis.com/testim/content/running-tests/the-command-line-cli/index.htm
-- ✅🔍 https://docs.tricentis.com/testim/content/running-tests/the-command-line-cli/allow-chrome-browser-to-use-microphone.htm
 - ✅🔍 https://docs.tricentis.com/testim/content/running-tests/base-url.htm
 - ✅🔍 https://docs.tricentis.com/testim/content/running-tests/scheduler.htm
 - ✅🔍 https://docs.tricentis.com/testim/content/running-tests/scheduler-mobile.htm
@@ -219,6 +216,16 @@
 
 - ✅🔍 https://docs.tricentis.com/testim/content/device-management/view-local-connected-mobile-devices.htm
 
+## Testim CLI（Testim CLI）
+
+- ✅🔍 https://docs.tricentis.com/testim/content/cli/cli-overview.htm
+- ✅🔍 https://docs.tricentis.com/testim/content/settings/cli-prerequisites.htm
+- ✅🔍 https://docs.tricentis.com/testim/content/cli/install-the-cli.htm
+- ✅🔍 https://docs.tricentis.com/testim/content/settings/cli-settings.htm
+- ✅🔍 https://docs.tricentis.com/testim/content/running-tests/the-command-line-cli/index.htm
+- ✅🔍 https://docs.tricentis.com/testim/content/running-tests/the-command-line-cli/allow-chrome-browser-to-use-microphone.htm
+- ✅🔍 https://docs.tricentis.com/testim/content/cli/manage-projects-from-the-cli.htm
+
 ## Integrations（統合）
 
 - ✅🔍 https://docs.tricentis.com/testim/content/integrations/integrations-overview.htm
@@ -265,11 +272,6 @@
 - ✅🔍 https://docs.tricentis.com/testim/content/integrations/test-management-integrations/testrail-integration.htm
 - ✅🔍 https://docs.tricentis.com/testim/content/integrations/test-management-integrations/ttm-for-jira-integration.htm
 - ✅🔍 https://docs.tricentis.com/testim/content/integrations/test-management-integrations/xray-integration.htm
-
-## Settings（設定）
-
-- ✅🔍 https://docs.tricentis.com/testim/content/settings/cli-settings.htm
-- ✅🔍 https://docs.tricentis.com/testim/content/settings/cli-prerequisites.htm
 
 ## Administration（管理）
 

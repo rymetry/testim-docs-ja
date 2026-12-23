@@ -1,4 +1,4 @@
-"""288-page matrix conformance oracle JSONL emitter (Phase 6b cutover 版)。
+"""全ページ matrix conformance oracle JSONL emitter (Phase 6b cutover 版)。
 
 Phase 6a 期間中は ``scripts/python/tools/emit_corpus_oracle.mjs`` が mjs authority
 を呼び出して JSONL を生成していたが、Phase 6b atomic cutover で mjs harness
@@ -56,7 +56,7 @@ _VALID_SUITES: frozenset[str] = frozenset({"segments_en", "align"})
 
 def _parse_args(argv: list[str] | None) -> tuple[Path, frozenset[str]]:
     parser = argparse.ArgumentParser(
-        description="Emit 288-page matrix conformance oracle JSONL",
+        description="Emit full-corpus conformance oracle JSONL",
     )
     parser.add_argument("--out", required=True, help="output JSONL path (absolute or cwd-relative)")
     parser.add_argument(

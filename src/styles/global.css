@@ -79,7 +79,8 @@
   .docs-prose ol ol {
     @apply mt-2 pl-5;
   }
-  .docs-prose ul ul {
+  .docs-prose ul ul,
+  .docs-prose ol ul {
     list-style-type: circle;
   }
   .docs-prose ul ul ul {
@@ -280,6 +281,10 @@
   .docs-prose table td {
     word-break: break-word;
     overflow-wrap: anywhere;
+  }
+  .docs-prose table td:first-child > code {
+    word-break: normal;
+    overflow-wrap: normal;
   }
 
   /* 汎用テーブル幅（列数ごとのレイアウト） */

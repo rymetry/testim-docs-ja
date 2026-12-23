@@ -255,6 +255,40 @@ def test_main_writes_output_from_toc(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert "## Overview" in content
 
 
+def test_main_omits_external_links_from_list_and_counts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sidebar_path = tmp_path / "SIDEBAR_URLS.md"
+    monkeypatch.setattr(mod, "_SIDEBAR_URLS_PATH", sidebar_path)
+    monkeypatch.setattr(
+        mod,
+        "fetch_toc_data",
+        lambda: {
+            "sections": [
+                {
+                    "title": "Overview",
+                    "pages": [
+                        {"url": "/content/overview/testim-overview.htm"},
+                        {"url": "https://security.tricentis.com/"},
+                        {"url": "https://[broken]/"},
+                    ],
+                }
+            ]
+        },
+    )
+
+    assert mod.main([]) == 0
+
+    lines = sidebar_path.read_text(encoding="utf-8").splitlines()
+    assert [line for line in lines if "https://" in line] == [
+        "- ✅🔍 https://docs.tricentis.com/testim/content/overview/testim-overview.htm"
+    ]
+    assert "総数: 1 URL" in lines
+    assert "- ✅ 翻訳済み: 1個" in lines
+    assert "- ✅🔍 検証済み(frontmatter・keywords・リンク・lint): 1個" in lines
+    assert "Total unique URLs: 1\n" in capsys.readouterr().out
+
+
 def test_main_falls_back_to_sitemap_when_toc_fails_and_no_existing_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

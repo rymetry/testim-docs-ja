@@ -40,9 +40,9 @@
           "title": "Use AI in with Testim"
         },
         {
-          "slug": "overview/testim-overview/use-ai-in-with-testim/ai-data-usage-policy",
-          "url": "https://docs.tricentis.com/testim/content/overview/testim-overview/use-ai-in-with-testim/ai-data-usage-policy.htm",
-          "title": "AI Data Usage Policy"
+          "slug": null,
+          "url": "https://security.tricentis.com/",
+          "title": "Tricentis AI policies"
         },
         {
           "slug": "overview/testim-overview/enhanced-mode-mobile",
@@ -560,16 +560,6 @@
           "title": "Running Tests Overview"
         },
         {
-          "slug": "running-tests/the-command-line-cli",
-          "url": "https://docs.tricentis.com/testim/content/running-tests/the-command-line-cli/index.htm",
-          "title": "Command line interface (CLI)"
-        },
-        {
-          "slug": "running-tests/the-command-line-cli/allow-chrome-browser-to-use-microphone",
-          "url": "https://docs.tricentis.com/testim/content/running-tests/the-command-line-cli/allow-chrome-browser-to-use-microphone.htm",
-          "title": "Allow Chrome browser to use a mock microphone"
-        },
-        {
           "slug": "running-tests/base-url",
           "url": "https://docs.tricentis.com/testim/content/running-tests/base-url.htm",
           "title": "Base URL"
@@ -877,6 +867,46 @@
       ]
     },
     {
+      "title": "Testim CLI",
+      "pages": [
+        {
+          "slug": "cli/cli-overview",
+          "url": "https://docs.tricentis.com/testim/content/cli/cli-overview.htm",
+          "title": "Testim CLI overview"
+        },
+        {
+          "slug": "settings/cli-prerequisites",
+          "url": "https://docs.tricentis.com/testim/content/settings/cli-prerequisites.htm",
+          "title": "CLI Prerequisites"
+        },
+        {
+          "slug": "cli/install-the-cli",
+          "url": "https://docs.tricentis.com/testim/content/cli/install-the-cli.htm",
+          "title": "Install the CLI"
+        },
+        {
+          "slug": "settings/cli-settings",
+          "url": "https://docs.tricentis.com/testim/content/settings/cli-settings.htm",
+          "title": "CLI settings"
+        },
+        {
+          "slug": "running-tests/the-command-line-cli",
+          "url": "https://docs.tricentis.com/testim/content/running-tests/the-command-line-cli/index.htm",
+          "title": "Run tests from the CLI"
+        },
+        {
+          "slug": "running-tests/the-command-line-cli/allow-chrome-browser-to-use-microphone",
+          "url": "https://docs.tricentis.com/testim/content/running-tests/the-command-line-cli/allow-chrome-browser-to-use-microphone.htm",
+          "title": "Allow Chrome browser to use a mock microphone"
+        },
+        {
+          "slug": "cli/manage-projects-from-the-cli",
+          "url": "https://docs.tricentis.com/testim/content/cli/manage-projects-from-the-cli.htm",
+          "title": "Manage projects from the CLI"
+        }
+      ]
+    },
+    {
       "title": "Integrations",
       "pages": [
         {
@@ -1098,21 +1128,6 @@
           "slug": "integrations/test-management-integrations/xray-integration",
           "url": "https://docs.tricentis.com/testim/content/integrations/test-management-integrations/xray-integration.htm",
           "title": "Xray Integration"
-        }
-      ]
-    },
-    {
-      "title": "Settings",
-      "pages": [
-        {
-          "slug": "settings/cli-settings",
-          "url": "https://docs.tricentis.com/testim/content/settings/cli-settings.htm",
-          "title": "CLI settings"
-        },
-        {
-          "slug": "settings/cli-prerequisites",
-          "url": "https://docs.tricentis.com/testim/content/settings/cli-prerequisites.htm",
-          "title": "CLI Prerequisites"
         }
       ]
     },

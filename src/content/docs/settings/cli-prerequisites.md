@@ -1,7 +1,7 @@
 ---
 title: CLI 前提条件
 description: Testim CLI を使用するために必要なシステム要件とコンポーネントについて説明します。Node.js と Testim CLI の互換性情報を提供します。
-category: 設定
+category: Testim CLI
 order: 13002
 updated: '2025-09-19'
 sourceUrl: 'https://docs.tricentis.com/testim/content/settings/cli-prerequisites.htm'

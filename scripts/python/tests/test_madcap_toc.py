@@ -48,6 +48,12 @@ class TestResolveUrl:
     def test_override_base(self):
         assert resolve_url("/x", base_url="https://example.com") == "https://example.com/x"
 
+    def test_external_url_is_kept(self):
+        assert resolve_url("https://security.tricentis.com/") == "https://security.tricentis.com/"
+
+    def test_malformed_external_url_is_kept(self):
+        assert resolve_url("https://[broken]/") == "https://[broken]/"
+
 
 class TestParseAmdModule:
     def test_unquoted_keys(self):
@@ -120,6 +126,27 @@ class TestSidebarSnapshot:
         assert snap["baseUrl"] == "https://docs.tricentis.com/testim"
         assert snap["sections"][0]["pages"][0]["url"].endswith("/cat/one.htm")
         assert extract_slugs_from_snapshot(snap) == {"cat/one"}
+
+    def test_external_link_keeps_its_own_url(self):
+        tree = {"n": [{"i": 1, "n": [{"i": 2}, {"i": 3}]}]}
+        lookup = {
+            1: {"url": "___", "title": "Overview"},
+            2: {"url": "/content/overview/testim-overview.htm", "title": "Testim Overview"},
+            3: {"url": "https://security.tricentis.com/", "title": "Tricentis AI policies"},
+        }
+        snap = build_sidebar_snapshot(build_sections(tree, lookup))
+        assert snap["sections"][0]["pages"] == [
+            {
+                "slug": "overview/testim-overview",
+                "url": "https://docs.tricentis.com/testim/content/overview/testim-overview.htm",
+                "title": "Testim Overview",
+            },
+            {
+                "slug": None,
+                "url": "https://security.tricentis.com/",
+                "title": "Tricentis AI policies",
+            },
+        ]
 
     def test_extract_slugs_from_empty(self):
         assert extract_slugs_from_snapshot(None) == set()
