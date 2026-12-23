@@ -376,7 +376,7 @@ testim --token "<YOUR ACCESS TOKEN>" --project "<YOUR PROJECT ID>" --use-local-c
 
 #### intersect-with フラグ
 
-`intersect-with` フラグを使用して、指定されたテストのサブセット （テストプラン、テストスイート、ラベルなど） を実行でき、指定されたラベルまたはスイートと交差します。テストプランを実行する場合、交差はプラン本体のテスト上で実行されます （"Before all" と "After all" のテストは対象外です）。\
+`intersect-with` フラグを使用すると、指定したテスト （テストプラン、テストスイート、ラベルなど） のうち、指定したラベルまたはスイートにも含まれるテストだけを実行できます。テストプランを実行する場合は、プラン本体のテストだけが交差の対象です （"Before all" と "After all" のテストは対象外です）。\
 以下の `intersect-with` フラグを使用できます:
 
 ```shell
@@ -397,11 +397,20 @@ testim --token "7jdSDFGbsdfrGsdrgsdrg" --project "EIPPYFgkS7oTesyRCnlj" --suite 
 testim --token "7jyBS1mzOb5f6wOGE3o8ybE2tSRuWAY5rZteT1jwd4FAAJ2mPn" --project "EIPPYFgkS7oCnlOfNtOj" --label "test" --grid "Testim-Grid" --intersect-with-suite "test1"
 ```
 
-`intersect-with` フラグは、元の実行コマンドに含まれていたすべてのテストから、Testim が指定されたラベルまたはスイートと一般的な （つまり、交差する） テストのみを実行することを定義しています。
+`intersect-with` フラグを指定すると、Testim は元の実行コマンドに含まれるすべてのテストのうち、指定したラベルまたはスイートと共通する （つまり、交差する） テストだけを実行します。
 
 **例えば:**
 
-ラベル `A` - テストが含まれています: 1,2,3,4 ラベル `B` - テストが含まれています: 5,6,7 ラベル `C` - テストが含まれています: 3,4,5 ラベル `D` - テストが含まれています: 8,9 テストプラン `P` はラベル `A` と `B` を含んでいます。 したがって、テストプラン `P` を `--intersect-with-label` `C` で実行する場合 ==> テスト 3,4,5 が実行されます。テストプラン `P` を `--intersect-with-label` `D` で実行する場合 ==> テストは実行されません。複数の交差フラグを追加することが可能です。 例えば、テストプラン `P` を `--intersect-with-label` `C` `--intersect-with-label` `A` で実行する場合、Testim は元の実行コマンド内のテストを確認してから、交差フラグを 1 つずつ計算します。
+ラベル `A` に含まれるテスト: 1,2,3,4\
+ラベル `B` に含まれるテスト: 5,6,7\
+ラベル `C` に含まれるテスト: 3,4,5\
+ラベル `D` に含まれるテスト: 8,9\
+テストプラン `P` には、ラベル `A` と `B` が含まれます。\
+したがって、テストプラン `P` を `--intersect-with-label` `C` で実行すると ==> テスト 3,4,5 が実行されます。\
+テストプラン `P` を `--intersect-with-label` `D` で実行すると ==> テストは実行されません。\
+複数の交差フラグを追加できます。\
+例えば、テストプラン `P` を `--intersect-with-label` `C` `--intersect-with-label` `A` で実行すると、\
+Testim は元の実行コマンドに含まれるテストを特定してから、交差フラグを 1 つずつ順に計算します。
 
 :::note
 交差はフラグ間ではなく、フラグと要求されたテスト間で実行されます。したがって、`--intersect-with-label` `A` と `--intersect-with-label` `B` がある場合、Testim は要求されたテストと交差する `A` または `B` のすべてのテストを実行します。
