@@ -1,0 +1,13 @@
+<!-- ヘッダーの高さを --header-height に公開してから固定する。見出しへの移動位置（global.css）がこの高さを使うため、測れない環境では固定しない -->
+<script is:inline>
+  (() => {
+    const header = document.currentScript.previousElementSibling;
+    const publishHeight = () => {
+      const height = `${header.offsetHeight}px`;
+      document.documentElement.style.setProperty('--header-height', height);
+    };
+    publishHeight();
+    header.classList.add('sticky', 'top-0');
+    new ResizeObserver(publishHeight).observe(header);
+  })();
+</script>

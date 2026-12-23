@@ -13,13 +13,23 @@ const visualViewports = [
   { name: 'desktop-1440x900', width: 1440, height: 900 },
   { name: 'mobile-390x844', width: 390, height: 844 },
 ];
+const subpixelTolerance = 1;
+
 async function expectHeadingJustBelowHeader(page: Page, headingId: string) {
   await expect(async () => {
     const header = await page.getByRole('banner').boundingBox();
     const heading = await page.locator(`[id="${headingId}"]`).boundingBox();
-    const gap = heading!.y - (header!.y + header!.height);
-    expect(gap, 'ヘッダーの下端から見出しの上端までの距離').toBeGreaterThanOrEqual(0);
+    const headerBottom = Math.max(0, header!.y + header!.height);
+    const gap = heading!.y - headerBottom;
+    expect(gap, 'ヘッダーの下端から見出しの上端までの距離').toBeGreaterThanOrEqual(
+      -subpixelTolerance
+    );
     expect(gap, 'ヘッダーの下端から見出しの上端までの距離').toBeLessThanOrEqual(80);
+
+    const viewportHeight = page.viewportSize()!.height;
+    expect(viewportHeight - heading!.y, '画面に入る見出しの高さ').toBeGreaterThanOrEqual(
+      Math.min(heading!.height, viewportHeight - headerBottom) - subpixelTolerance
+    );
   }).toPass({ timeout: 5_000 });
 }
 
@@ -27,7 +37,7 @@ const headingJumpPath = '/docs/advanced-editing/validations/add-network-validati
 
 async function followInPageLink(page: Page) {
   const headingId = 'リクエストボディとレスポンスボディのキャプチャ';
-  await page.locator('.callout').getByRole('link', { name: headingId }).click();
+  await page.locator('.callout').getByRole('link', { name: headingId }).press('Enter');
   await expectHeadingJustBelowHeader(page, headingId);
 }
 
@@ -39,6 +49,12 @@ async function expectJumpsToLandJustBelowHeader(page: Page) {
 
   await page.goto(headingJumpPath);
   await followInPageLink(page);
+}
+
+async function enlargeTextTo150Percent(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.enable');
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 24 } });
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -171,13 +187,16 @@ for (const width of [195, 320, 390, 640, 768, 1024, 1440]) {
   });
 }
 
-test('文字サイズを 150% にしても移動先の見出しが固定ヘッダーに隠れない', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Page.enable');
-  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 24 } });
-  await expectJumpsToLandJustBelowHeader(page);
-});
+for (const { width, height } of [
+  { width: 390, height: 844 },
+  { width: 500, height: 312 },
+]) {
+  test(`文字サイズ 150%、${width}×${height} で移動先の見出しが見える`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await enlargeTextTo150Percent(page);
+    await expectJumpsToLandJustBelowHeader(page);
+  });
+}
 
 test('画面を回転した後も移動先の見出しが固定ヘッダーに隠れない', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
@@ -230,11 +249,17 @@ test.describe('JavaScript が無効', () => {
     { width: 160, height: 844 },
     { width: 500, height: 280 },
   ]) {
-    test(`${width}×${height} で移動先の見出しが固定ヘッダーに隠れない`, async ({ page }) => {
+    test(`${width}×${height} で移動先の見出しが見える`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await expectJumpsToLandJustBelowHeader(page);
     });
   }
+
+  test('文字サイズ 150%、500×312 で移動先の見出しが見える', async ({ page }) => {
+    await page.setViewportSize({ width: 500, height: 312 });
+    await enlargeTextTo150Percent(page);
+    await expectJumpsToLandJustBelowHeader(page);
+  });
 });
 
 test('検索インデックスとキーボード操作が機能する', async ({ page }) => {
