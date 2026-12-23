@@ -1,8 +1,6 @@
 """``scripts/pipeline/update_sidebar_urls_from_live.mjs`` の Python port。
 
 MadCap Flare の live TOC data を fetch し、``docs/SIDEBAR_URLS.md`` を再生成する。
-TOC を取得できないときは既存ファイルを変えずに exit 1 で終わる。sitemap.xml は
-section 構造を持たず、この一覧の代わりにならないため使わない。
 
 既存 SIDEBAR_URLS.md の ``✅🔍`` / ``✅`` 検証マークは preserve する
 (翻訳 + 検証状態を失わないため)。
@@ -108,11 +106,7 @@ def build_output(
     status_by_url: dict[str, str],
     existing_header: str,
 ) -> str:
-    """SIDEBAR_URLS.md の全文を生成する。
-
-    上流に変更がなければ取得日以外の差分が出ないよう、コミット済みファイルの書式
-    (全角括弧の見出し、block 間の空行 1 行) に揃える。
-    """
+    """SIDEBAR_URLS.md の全文を生成する。"""
     all_urls: list[str] = []
     seen_global: set[str] = set()
     for section in sections:

@@ -166,7 +166,6 @@ def test_build_output_global_dedup() -> None:
 _OVERVIEW_URL = "https://docs.tricentis.com/testim/content/overview/testim-overview/index.htm"
 _CHANGELOG_URL = "https://docs.tricentis.com/testim/content/overview/changelog.htm"
 
-# 手で整えた docs/SIDEBAR_URLS.md と同じ書式。空の section と footer を含む。
 _COMMITTED_SIDEBAR = f"""\
 # Testim Documentation - 全サイドバーURL一覧
 
@@ -259,7 +258,6 @@ def test_main_fails_without_other_requests_when_toc_is_unavailable(
     monkeypatch.setattr(mod, "_SIDEBAR_URLS_PATH", sidebar_path)
     monkeypatch.setattr(mod, "fetch_toc_data", fetch_toc)
 
-    # 目次以外の応答で結果が変わらないことを保証する。
     requested: list[str] = []
 
     def record_request(url: str, **_kwargs: object) -> httpx.Response:
