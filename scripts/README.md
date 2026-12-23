@@ -793,6 +793,7 @@ npm run test:py                                       # Python 全 test (default
 npm run test:py:quick                                 # fast gate only
 (cd scripts/python && uv run pytest -m corpus -n auto)    # corpus matrix (全ページ × segments_en / align)
 (cd scripts/python && uv run pytest -m 'recall or boundary or real_repo' -o addopts=)
+BASIC_AUTH_ENABLED=true npm run build && npm run test:ssr  # 認証付きビルドのサーバー関数
 ```
 
 ### Python テスト構成 (`scripts/python/tests/`)
@@ -808,6 +809,7 @@ npm run test:py:quick                                 # fast gate only
 | `test_snapshot_diff.py` / `test_snapshot_update.py`                                  | snapshot pipeline                              |
 | `test_pipeline.py` / `test_pipeline_cli_smoke.py` / `test_apply_llm_translations.py` | translation pipeline                           |
 | `test_lint_docs.py` / `test_lint_docs_main_smoke.py`                                 | lint rules + CLI                               |
+| `test_frontmatter_order.py`                                                          | `order` と SIDEBAR_URLS.md の並び順の一致      |
 | `test_tools_cli_smoke.py`                                                            | tools CLI smoke                                |
 | `test_emit_corpus_oracle.py`                                                         | corpus oracle emitter                          |
 | `test_validate_en_source_patches.py`                                                 | JSON patch registry schema                     |
@@ -860,7 +862,7 @@ npm run test:py:quick                                 # fast gate only
 | `test:py:corpus:regen`        | `uv run python -m testim_parity.tools.emit_corpus_oracle`             | committed golden 再生成          |
 | `test:py:corpus:drift`        | drift check (committed vs live Python)                                | 暫定 drift gate                  |
 | `test:mjs`                    | `node --test scripts/__tests__/*.test.mjs`                            | Node 回帰テスト                  |
-| `test:ssr`                    | `node --test tests/ssr/*.test.mjs`                                    | SSR ビルドの動作確認             |
+| `test:ssr`                    | `node --test tests/ssr/*.test.mjs`                                    | 認証付きビルド後の動作確認       |
 | `format`                      | `prettier --write`                                                    | コードフォーマット               |
 
 ---

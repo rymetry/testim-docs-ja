@@ -30,9 +30,32 @@ function deployOutsideRepository(t) {
 
 function readExpectedSlugs() {
   const sidebar = fs.readFileSync(path.join(ROOT, 'docs/SIDEBAR_URLS.md'), 'utf8');
-  return [...sidebar.matchAll(/^- \S+ https:\/\/\S+\/content\/(\S+?)(?:\/index)?\.htm$/gm)]
+  return [
+    ...sidebar.matchAll(/^-[ \t]+\S+[ \t]+https:\/\/\S+\/content\/(\S+?)(?:\/index)?\.htm\s*$/gm),
+  ]
     .map(([, slug]) => slug.toLowerCase())
     .filter((slug) => fs.existsSync(path.join(ROOT, 'src/content/docs', `${slug}.md`)));
+}
+
+function swapFrontmatterOrder(deployedDir, slugs) {
+  const [first, second] = slugs.map((slug) => {
+    const source = fs.readFileSync(path.join(ROOT, 'src/content/docs', `${slug}.md`), 'utf8');
+    return source.match(/^order: (\d+)$/m)[1];
+  });
+  const pattern = new RegExp(`\\b(?:${first}|${second})\\b`, 'g');
+  const swapped = new Set();
+  const serverDir = path.join(deployedDir, 'dist/server');
+  for (const file of fs.readdirSync(serverDir, { recursive: true })) {
+    if (!file.endsWith('.mjs')) continue;
+    const filePath = path.join(serverDir, file);
+    const built = fs.readFileSync(filePath, 'utf8');
+    const edited = built.replace(pattern, (order) => {
+      swapped.add(order);
+      return order === first ? second : first;
+    });
+    if (edited !== built) fs.writeFileSync(filePath, edited);
+  }
+  assert.equal(swapped.size, 2, 'ビルドした関数の中に order の値が見つかりません');
 }
 
 async function fetchSidebarSlugs(deployedDir) {
@@ -50,10 +73,14 @@ async function fetchSidebarSlugs(deployedDir) {
   return [...nav[0].matchAll(/href="\/docs\/([^"]+)"/g)].map(([, slug]) => slug);
 }
 
-it('orders the review site sidebar as docs/SIDEBAR_URLS.md does', async (t) => {
+it('orders the review site sidebar as docs/SIDEBAR_URLS.md does, not as frontmatter does', async (t) => {
   const deployedDir = deployOutsideRepository(t);
   const expected = readExpectedSlugs();
   assert.notEqual(expected.length, 0);
+  swapFrontmatterOrder(deployedDir, [
+    'integrations/visual-validation/lambdatest_integration',
+    'integrations/dedicated-run-tunnel',
+  ]);
 
   assert.deepEqual(await fetchSidebarSlugs(deployedDir), expected);
 });
