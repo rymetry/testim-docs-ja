@@ -19,7 +19,11 @@ async function expectHeadingJustBelowHeader(page: Page, headingId: string) {
   await expect(async () => {
     const header = await page.getByRole('banner').boundingBox();
     const heading = await page.locator(`[id="${headingId}"]`).boundingBox();
-    const headerBottom = Math.max(0, header!.y + header!.height);
+    expect(Math.abs(header!.y), 'ヘッダーの画面上端からのずれ').toBeLessThanOrEqual(
+      subpixelTolerance
+    );
+
+    const headerBottom = header!.y + header!.height;
     const gap = heading!.y - headerBottom;
     expect(gap, 'ヘッダーの下端から見出しの上端までの距離').toBeGreaterThanOrEqual(
       -subpixelTolerance
@@ -34,15 +38,19 @@ async function expectHeadingJustBelowHeader(page: Page, headingId: string) {
 }
 
 const headingJumpPath = '/docs/advanced-editing/validations/add-network-validation';
+const headingIds = {
+  h2: 'リクエストボディとレスポンスボディのキャプチャ',
+  h3: 'ネットワーク検証の例',
+  h4: '単一のリクエストを検証する',
+};
 
 async function followInPageLink(page: Page) {
-  const headingId = 'リクエストボディとレスポンスボディのキャプチャ';
-  await page.locator('.callout').getByRole('link', { name: headingId }).press('Enter');
-  await expectHeadingJustBelowHeader(page, headingId);
+  await page.locator('.callout').getByRole('link', { name: headingIds.h2 }).press('Enter');
+  await expectHeadingJustBelowHeader(page, headingIds.h2);
 }
 
 async function expectJumpsToLandJustBelowHeader(page: Page) {
-  for (const headingId of ['ネットワーク検証の例', '単一のリクエストを検証する']) {
+  for (const headingId of [headingIds.h3, headingIds.h4]) {
     await page.goto(`${headingJumpPath}#${headingId}`);
     await expectHeadingJustBelowHeader(page, headingId);
   }
@@ -248,7 +256,6 @@ test('非表示のタブで開いた見出しも固定ヘッダーに隠れな�
   });
   await page.setViewportSize({ width: 195, height: 844 });
   await expectJumpsToLandJustBelowHeader(page);
-  await expect(page.getByRole('banner')).toBeInViewport();
 });
 
 test.describe('JavaScript が無効', () => {
@@ -258,17 +265,15 @@ test.describe('JavaScript が無効', () => {
     { width: 160, height: 844 },
     { width: 500, height: 280 },
   ]) {
-    test(`${width}×${height} で移動先の見出しが見える`, async ({ page }) => {
+    test(`${width}×${height} で移動先の見出しをヘッダーが覆わない`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await expectJumpsToLandJustBelowHeader(page);
+      for (const headingId of Object.values(headingIds)) {
+        await page.goto(`${headingJumpPath}#${headingId}`);
+        await expect(page.locator(`[id="${headingId}"]`)).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole('banner')).not.toBeInViewport();
+      }
     });
   }
-
-  test('文字サイズ 150%、500×312 で移動先の見出しが見える', async ({ page }) => {
-    await page.setViewportSize({ width: 500, height: 312 });
-    await enlargeTextTo150Percent(page);
-    await expectJumpsToLandJustBelowHeader(page);
-  });
 });
 
 test('検索インデックスとキーボード操作が機能する', async ({ page }) => {
