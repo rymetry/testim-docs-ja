@@ -110,7 +110,7 @@ def find_sidebar_section(
         ]
         if any(_normalize_section_key(c) == target for c in candidates if c):
             return section
-    alias = _SECTION_ALIASES.get(section_name.strip())
+    alias = _SECTION_ALIASES.get(extract_japanese_label(section_name))
     if alias:
         return find_sidebar_section(sections, alias)
     return None

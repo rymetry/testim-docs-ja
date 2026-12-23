@@ -5,7 +5,7 @@ from __future__ import annotations
 import frontmatter
 import pytest
 
-from testim_parity.pipeline.update_sidebar_urls_from_live import _JP_LABEL_BY_EN
+from testim_parity.pipeline.update_sidebar_urls_from_live import build_output
 from testim_parity.project import DOCS_DIR, file_path_to_slug, find_md_files
 from testim_parity.sidebar import (
     extract_japanese_label,
@@ -187,10 +187,28 @@ class TestCommittedSidebarLabels:
         assert {slug: label_by_slug.get(slug) for slug in category_by_slug} == category_by_slug
 
     def test_sync_keeps_section_label(self) -> None:
-        for section in load_sidebar_sections():
-            english = section["english"]
-            assert _JP_LABEL_BY_EN.get(english, english) == section["japanese"]
+        committed = load_sidebar_sections()
+        synced = parse_sidebar_sections(
+            build_output(
+                sections=[
+                    {"title": s["english"], "urls": [item["url"] for item in s["items"]]}
+                    for s in committed
+                ],
+                status_by_url={},
+                existing_header="",
+            )
+        )
+        assert [s["japanese"] for s in synced] == [s["japanese"] for s in committed]
 
-    @pytest.mark.parametrize(("old", "current"), [("結果", "テスト結果"), ("管理", "管理者機能")])
+    @pytest.mark.parametrize(
+        ("old", "current"),
+        [
+            ("結果", "テスト結果"),
+            ("Results（結果）", "テスト結果"),
+            ("Results(結果)", "テスト結果"),
+            ("管理", "管理者機能"),
+            ("Administration（管理）", "管理者機能"),
+        ],
+    )
     def test_old_label_selects_the_same_pages(self, old: str, current: str) -> None:
         assert get_section_slug_set(old) == get_section_slug_set(current)
