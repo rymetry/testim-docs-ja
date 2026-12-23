@@ -861,7 +861,7 @@ BASIC_AUTH_ENABLED=true npm run build && npm run test:ssr  # 認証付きビル�
 | `test:py:corpus`              | `pytest -m corpus -n auto --dist load`                                | 全ページ × 2 suite 並列          |
 | `test:py:corpus:regen`        | `uv run python -m testim_parity.tools.emit_corpus_oracle`             | committed golden 再生成          |
 | `test:py:corpus:drift`        | drift check (committed vs live Python)                                | 暫定 drift gate                  |
-| `test:mjs`                    | `node --test scripts/__tests__/*.test.mjs`                            | Node 回帰テスト                  |
+| `test:mjs`                    | `node --experimental-strip-types --test scripts/__tests__/*.test.mjs` | Node 回帰テスト                  |
 | `test:ssr`                    | `node --test tests/ssr/*.test.mjs`                                    | 認証付きビルド後の動作確認       |
 | `format`                      | `prettier --write`                                                    | コードフォーマット               |
 

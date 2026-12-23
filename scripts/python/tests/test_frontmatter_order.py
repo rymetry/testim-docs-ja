@@ -16,15 +16,15 @@ def test_frontmatter_order_follows_sidebar_in_every_category() -> None:
         file_path_to_slug(path): frontmatter.loads(path.read_text(encoding="utf-8")).metadata
         for path in find_md_files(DOCS_DIR)
     }
-    sidebar_slugs = list(parse_sidebar_ordering(SIDEBAR_PATH.read_text(encoding="utf-8")))
-    assert metadata_by_slug.keys() - set(sidebar_slugs) == set()
+    assert metadata_by_slug
+    sidebar = parse_sidebar_ordering(SIDEBAR_PATH.read_text(encoding="utf-8"))
+    assert metadata_by_slug.keys() - sidebar.keys() == set()
 
-    pages_by_category: defaultdict[str, list[tuple[str, int]]] = defaultdict(list)
-    for slug in sidebar_slugs:
+    pages_by_category: defaultdict[object, list[tuple[str, int]]] = defaultdict(list)
+    for slug, entry in sidebar.items():
         metadata = metadata_by_slug.get(slug, {})
         if "order" in metadata:
-            pages_by_category[metadata["category"]].append((slug, metadata["order"]))
-    assert pages_by_category
+            pages_by_category[entry["category"]].append((slug, metadata["order"]))
 
     not_strictly_increasing = [
         f"{category}: {slug} ({order}) -> {next_slug} ({next_order})"
