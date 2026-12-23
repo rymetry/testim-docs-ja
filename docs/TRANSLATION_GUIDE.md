@@ -33,7 +33,7 @@
 
 ### 構造契約違反の検知
 
-本ルール違反は `npm run check:parity` で自動検出され、以下のいずれかの issue として報告されます:
+`npm run check:parity` で自動検出できる違反の例は次のとおりです:
 
 | Issue type | 違反例 |
 | --- | --- |

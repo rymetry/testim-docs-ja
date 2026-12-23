@@ -533,9 +533,9 @@ Phase 6b cutover で mjs library 一式は `testim_parity` Python package に移
 > - **tokenless cross-language の head/tail 段落削除**: 位置スコアが対称になるため `segment-missing` 1 件は出るが、どの段落が gap か (`enSegmentIndex`) は best-effort。中央削除は位置非対称性で正しく特定できる。
 > - **正常翻訳された tokenless free-form section**: `segment-shifted` は出ない。near-tie だけを `inconclusive` にするので、広範囲な false inconclusive は起こさない。
 
-`segment-*` diff は種類に応じた構造化メタデータ (`enSegmentIndex`, `jaSegmentIndex`, `enSourceFingerprint`, `jaSourceFingerprint`, `missingTokens` など) を持ち、4-family detection report と issue sync が drilldown できる。section 構造の diff は前述の **structure comparator** を参照。
+`segment-*` diff は種類に応じた構造化メタデータ (`enSegmentIndex`, `jaSegmentIndex`, `enSourceFingerprint`, `jaSourceFingerprint`, `missingTokens` など) を持つ。同期される Issue の本文には出ないので、`parity-check-status.json` で確認する。section 構造の diff は前述の **structure comparator** を参照。
 
-**`segment-*` の gate issue type と severity**:
+**section 内の segment 比較が出す diff の severity**:
 
 | type                   | severity   | acknowledgement                                 | confidence variants                     |
 | ---------------------- | ---------- | ----------------------------------------------- | --------------------------------------- |
