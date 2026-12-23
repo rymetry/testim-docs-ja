@@ -228,7 +228,7 @@ jobs:
     #   - committed JSONL を summarize した結果が committed TSV と一致するか
     #     (誰かが JSONL だけ regen して TSV を忘れたら block)
     # これは安価 (node 不要) なので本 job に残す。``corpus`` marker は segments_en /
-    # turndown / align を合流した test を xdist ``-n auto --dist load`` で並列実行。
+    # align を合流した test を xdist ``-n auto --dist load`` で並列実行。
     runs-on: ubuntu-24.04 # pinned: Python 3.14.4 has no ubuntu-26.04 build (actions/python-versions)
     defaults:
       run:

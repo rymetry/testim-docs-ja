@@ -5,7 +5,7 @@ name: Python oracle snapshot (nightly)
 # 1. ``oracle-snapshot`` — Python ``emit_corpus_oracle`` で live JSONL を生成し、
 #    committed golden と byte-identical 比較する drift gate。mjs は削除済みなので
 #    emit は Python 実装に切替。Python 実装が committed golden と drift するのは
-#    Python 側 segments_en / turndown / align の挙動が変わったときのみで、
+#    Python 側 segments_en / align の挙動が変わったときのみで、
 #    main merge 後の silent drift を 24 時間以内に検知する safety net として機能。
 #
 # 2. ``parity-smoke`` — Python ``check_source_parity`` full-repo smoke (~19 分)。
@@ -46,7 +46,7 @@ jobs:
       - name: Sync Python deps
         run: uv sync --locked --all-extras
       - name: Generate today's oracle JSONL
-        # Python 実装で 3 suite (segments_en + turndown + align) 全て生成。
+        # Python 実装で 全 suite (segments_en / align) を生成。
         run: |
           uv run python -m testim_parity.tools.emit_corpus_oracle --out .oracle_today.jsonl
           wc -l .oracle_today.jsonl

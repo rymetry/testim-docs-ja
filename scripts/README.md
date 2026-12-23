@@ -490,7 +490,7 @@ Phase 6b cutover で mjs library 一式は `testim_parity` Python package に移
 | `testim_parity.mutation_corpus`                          | `lib/mutation_corpus.mjs`                | diff=1 mutation 生成 (recall 測定用)                               |
 | `testim_parity.detection.detection_reports`              | `lib/detection_reports.mjs`              | summary / issue body / audit manifest 生成                         |
 
-検出パイプラインで Node のまま残る tooling は `.github/scripts/sync-detection-issues.cjs` (GitHub Actions 側 issue 同期) だけ。そのテストは本文書末尾の「Node 回帰テスト」節を参照。
+検出パイプラインで Node のまま残る tooling は `.github/scripts/sync-detection-issues.cjs` (GitHub Actions 側 issue 同期) だけ。そのテストは「テスト」章の「Node 回帰テスト」節を参照。
 
 ##### canonical segment 抽出の位置づけ
 
