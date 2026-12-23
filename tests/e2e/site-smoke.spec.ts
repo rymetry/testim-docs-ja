@@ -43,10 +43,11 @@ async function createRedirectResolver(request: APIRequestContext) {
     return async (path: string): Promise<Redirect | undefined> => {
       const response = await request.get(path, { maxRedirects: 0 });
       const { location } = response.headers();
+      const { origin } = new URL(response.url());
       return location
         ? {
             status: response.status(),
-            location: new URL(location, 'https://example.invalid').pathname,
+            location: new URL(location, response.url()).href.replace(origin, ''),
           }
         : undefined;
     };
@@ -60,7 +61,7 @@ async function createRedirectResolver(request: APIRequestContext) {
       headers?: Record<string, string>;
     }>;
   };
-  // filesystem より後の規則には、実在するページか 404 が先に応答する。
+  // Vercel は規則を上から順に当てる。filesystem より後では、404 の規則が転送より先に一致しうる。
   const rules = routes.slice(
     0,
     routes.findIndex(({ handle }) => handle === 'filesystem')
@@ -248,20 +249,22 @@ test('404ページが期待どおり表示される', async ({ page }) => {
 });
 
 test('旧 URL が末尾スラッシュの有無にかかわらず現在のページへ転送される', async ({ request }) => {
-  const redirects = Object.entries({
-    ...(isRemoteTarget ? {} : astroConfig.redirects),
-    ...expectedRedirects,
-  });
+  const destinations: Record<string, unknown> = { ...astroConfig.redirects, ...expectedRedirects };
+  // 2026 年 4 月までページの URL だった短い形の全件（後継のページがない writing-features を除く）。
+  // ページの改名や同名のページの追加で自動の転送が消えたら、astro.config.mjs の redirects に足す。
+  const shortAddresses = await readFile('tests/e2e/fixtures/published-short-addresses.txt', 'utf8');
+  const retired = isRemoteTarget
+    ? Object.keys(expectedRedirects)
+    : new Set([...shortAddresses.trim().split('\n'), ...Object.keys(destinations)]);
 
   const resolveRedirect = await createRedirectResolver(request);
-  for (const [retired, current] of redirects) {
-    for (const path of [retired, `${retired}/`]) {
-      expect(await resolveRedirect(path), path).toEqual({ status: 301, location: current });
+  for (const address of retired) {
+    const location = destinations[address];
+    for (const path of [address, `${address}/`]) {
+      expect(await resolveRedirect(path), path).toEqual({ status: 301, location });
     }
-  }
-  for (const current of new Set(redirects.map(([, destination]) => String(destination)))) {
-    const response = await request.get(current, { maxRedirects: 0 });
-    expect(response.status(), current).toBe(200);
+    const page = await request.get(String(location), { maxRedirects: 0 });
+    expect(page.status(), `${address} -> ${location}`).toBe(200);
   }
 });
 

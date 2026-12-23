@@ -16,8 +16,8 @@ export function allowTrailingSlash(routes) {
 
 /**
  * `@astrojs/vercel` は `redirects` を `^/docs/changelog$` の形の規則に変換するため、
- * そのままでは `/docs/changelog/` が 404 になる。Astro の `trailingSlash` は、現在のページも
- * 片方の URL から転送するので代わりにならない。
+ * 静的ビルドではそのままだと `/docs/changelog/` が 404 になる。Astro の `trailingSlash` は、
+ * 現在のページも片方の URL から転送するので代わりにならない。
  *
  * Astro はアダプターのフックを最初に呼ぶので、ここでは出力済みの config.json を読める。
  *
