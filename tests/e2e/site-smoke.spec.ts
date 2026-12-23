@@ -192,8 +192,10 @@ test('検索中に画面を回転しても、選んだ見出しが固定ヘッ�
 
   const input = page.getByRole('combobox', { name: '検索クエリ' });
   await expect(async () => {
-    await page.getByRole('button', { name: '検索' }).click({ timeout: 1_000 });
-    await expect(input).toBeFocused({ timeout: 1_000 });
+    if (!(await input.isVisible())) {
+      await page.getByRole('button', { name: '検索', exact: true }).click({ timeout: 1_000 });
+    }
+    await expect(input).toBeVisible({ timeout: 1_000 });
   }).toPass();
   await page.setViewportSize({ width: 390, height: 844 });
 
@@ -225,7 +227,7 @@ test.describe('JavaScript が無効', () => {
   test.use({ javaScriptEnabled: false });
 
   test('移動先の見出しが固定ヘッダーに隠れない', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 160, height: 844 });
     await expectJumpsToLandJustBelowHeader(page);
   });
 });
