@@ -205,11 +205,9 @@ jobs:
         # CI で catch する。production JSON 34 patches の validation が 0.1s 弱。
         run: uv run python -m testim_parity.tools.validate_en_source_patches
       - name: mjs consumer audit
-        # 許可 2 asset 以外の mjs / cjs 参照が
-        # package.json / .github / scripts 配下に残っていないことを assert する
-        # allow-list:
-        #   - .github/scripts/sync-detection-issues.cjs  (Phase 6.1 scope)
-        #   - scripts/__tests__/sync_detection_issues.test.mjs
+        # Python へ移行して削除した scripts/{lib,detection,pipeline,tools}/*.mjs と
+        # ``node scripts/`` への参照が package.json / .github / scripts 配下に
+        # 残っていないことを assert する。
         working-directory: ${{ github.workspace }}
         run: bash .github/scripts/audit-mjs-consumers.sh
       - name: Upload coverage

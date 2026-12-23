@@ -85,7 +85,7 @@ Test Editorで直接実行されたテストは、Execution Runs には表示さ
   </tr>
   <tr>
    <td style="text-align: left;">
-    &lt;suite name&gt; または<br/>&lt;label name&gt; または<br/>&lt;test plan name&gt;
+    &lt;スイート名&gt; または<br/>&lt;ラベル名&gt; または<br/>&lt;テストプラン名&gt;
    </td>
    <td style="text-align: left;">
     <ul><li>CLI を使用して特定のスイートおよび/またはラベルを実行する場合</li><li>CLI を使用して特定のテストプランを実行する場合。CLI または Scheduler を使用して複数のテストプランを実行する場合は、複数の実行エントリが作成され、各テストプランが独自の実行エントリを持ちます。</li></ul>
