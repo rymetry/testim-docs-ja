@@ -255,16 +255,24 @@ test('検索中に画面を回転しても、選んだ見出しが固定ヘッ�
   await expectHeadingJustBelowHeader(page, 'using-parameters');
 });
 
-test('非表示のタブで開いた見出しも固定ヘッダーに隠れない', async ({ page }) => {
+test('非表示のタブで読み込み中にヘッダーが高くなっても、見出しが隠れない', async ({ page }) => {
   // 非表示のタブは描画されず、ResizeObserver が通知しない。
+  // スクロールバーの表示などで本文が狭まると、サイト名の行が増えてヘッダーが高くなる。
   await page.addInitScript(() => {
     window.ResizeObserver = class {
       observe() {}
       unobserve() {}
       disconnect() {}
     };
+    document.addEventListener(
+      'readystatechange',
+      () => {
+        document.documentElement.style.paddingRight = '40px';
+      },
+      { once: true }
+    );
   });
-  await page.setViewportSize({ width: 195, height: 844 });
+  await page.setViewportSize({ width: 230, height: 844 });
   await expectJumpsToLandJustBelowHeader(page);
 });
 
