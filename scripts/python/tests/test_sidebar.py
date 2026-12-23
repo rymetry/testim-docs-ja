@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import frontmatter
 import pytest
 
+from testim_parity.pipeline.update_sidebar_urls_from_live import _JP_LABEL_BY_EN
+from testim_parity.project import DOCS_DIR, file_path_to_slug, find_md_files
 from testim_parity.sidebar import (
     extract_japanese_label,
     find_sidebar_section,
     get_section_slug_set,
+    load_sidebar_sections,
     parse_sidebar_sections,
 )
 
@@ -23,7 +27,7 @@ SAMPLE = """\
 - ✅ https://docs.tricentis.com/testim/content/overview/testim-overview.htm
 - ⏳ https://docs.tricentis.com/testim/content/overview/whats-new.htm
 
-## Results （結果）
+## Results （テスト結果）
 
 - ✅🔍 https://docs.tricentis.com/testim/content/results/dashboard.htm
 """
@@ -33,7 +37,7 @@ class TestParseSidebarSections:
     def test_skips_non_section_headings(self):
         sections = parse_sidebar_sections(SAMPLE)
         titles = [s["rawTitle"] for s in sections]
-        assert titles == ["Overview （概要）", "Results （結果）"]
+        assert titles == ["Overview （概要）", "Results （テスト結果）"]
 
     def test_splits_bilingual_titles(self):
         sections = parse_sidebar_sections(SAMPLE)
@@ -65,8 +69,8 @@ class TestFindSidebarSection:
 
     def test_alias_fallback(self):
         sections = parse_sidebar_sections(SAMPLE)
-        # "テスト結果" は "結果" の alias
-        match = find_sidebar_section(sections, "テスト結果")
+        # "結果" は "テスト結果" の旧ラベル
+        match = find_sidebar_section(sections, "結果")
         assert match is not None
         assert match["english"] == "Results"
 
@@ -144,23 +148,45 @@ class TestParseSidebarSectionsAdditional:
 
 
 class TestFindSidebarSectionAliases:
-    """mjs ``findSidebarSection`` の legacy alias 解決を Python でも pin する。"""
+    """旧ラベルでの ``--section`` 指定が現行の section に解決されることを pin する。"""
 
     _TEXT = (
-        "## Results（結果）\n\n"
+        "## Results（テスト結果）\n\n"
         "- ✅🔍 https://docs.tricentis.com/testim/content/results/results-overview.htm\n\n"
-        "## Administration（管理）\n\n"
+        "## Administration（管理者機能）\n\n"
         "- ✅🔍 https://docs.tricentis.com/testim/content/administration/api-access.htm\n"
     )
 
-    def test_alias_tesuto_kekka_to_kekka(self) -> None:
+    def test_alias_kekka_to_tesuto_kekka(self) -> None:
         sections = parse_sidebar_sections(self._TEXT)
-        hit = find_sidebar_section(sections, "テスト結果")
+        hit = find_sidebar_section(sections, "結果")
         assert hit is not None
         assert hit["english"] == "Results"
 
-    def test_alias_kanrisha_kinou_to_kanri(self) -> None:
+    def test_alias_kanri_to_kanrisha_kinou(self) -> None:
         sections = parse_sidebar_sections(self._TEXT)
-        hit = find_sidebar_section(sections, "管理者機能")
+        hit = find_sidebar_section(sections, "管理")
         assert hit is not None
         assert hit["english"] == "Administration"
+
+
+class TestCommittedSidebarLabels:
+    """``docs/SIDEBAR_URLS.md`` の日本語ラベルを、それを使う側と一致させる。"""
+
+    def test_frontmatter_category_matches_section_label(self) -> None:
+        category_by_slug = {
+            file_path_to_slug(path): frontmatter.loads(path.read_text(encoding="utf-8"))["category"]
+            for path in find_md_files(DOCS_DIR)
+        }
+        mismatches = [
+            (slug, category_by_slug[slug], section["japanese"])
+            for section in load_sidebar_sections()
+            for slug in (item["slug"] for item in section["items"])
+            if slug in category_by_slug and category_by_slug[slug] != section["japanese"]
+        ]
+        assert mismatches == []
+
+    def test_sync_keeps_section_label(self) -> None:
+        for section in load_sidebar_sections():
+            english = section["english"]
+            assert _JP_LABEL_BY_EN.get(english, english) == section["japanese"]

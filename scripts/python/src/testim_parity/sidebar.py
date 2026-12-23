@@ -18,8 +18,8 @@ SIDEBAR_URLS_PATH: Path = _ROOT_FROM_SRC / "docs" / "SIDEBAR_URLS.md"
 
 # 旧 JP ラベル → 現行ラベル。rename された section を後方互換で解決するため。
 _SECTION_ALIASES: dict[str, str] = {
-    "テスト結果": "結果",
-    "管理者機能": "管理",
+    "結果": "テスト結果",
+    "管理": "管理者機能",
 }
 
 _HEADING_RE = re.compile(r"^##\s+(.+?)\s*$")
