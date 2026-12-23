@@ -13,27 +13,20 @@ const visualViewports = [
   { name: 'desktop-1440x900', width: 1440, height: 900 },
   { name: 'mobile-390x844', width: 390, height: 844 },
 ];
-// 固定ヘッダーの高さは sm (640px) と lg (1024px) で変わる。各段の両端と代表的な幅を並べる。
-// サイト名は 320px、390px、640px、768px で折り返す。
-const headingJumpWidths = [320, 390, 639, 640, 768, 1023, 1024, 1440];
+const headerLayouts = [
+  { layout: '固定しない', widths: [195] },
+  { layout: '3 段の', widths: [224, 390, 639] },
+  { layout: '2 段の', widths: [640, 768, 1023] },
+  { layout: '1 段の', widths: [1024, 1440] },
+];
 
 async function expectHeadingBelowHeader(page: Page, headingId: string) {
   await expect(async () => {
-    const { headerBottom, headingTop, headingBottom, viewportHeight } = await page.evaluate(
-      (id) => {
-        const header = document.querySelector('header')!.getBoundingClientRect();
-        const heading = document.getElementById(id)!.getBoundingClientRect();
-        return {
-          headerBottom: header.bottom,
-          headingTop: heading.top,
-          headingBottom: heading.bottom,
-          viewportHeight: window.innerHeight,
-        };
-      },
-      headingId
-    );
-    expect(headingTop, '見出しの上端はヘッダーの下端より下').toBeGreaterThanOrEqual(headerBottom);
-    expect(headingBottom, '見出しは画面内').toBeLessThanOrEqual(viewportHeight);
+    const header = await page.getByRole('banner').boundingBox();
+    const heading = await page.locator(`[id="${headingId}"]`).boundingBox();
+    const visibleTop = Math.max(0, header!.y + header!.height);
+    expect(heading!.y, '見出しの上端はヘッダーより下').toBeGreaterThanOrEqual(visibleTop);
+    expect(heading!.y, '見出しの上端は画面の上半分').toBeLessThan(page.viewportSize()!.height / 2);
   }).toPass({ timeout: 5_000 });
 }
 
@@ -160,19 +153,23 @@ test('見出しの明示的な ID 指定が id になり本文に表示されな
   await expect(page.locator('main')).not.toContainText('{#');
 });
 
-for (const width of headingJumpWidths) {
-  test(`幅 ${width}px で移動先の見出しが固定ヘッダーに隠れない`, async ({ page }) => {
-    const path = '/docs/results/test-results/why-did-my-test-fail';
-    await page.setViewportSize({ width, height: 844 });
+for (const { layout, widths } of headerLayouts) {
+  for (const width of widths) {
+    test(`${layout}ヘッダー（幅 ${width}px）で移動先の見出しが見える`, async ({ page }) => {
+      const path = '/docs/advanced-editing/validations/add-network-validation';
+      await page.setViewportSize({ width, height: 844 });
 
-    await page.goto(`${path}#3-tab-not-found`);
-    await expectHeadingBelowHeader(page, '3-tab-not-found');
+      for (const headingId of ['ネットワーク検証の例', '単一のリクエストを検証する']) {
+        await page.goto(`${path}#${headingId}`);
+        await expectHeadingBelowHeader(page, headingId);
+      }
 
-    await page.goto(path);
-    await page.getByRole('main').getByRole('link', { name: '要素が見つからない' }).click();
-    await expect(page).toHaveURL(/#2-element-not-found$/);
-    await expectHeadingBelowHeader(page, '2-element-not-found');
-  });
+      await page.goto(path);
+      const linkedHeading = 'リクエストボディとレスポンスボディのキャプチャ';
+      await page.getByRole('main').getByRole('link', { name: linkedHeading }).first().click();
+      await expectHeadingBelowHeader(page, linkedHeading);
+    });
+  }
 }
 
 test('検索インデックスとキーボード操作が機能する', async ({ page }) => {
