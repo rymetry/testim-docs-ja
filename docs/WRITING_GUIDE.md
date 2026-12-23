@@ -70,7 +70,7 @@ keywords:
 | ------------- | ---- | ---------- | ------------------------------------------------------------------------------ |
 | `title`       | ✅   | —          | 日本語タイトル                                                                 |
 | `description` | ✅   | —          | 具体的な説明文。「説明文」「TODO」「原文: ...」などのプレースホルダ禁止        |
-| `category`    | ✅   | —          | `docs/SIDEBAR_URLS.md` のセクション日本語ラベルに一致させる                    |
+| `category`    | ✅   | —          | `docs/TRANSLATION_GUIDE.md` §3.1 の日本語カテゴリ名に一致させる                |
 | `updated`     | ✅   | —          | 更新日（`YYYY-MM-DD` 形式）                                                    |
 | `sourceUrl`   | ✅   | —          | 英語原文 URL（`https://docs.tricentis.com/testim/content/.../{slug}.htm`）必須 |
 | `order`       | —    | `0`        | サイドバー内の表示順序（`docs/SIDEBAR_URLS.md` 基準）                          |

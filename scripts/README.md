@@ -490,7 +490,7 @@ Phase 6b cutover で mjs library 一式は `testim_parity` Python package に移
 | `testim_parity.mutation_corpus`                          | `lib/mutation_corpus.mjs`                | diff=1 mutation 生成 (recall 測定用)                               |
 | `testim_parity.detection.detection_reports`              | `lib/detection_reports.mjs`              | summary / issue body / audit manifest 生成                         |
 
-唯一残存する Node tooling は `.github/scripts/sync-detection-issues.cjs` (GitHub Actions 側 issue 同期)。詳細は本文書末尾の「残存 mjs テスト」節を参照。
+検出パイプラインで Node のまま残る tooling は `.github/scripts/sync-detection-issues.cjs` (GitHub Actions 側 issue 同期) だけ。そのテストは本文書末尾の「Node 回帰テスト」節を参照。
 
 ##### canonical segment 抽出の位置づけ
 
@@ -785,10 +785,10 @@ sync される。partial run / 壊れた artifact は `sync-detection-issues.cjs
 ## テスト
 
 Phase 6b atomic cutover (2026-04-24/25) で detection / pipeline / lib / tools の
-実装を Python に統合済み。mjs テストは GitHub Actions 側 `sync-detection-issues.cjs` の 1 本だけ。
+実装を Python に統合済み。Node で動かすコードのテストは `scripts/__tests__/` に置く (下の「Node 回帰テスト」を参照)。
 
 ```bash
-npm run test:mjs                                      # 残存 2 mjs tests
+npm run test:mjs                                      # Node 回帰テスト (scripts/__tests__/)
 npm run test:py                                       # Python 全 test (default addopts)
 npm run test:py:quick                                 # fast gate only
 (cd scripts/python && uv run pytest -m corpus -n auto)    # corpus matrix (全ページ × segments_en / align)
@@ -813,11 +813,15 @@ npm run test:py:quick                                 # fast gate only
 | `test_validate_en_source_patches.py`                                                 | JSON patch registry schema                     |
 | `test_recall.py` / `test_baseline_recall.py` / `test_segments_boundary.py`           | quality regression                             |
 
-### 残存 mjs テスト (`scripts/__tests__/`)
+### Node 回帰テスト (`scripts/__tests__/`)
 
-| ファイル                         | 対象                                        | 維持理由                                     |
-| -------------------------------- | ------------------------------------------- | -------------------------------------------- |
-| `sync_detection_issues.test.mjs` | `.github/scripts/sync-detection-issues.cjs` | GitHub Actions 側 tooling (Phase 6.1 で扱う) |
+| ファイル                              | 対象                                                                                |
+| ------------------------------------- | ----------------------------------------------------------------------------------- |
+| `legacy_doc_redirects.test.mjs`       | `src/lib/legacy-doc-redirects.mjs` (旧 URL の転送)                                  |
+| `noto_sans_jp_vendor_assets.test.mjs` | `public/fonts/noto-sans-jp/` (同梱フォントの出所と整合性)                           |
+| `remark_heading_ids.test.mjs`         | `src/lib/remark-heading-ids.mjs` (見出し ID の生成)                                 |
+| `sync_detection_issues.test.mjs`      | `.github/scripts/sync-detection-issues.cjs` (Issue 同期。Phase 6.1 で扱う)          |
+| `verify_skill_rules.test.mjs`         | `.claude/skills/verify-testim-docs-ja/scripts/rules.mjs` (画面確認スキルの判定規則) |
 
 ---
 

@@ -248,7 +248,7 @@ EN 上流欠陥を JA 側に伝搬させない抑制は以下の 2 mechanism の
 | 8   | `SIDEBAR_URLS.md`       | マスターページリスト、290 URL                  | データ |
 | 9   | `DOCS_DATE_TRACKING.md` | snapshot ベース変更検知、diff 分類、CI フロー  | 仕様   |
 | 10  | `WRITING_FEATURES.md`   | Markdown 拡張機能リファレンス                  | 参照   |
-| 11  | `UPSTREAM_DEFECTS.md`   | 上流欠陥レジストリ (UD-001..UD-027)            | 運用   |
+| 11  | `UPSTREAM_DEFECTS.md`   | 上流欠陥レジストリ                             | 運用   |
 
 ## スクリプトリファレンス
 
