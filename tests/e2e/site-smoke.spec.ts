@@ -228,6 +228,8 @@ test('廃止したページの URL が親ページへ転送される', async ({ 
       expect(redirect.status(), retired).toBe(301);
       expect(new URL(redirect.headers().location, 'https://example.invalid').pathname).toBe(parent);
     }
+    const destination = await request.get(parent, { maxRedirects: 0 });
+    expect(destination.status(), parent).toBe(200);
   } else {
     const vercelConfig = JSON.parse(await readFile('vercel.json', 'utf8')) as {
       redirects?: Array<{ source: string; destination: string; statusCode: number }>;
