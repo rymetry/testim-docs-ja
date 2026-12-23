@@ -181,4 +181,5 @@ jobs:
               context,
               core,
               reportPath: 'docs-actionable-report.json',
+              sidebarSynced: ${{ steps.sidebar.outcome == 'success' }},
             });

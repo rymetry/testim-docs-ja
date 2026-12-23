@@ -65,6 +65,7 @@ function buildIssueSpecs(report) {
       title: report.parityRegression.issueTitle,
       body: report.parityRegression.body,
       shouldOpenIssue: report.parityRegression.shouldOpenIssue,
+      dependsOnSidebar: true,
     },
   ];
 
@@ -161,6 +162,8 @@ async function syncOneIssue({
   title,
   body,
   shouldOpenIssue,
+  dependsOnSidebar = false,
+  sidebarSynced,
   key,
   log,
 }) {
@@ -182,6 +185,13 @@ async function syncOneIssue({
   const openIssues = matching.filter((issue) => issue.state === 'open');
   const openIssue = openIssues[0] ?? null;
   const duplicateOpenIssues = openIssues.slice(1);
+
+  if (openIssue && !sidebarSynced && (!shouldOpenIssue || dependsOnSidebar)) {
+    log.warning(
+      `Left open issue #${openIssue.number} (${key}) unchanged — the sidebar sync failed, so this run can miss problems.`,
+    );
+    return;
+  }
 
   if (shouldOpenIssue) {
     if (openIssue) {
@@ -266,6 +276,7 @@ module.exports = async function syncDetectionIssues({
   context,
   core,
   reportPath = 'docs-actionable-report.json',
+  sidebarSynced = true,
 }) {
   const log = fallbackCore(core);
   const { owner, repo } = context.repo;
@@ -300,6 +311,7 @@ module.exports = async function syncDetectionIssues({
       owner,
       repo,
       existingIssues,
+      sidebarSynced,
       log,
       ...spec,
     });

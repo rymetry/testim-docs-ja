@@ -1,5 +1,3 @@
-"""定期監視の workflow が、目次の取得失敗を止まらずに報告することの確認。"""
-
 from __future__ import annotations
 
 import os
@@ -21,7 +19,6 @@ def _steps(workflow: str) -> dict[str, dict[str, Any]]:
 
 
 def _run_report(workflow: str, tmp_path: Path, sidebar_outcome: str) -> tuple[str, str]:
-    """報告 step の script を実行し、(annotation, step summary) を返す。"""
     step = _steps(workflow)["Report check outcomes"]
     summary = tmp_path / "summary.md"
     summary.touch()
@@ -41,9 +38,20 @@ def _run_report(workflow: str, tmp_path: Path, sidebar_outcome: str) -> tuple[st
 
 @pytest.mark.parametrize("workflow", WORKFLOWS)
 def test_sidebar_sync_failure_does_not_stop_the_run(workflow: str) -> None:
-    step = _steps(workflow)["Refresh sidebar seed"]
-    assert step["id"] == "sidebar"
-    assert step["continue-on-error"] is True
+    steps = _steps(workflow)
+    assert steps["Refresh sidebar seed"]["id"] == "sidebar"
+    assert steps["Refresh sidebar seed"]["continue-on-error"] is True
+    assert [name for name, step in steps.items() if "steps.sidebar" in step.get("if", "")] == []
+
+
+def test_issue_sync_knows_whether_the_sidebar_sync_failed() -> None:
+    script = _steps("scheduled-actionable.yml")["Sync detection issues"]["with"]["script"]
+    assert "sidebarSynced: ${{ steps.sidebar.outcome == 'success' }}," in script
+
+
+@pytest.mark.parametrize("workflow", WORKFLOWS)
+def test_check_outcomes_are_reported_even_when_a_step_fails(workflow: str) -> None:
+    assert _steps(workflow)["Report check outcomes"]["if"] == "always()"
 
 
 @pytest.mark.parametrize("workflow", WORKFLOWS)

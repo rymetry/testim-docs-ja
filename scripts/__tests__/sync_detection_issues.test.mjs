@@ -620,3 +620,67 @@ describe('sync-detection-issues partial-run guard', () => {
     await syncDetectionIssues({ github, context, core, reportPath });
   });
 });
+
+describe('sync-detection-issues after a failed sidebar sync', () => {
+  const FAMILIES = {
+    snapshotDiff: 'snapshot-diff',
+    parityRegression: 'parity-regression',
+    sourceSyncHealth: 'source-sync-health',
+    parityFollowup: 'parity-followup',
+  };
+
+  function bodyOf(key, text) {
+    return `<!-- detection-family: ${key} -->\n${text}`;
+  }
+
+  function createReport(shouldOpenIssue) {
+    return Object.fromEntries(
+      Object.entries(FAMILIES).map(([field, key]) => [
+        field,
+        { key, issueTitle: key, body: bodyOf(key, 'this run'), shouldOpenIssue },
+      ]),
+    );
+  }
+
+  const openIssues = Object.values(FAMILIES).map((key, index) => ({
+    number: index + 1,
+    state: 'open',
+    title: key,
+    updated_at: '2026-12-20T00:00:00Z',
+    body: bodyOf(key, 'earlier run'),
+  }));
+
+  it('closes nothing, because the stale list can hide problems', async () => {
+    const reportPath = createTempReport(createReport(false));
+    const { github, updateCalls, commentCalls } = createGithub(openIssues);
+
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: false });
+
+    assert.deepEqual(updateCalls, []);
+    assert.deepEqual(commentCalls, []);
+  });
+
+  it('updates open issues except parity-regression, whose entries come from the list', async () => {
+    const reportPath = createTempReport(createReport(true));
+    const { github, updateCalls } = createGithub(openIssues);
+
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: false });
+
+    assert.deepEqual(
+      updateCalls.map((call) => call.title),
+      ['snapshot-diff', 'source-sync-health', 'parity-followup'],
+    );
+  });
+
+  it('still opens an issue for every family that has none', async () => {
+    const reportPath = createTempReport(createReport(true));
+    const { github, createCalls } = createGithub([]);
+
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: false });
+
+    assert.deepEqual(
+      createCalls.map((call) => call.title),
+      Object.values(FAMILIES),
+    );
+  });
+});
