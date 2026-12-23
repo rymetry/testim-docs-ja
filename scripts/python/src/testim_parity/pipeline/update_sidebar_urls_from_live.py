@@ -2,7 +2,7 @@
 
 MadCap Flare の live TOC data を fetch し、``docs/SIDEBAR_URLS.md`` を再生成する。
 
-既存 SIDEBAR_URLS.md の ``✅🔍`` / ``✅`` 検証マークは preserve する
+既存 SIDEBAR_URLS.md の ``✅🔍`` / ``✅`` / ``⏳`` のマークは preserve する
 (翻訳 + 検証状態を失わないため)。
 """
 
@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ..madcap_toc import fetch_toc_data, resolve_url
+from ..madcap_toc import TRICENTIS_URL_RE, fetch_toc_data, resolve_url
 from ..project import PROJECT_ROOT
 
 __all__ = [
@@ -53,7 +53,7 @@ _JP_LABEL_BY_EN: dict[str, str] = {
 }
 
 _STATUS_RE = re.compile(
-    r"^-\s+(✅🔍|✅)\s+(https://docs\.tricentis\.com/testim/content/[^\s#]+)\s*$"
+    r"^-\s+(✅🔍|✅|⏳)\s+(https://docs\.tricentis\.com/testim/content/[^\s#]+)\s*$"
 )
 _HREF_RE = re.compile(r"""<a\b[^>]*\bhref="([^"]+)\"""", re.IGNORECASE)
 _FOOTER_RE = re.compile(r"\n---\n\n## URL抽出方法[\s\S]*$")
@@ -69,12 +69,8 @@ def _today_ja() -> str:
 
 
 def normalize_url(href: str | None) -> str | None:
-    """Testim docs URL 以外は捨てる (mjs 等価)。"""
-    if not href:
-        return None
-    if href.startswith("https://docs.tricentis.com/testim/"):
-        return href
-    return None
+    """Testim docs の page URL 以外は捨てる。"""
+    return href if href and TRICENTIS_URL_RE.fullmatch(href) else None
 
 
 def parse_existing_status_map(text: str) -> dict[str, str]:
@@ -116,14 +112,8 @@ def build_output(
             seen_global.add(url)
             all_urls.append(url)
 
-    verified = 0
-    translated_only = 0
-    for url in all_urls:
-        st = status_by_url.get(url, "✅🔍")
-        if st == "✅🔍":
-            verified += 1
-        elif st == "✅":
-            translated_only += 1
+    marks = [status_by_url.get(url, "✅🔍") for url in all_urls]
+    pending = marks.count("⏳")
 
     header_lines = [
         "# Testim Documentation - 全サイドバーURL一覧",
@@ -133,13 +123,13 @@ def build_output(
         "",
         "## 翻訳ステータス",
         "",
-        f"- ✅ 翻訳済み: {len(all_urls)}個",
-        "- ⏳ 未翻訳: 0個",
+        f"- ✅ 翻訳済み: {len(all_urls) - pending}個",
+        f"- ⏳ 未翻訳: {pending}個",
         "",
         "## 検証ステータス",
         "",
-        f"- ✅🔍 検証済み(frontmatter・keywords・リンク・lint): {verified}個",
-        f"- ✅   翻訳のみ完了: {translated_only}個",
+        f"- ✅🔍 検証済み(frontmatter・keywords・リンク・lint): {marks.count('✅🔍')}個",
+        f"- ✅   翻訳のみ完了: {marks.count('✅')}個",
         "",
         "### アイコンの意味",
         "- ✅🔍 翻訳完了 + 検証済み（frontmatter、keywords最適化、内部リンク化、lint確認）",
@@ -205,16 +195,9 @@ def main(argv: list[str] | None = None) -> int:
 
     sections = _toc_sections_to_output_sections(toc.get("sections", []))
     total_urls = len({u for s in sections for u in s.get("urls", [])})
-    if total_urls == 0:
-        print(
-            f"Fatal: 0 URLs collected from TOC. {_SIDEBAR_URLS_PATH.name} was not updated.",
-            file=sys.stderr,
-        )
-        return 1
-
     out = build_output(sections=sections, status_by_url=status_by_url, existing_header=existing)
     _SIDEBAR_URLS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    _SIDEBAR_URLS_PATH.write_text(out, encoding="utf-8")
+    _SIDEBAR_URLS_PATH.write_bytes(out.encode("utf-8"))
 
     print(f"Updated {_SIDEBAR_URLS_PATH}")
     print(f"Sections: {len(sections)}")

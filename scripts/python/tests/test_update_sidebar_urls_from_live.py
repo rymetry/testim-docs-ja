@@ -5,8 +5,11 @@ mjs ``scripts/__tests__/update_sidebar_urls.test.mjs`` の behavioral 等価。
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import itertools
+import json
+import re
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -18,6 +21,7 @@ from testim_parity.pipeline.update_sidebar_urls_from_live import (
     normalize_url,
     parse_existing_status_map,
 )
+from testim_parity.sidebar import parse_sidebar_sections
 
 # ----------------------------------------------------------------------
 # normalize_url
@@ -65,12 +69,9 @@ def test_parse_check_status() -> None:
     )
 
 
-def test_parse_ignores_non_matching() -> None:
-    text = (
-        "## Overview（概要）\n"
-        "- ⏳ https://docs.tricentis.com/testim/content/overview/testim-overview/index.htm\n"
-    )
-    assert len(parse_existing_status_map(text)) == 0
+def test_parse_pending_status() -> None:
+    url = "https://docs.tricentis.com/testim/content/overview/testim-overview/index.htm"
+    assert parse_existing_status_map(f"## Overview（概要）\n- ⏳ {url}\n") == {url: "⏳"}
 
 
 def test_parse_empty_string() -> None:
@@ -143,6 +144,16 @@ def test_build_output_preserves_existing_check_status() -> None:
     )
 
 
+def test_build_output_keeps_and_counts_pending_pages() -> None:
+    (url,) = _SECTIONS[0]["urls"]
+    out = build_output(sections=_SECTIONS, status_by_url={url: "⏳"}, existing_header="")
+    lines = out.splitlines()
+    assert f"- ⏳ {url}" in lines
+    assert "- ✅ 翻訳済み: 0個" in lines
+    assert "- ⏳ 未翻訳: 1個" in lines
+    assert "- ✅🔍 検証済み(frontmatter・keywords・リンク・lint): 0個" in lines
+
+
 def test_build_output_writes_section_label_in_full_width_parentheses() -> None:
     out = build_output(sections=_SECTIONS, status_by_url={}, existing_header="")
     assert "## Overview（概要）" in out.splitlines()
@@ -163,117 +174,127 @@ def test_build_output_global_dedup() -> None:
 # ----------------------------------------------------------------------
 
 
-_OVERVIEW_URL = "https://docs.tricentis.com/testim/content/overview/testim-overview/index.htm"
-_CHANGELOG_URL = "https://docs.tricentis.com/testim/content/overview/changelog.htm"
-
-_COMMITTED_SIDEBAR = f"""\
-# Testim Documentation - 全サイドバーURL一覧
-
-取得日: 2000年1月1日
-総数: 2 URL
-
-## 翻訳ステータス
-
-- ✅ 翻訳済み: 2個
-- ⏳ 未翻訳: 0個
-
-## 検証ステータス
-
-- ✅🔍 検証済み(frontmatter・keywords・リンク・lint): 1個
-- ✅   翻訳のみ完了: 1個
-
-### アイコンの意味
-- ✅🔍 翻訳完了 + 検証済み（frontmatter、keywords最適化、内部リンク化、lint確認）
-- ✅   翻訳完了
-
----
-
-## Home（Home）
-
-## Changelog（Changelog）
-
-- ✅ {_CHANGELOG_URL}
-
-## Overview（概要）
-
-- ✅🔍 {_OVERVIEW_URL}
-
----
-
-## URL抽出方法
-
-手で書いた説明。
-"""
-
-_UNCHANGED_TOC = {
-    "sections": [
-        {"title": "Home", "pages": []},
-        {"title": "Changelog", "pages": [{"url": _CHANGELOG_URL}]},
-        {"title": "Overview", "pages": [{"url": _OVERVIEW_URL}]},
-    ]
-}
+_DOCS = "https://docs.tricentis.com/testim"
+_TOC = f"{_DOCS}/Data/Tocs"
+_REAL_SIDEBAR = mod._SIDEBAR_URLS_PATH.read_text(encoding="utf-8")
 
 
-def test_main_changes_only_the_date_when_toc_is_unchanged(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def _toc_files(sections: list[tuple[str, list[str]]]) -> dict[str, str]:
+    """``[(section 名, [URL path])]`` を、MadCap が配信する Main.js と chunk にする。"""
+    nodes: list[dict[str, Any]] = []
+    entries: dict[str, dict[str, list[Any]]] = {}
+    index = itertools.count()
+
+    def add(url_path: str, title: str) -> int:
+        entry = entries.setdefault(url_path, {"i": [], "t": []})
+        entry["i"].append(next(index))
+        entry["t"].append(title)
+        return int(entry["i"][-1])
+
+    for title, url_paths in sections:
+        node = {"i": add("/content/home.htm", title), "n": []}
+        node["n"] = [{"i": add(url_path, "page")} for url_path in url_paths]
+        nodes.append(node)
+    main = {"numchunks": 1, "prefix": "Main_Chunk", "tree": {"n": nodes}}
+    return {
+        f"{_TOC}/Main.js": f"define({json.dumps(main)});",
+        f"{_TOC}/Main_Chunk0.js": f"define({json.dumps(entries)});",
+    }
+
+
+def _serve(monkeypatch: pytest.MonkeyPatch, files: dict[str, str]) -> list[str]:
+    """``files`` 以外の TOC は 503、TOC 以外は 200 を返す。TOC 以外の要求先を記録して返す。"""
+    others: list[str] = []
+
+    def get(url: str, **_kwargs: object) -> httpx.Response:
+        if url in files:
+            return httpx.Response(200, text=files[url])
+        if url.startswith(_TOC):
+            return httpx.Response(503)
+        others.append(url)
+        loc = f"{_DOCS}/content/overview/testim-overview/index.htm"
+        return httpx.Response(200, text=f"<urlset><url><loc>{loc}</loc></url></urlset>")
+
+    monkeypatch.setattr(httpx, "get", get)
+    return others
+
+
+@pytest.fixture
+def sidebar_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = tmp_path / "SIDEBAR_URLS.md"
+    path.write_text(_REAL_SIDEBAR, encoding="utf-8")
+    monkeypatch.setattr(mod, "_SIDEBAR_URLS_PATH", path)
+    return path
+
+
+def test_main_changes_only_the_date_of_the_committed_file_when_toc_is_unchanged(
+    sidebar_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    sidebar_path = tmp_path / "SIDEBAR_URLS.md"
-    sidebar_path.write_text(_COMMITTED_SIDEBAR, encoding="utf-8")
-    monkeypatch.setattr(mod, "_SIDEBAR_URLS_PATH", sidebar_path)
-    monkeypatch.setattr(mod, "_today_ja", lambda: "2026年12月23日")
-    monkeypatch.setattr(mod, "fetch_toc_data", lambda: _UNCHANGED_TOC)
+    sections = [
+        (str(section["english"]), [item["url"].removeprefix(_DOCS) for item in section["items"]])
+        for section in parse_sidebar_sections(_REAL_SIDEBAR)
+    ]
+    _serve(monkeypatch, _toc_files(sections))
+    monkeypatch.setattr(mod, "_today_ja", lambda: "2000年1月1日")
 
     assert mod.main([]) == 0
 
-    assert sidebar_path.read_text(encoding="utf-8") == _COMMITTED_SIDEBAR.replace(
-        "2000年1月1日", "2026年12月23日"
-    )
+    expected = re.sub(r"取得日: .+", "取得日: 2000年1月1日", _REAL_SIDEBAR, count=1)
+    assert sidebar_path.read_text(encoding="utf-8") == expected
 
 
-def _toc_unavailable() -> dict[str, object]:
-    raise RuntimeError("HTTP 503")
+_PAGES = ["/content/overview/a.htm", "/content/overview/b.htm"]
+_COMPLETE_TOC = _toc_files([("Home", []), ("Overview", _PAGES)])
+_MAIN, _CHUNK = _COMPLETE_TOC
 
 
 @pytest.mark.parametrize(
-    ("fetch_toc", "reason"),
+    "files",
     [
-        (_toc_unavailable, "HTTP 503"),
-        (lambda: {"sections": []}, "0 URLs"),
-        (lambda: {"sections": [{"title": "Home", "pages": []}]}, "0 URLs"),
+        {},
+        {_MAIN: _COMPLETE_TOC[_MAIN]},
+        {**_COMPLETE_TOC, _MAIN: "<html>Maintenance</html>"},
+        {**_COMPLETE_TOC, _CHUNK: "define({});"},
+        {**_COMPLETE_TOC, _CHUNK: _toc_files([("Home", []), ("Overview", _PAGES[:1])])[_CHUNK]},
+        _toc_files([]),
+        _toc_files([("Home", [])]),
+        _toc_files([("Overview", [""])]),
     ],
-    ids=["fetch-error", "no-sections", "no-pages"],
+    ids=[
+        "main-503",
+        "chunk-503",
+        "main-not-toc",
+        "chunk-empty",
+        "chunk-lacks-a-page",
+        "no-sections",
+        "no-pages",
+        "no-document-urls",
+    ],
 )
-@pytest.mark.parametrize("existing", [_COMMITTED_SIDEBAR, None], ids=["existing-file", "no-file"])
-def test_main_fails_without_other_requests_when_toc_is_unavailable(
-    tmp_path: Path,
+def test_main_keeps_the_file_and_asks_nothing_else_when_toc_is_unusable(
+    sidebar_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
-    fetch_toc: Callable[[], dict[str, object]],
-    reason: str,
-    existing: str | None,
+    files: dict[str, str],
 ) -> None:
-    sidebar_path = tmp_path / "SIDEBAR_URLS.md"
-    if existing is not None:
-        sidebar_path.write_text(existing, encoding="utf-8")
-    monkeypatch.setattr(mod, "_SIDEBAR_URLS_PATH", sidebar_path)
-    monkeypatch.setattr(mod, "fetch_toc_data", fetch_toc)
-
-    requested: list[str] = []
-
-    def record_request(url: str, **_kwargs: object) -> httpx.Response:
-        requested.append(url)
-        return httpx.Response(200, text=f"<urlset><url><loc>{_OVERVIEW_URL}</loc></url></urlset>")
-
-    monkeypatch.setattr(httpx, "get", record_request)
+    other_requests = _serve(monkeypatch, files)
 
     assert mod.main([]) == 1
 
-    assert requested == []
-    assert reason in capsys.readouterr().err
-    if existing is None:
-        assert not sidebar_path.exists()
-    else:
-        assert sidebar_path.read_text(encoding="utf-8") == existing
+    assert other_requests == []
+    assert "SIDEBAR_URLS.md was not updated" in capsys.readouterr().err
+    assert sidebar_path.read_text(encoding="utf-8") == _REAL_SIDEBAR
+
+
+def test_main_keeps_the_file_when_the_output_cannot_be_encoded(
+    sidebar_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _serve(monkeypatch, _toc_files([("Overview \ud800", _PAGES)]))
+
+    with pytest.raises(UnicodeEncodeError):
+        mod.main([])
+
+    assert sidebar_path.read_text(encoding="utf-8") == _REAL_SIDEBAR
 
 
 def test_main_writes_output_from_toc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -326,6 +347,8 @@ def test_main_omits_external_links_from_list_and_counts(
                         {"url": "/content/overview/testim-overview.htm"},
                         {"url": "https://security.tricentis.com/"},
                         {"url": "https://[broken]/"},
+                        {"url": ""},
+                        {"url": "___"},
                     ],
                 }
             ]

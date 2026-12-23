@@ -317,7 +317,7 @@ npm run docs:sync-sidebar
 uv run python -m testim_parity.pipeline.update_sidebar_urls_from_live
 ```
 
-既存の翻訳ステータス（✅🔍 / ✅）を保持する。上流に変更がなければ、差分は取得日だけになる。TOC を取得できない、または URL が 0 件のときは、ファイルを変えずに exit 1 で終わる。
+既存の翻訳ステータス（✅🔍 / ✅ / ⏳）を保持する。上流に変更がなければ、差分は取得日だけになる。TOC を取得できない、または TOC の内容が欠けているときは、ファイルを変えずに exit 1 で終わる。
 
 ---
 

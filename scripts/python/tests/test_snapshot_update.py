@@ -14,6 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
 
 from testim_parity.detection import snapshot_update as su
@@ -429,6 +430,24 @@ def test_verify_sidebar_empty_sections_fails() -> None:
         dry_run=True, fetch_toc_fn=lambda: {"sections": []}, sidebar_path=Path("/tmp/unused")
     )
     assert result == {"ok": False, "reason": "TOC data returned 0 sections"}
+
+
+def test_verify_sidebar_rejects_a_toc_without_document_pages(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = {
+        "Main.js": "define({numchunks:1,prefix:'Main_Chunk',tree:{n:[{i:0}]}});",
+        "Main_Chunk0.js": "define({'/content/home.htm':{i:[0],t:['Home']}});",
+    }
+    monkeypatch.setattr(
+        httpx, "get", lambda url, **_kwargs: httpx.Response(200, text=files[url.split("/")[-1]])
+    )
+    sidebar_path = tmp_path / "sidebar.json"
+
+    result = verify_sidebar(sidebar_path=sidebar_path, stderr=io.StringIO())
+
+    assert result["ok"] is False
+    assert not sidebar_path.exists()
 
 
 def test_verify_sidebar_dry_run_skips_write(tmp_path: Path) -> None:

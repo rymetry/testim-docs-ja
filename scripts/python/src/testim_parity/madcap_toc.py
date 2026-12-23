@@ -220,13 +220,20 @@ def build_sidebar_snapshot(
     }
 
 
+def _tree_indexes(node: dict[str, Any]) -> Iterator[Any]:
+    for child in node.get("n") or []:
+        yield child.get("i")
+        yield from _tree_indexes(child)
+
+
 def fetch_toc_data(
     *,
     base_url: str = DEFAULT_BASE_URL,
     fetch_fn: Any = None,
 ) -> dict[str, Any]:
-    """MadCap Flare TOC 全体を取得して解析する (mjs ``fetchTocData`` 等価)。
+    """MadCap Flare TOC 全体を取得して解析する。
 
+    取得の失敗に加え、page 情報の欠けた TOC と文書 page のない TOC も例外にする。
     ``fetch_fn`` は test 用に差し替え可能。None なら ``httpx`` で GET する。
     """
     main_url = f"{base_url}/{TOC_PATH}/Main.js"
@@ -250,7 +257,13 @@ def fetch_toc_data(
         raise RuntimeError(f"Failed to fetch {len(failures)}/{num_chunks} TOC chunk(s): {reasons}")
 
     lookup = build_index_lookup(chunk_data_list)
+    missing = [index for index in _tree_indexes(tree) if index not in lookup]
+    if missing:
+        raise RuntimeError(f"TOC is incomplete: {len(missing)} entries have no page data")
+
     sections = build_sections(tree, lookup)
+    if not extract_slugs_from_snapshot({"sections": sections}):
+        raise RuntimeError("TOC has no document pages")
     return {"sections": sections, "lookup": lookup, "tree": tree}
 
 
