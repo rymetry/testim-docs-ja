@@ -74,13 +74,13 @@ function listedSections(list) {
 
 async function loadSidebarReader(deployedDir) {
   const entry = await import(pathToFileURL(path.join(deployedDir, 'dist/server/entry.mjs')).href);
-  return async (slug) => {
+  return async (pathname, status = 200) => {
     const response = await entry.default.fetch(
-      new Request(`https://review.example/docs/${slug}`, {
+      new Request(`https://review.example${pathname}`, {
         headers: { authorization: `Basic ${btoa(`${CREDENTIALS.user}:${CREDENTIALS.pass}`)}` },
       })
     );
-    assert.equal(response.status, 200);
+    assert.equal(response.status, status);
 
     const html = await response.text();
     const nav = html.match(/<nav aria-label="ドキュメントナビゲーション"[\s\S]*?<\/nav>/);
@@ -99,8 +99,9 @@ it('orders the review site sidebar as docs/SIDEBAR_URLS.md does on every page', 
   const expected = listedSections(fs.readFileSync(LIST_PATH, 'utf8'));
 
   for (const slug of expected.flat()) {
-    assert.deepEqual(await readSidebar(slug), expected, slug);
+    assert.deepEqual(await readSidebar(`/docs/${slug}`), expected, slug);
   }
+  assert.deepEqual(await readSidebar('/no-such-page', 404), expected);
 });
 
 it('reorders the review site sidebar when the list changes', async (t) => {
@@ -112,5 +113,5 @@ it('reorders the review site sidebar when the list changes', async (t) => {
   replaceEmbeddedList(deployedDir, list, reordered);
 
   const readSidebar = await loadSidebarReader(deployedDir);
-  assert.deepEqual(await readSidebar('overview/testim-overview'), expected);
+  assert.deepEqual(await readSidebar('/docs/overview/testim-overview'), expected);
 });
