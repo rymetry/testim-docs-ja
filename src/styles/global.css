@@ -460,7 +460,7 @@
   .docs-prose h4,
   .docs-prose h5,
   .docs-prose h6 {
-    scroll-margin-top: clamp(var(--header-height), 100svh - 7rem, var(--header-height) + 2.25rem);
+    scroll-margin-top: clamp(var(--header-height), 100svh - 14rem, var(--header-height) + 2.25rem);
   }
 
   /* モバイルでのテーブル最適化 */

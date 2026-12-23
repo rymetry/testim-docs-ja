@@ -198,6 +198,14 @@ for (const { width, height } of [
   });
 }
 
+test('高さの低い画面でも、長い見出しの全体が見える', async ({ page }) => {
+  const headingId =
+    'testim-for-salesforce-はウェブサイトや他のアプリケーション全体でのエンドツーエンドテストを可能にしますか';
+  await page.setViewportSize({ width: 390, height: 320 });
+  await page.goto(`/docs/salesforce-testing/faq#${headingId}`);
+  await expectHeadingJustBelowHeader(page, headingId);
+});
+
 test('画面を回転した後も移動先の見出しが固定ヘッダーに隠れない', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto(headingJumpPath);
@@ -240,6 +248,7 @@ test('非表示のタブで開いた見出しも固定ヘッダーに隠れな�
   });
   await page.setViewportSize({ width: 195, height: 844 });
   await expectJumpsToLandJustBelowHeader(page);
+  await expect(page.getByRole('banner')).toBeInViewport();
 });
 
 test.describe('JavaScript が無効', () => {
