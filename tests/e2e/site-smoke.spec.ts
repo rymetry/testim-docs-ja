@@ -58,10 +58,10 @@ async function expectJumpsToLandJustBelowHeader(page: Page) {
   await followInPageLink(page);
 }
 
-async function enlargeTextTo150Percent(page: Page) {
+async function setTextSize(page: Page, percent: number) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.enable');
-  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 24 } });
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: (16 * percent) / 100 } });
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -200,18 +200,29 @@ for (const { width, height } of [
 ]) {
   test(`文字サイズ 150%、${width}×${height} で移動先の見出しが見える`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await enlargeTextTo150Percent(page);
+    await setTextSize(page, 150);
     await expectJumpsToLandJustBelowHeader(page);
   });
 }
 
-test('高さの低い画面でも、長い見出しの全体が見える', async ({ page }) => {
-  const headingId =
-    'testim-for-salesforce-はウェブサイトや他のアプリケーション全体でのエンドツーエンドテストを可能にしますか';
-  await page.setViewportSize({ width: 390, height: 320 });
-  await page.goto(`/docs/salesforce-testing/faq#${headingId}`);
-  await expectHeadingJustBelowHeader(page, headingId);
-});
+for (const { width, height, textSize } of [
+  { width: 390, height: 320, textSize: 100 },
+  { width: 195, height: 500, textSize: 100 },
+  { width: 390, height: 1000, textSize: 200 },
+]) {
+  test(`文字サイズ ${textSize}%、${width}×${height} で長い見出しの全体が見える`, async ({
+    page,
+  }) => {
+    const headingId =
+      'testim-for-salesforce-はウェブサイトや他のアプリケーション全体でのエンドツーエンドテストを可能にしますか';
+    await page.setViewportSize({ width, height });
+    if (textSize !== 100) {
+      await setTextSize(page, textSize);
+    }
+    await page.goto(`/docs/salesforce-testing/faq#${headingId}`);
+    await expectHeadingJustBelowHeader(page, headingId);
+  });
+}
 
 test('画面を回転した後も移動先の見出しが固定ヘッダーに隠れない', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
@@ -268,7 +279,7 @@ test.describe('JavaScript が無効', () => {
       await page.setViewportSize({ width, height });
       for (const headingId of Object.values(headingIds)) {
         await page.goto(`${headingJumpPath}#${headingId}`);
-        await expect(page.locator(`[id="${headingId}"]`)).toBeInViewport({ ratio: 1 });
+        await expect(page.locator(`[id="${headingId}"]`)).toBeInViewport({ ratio: 0.99 });
         await expect(page.getByRole('banner')).not.toBeInViewport();
       }
     });

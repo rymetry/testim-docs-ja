@@ -453,14 +453,19 @@
     @apply text-inherit no-underline hover:underline;
   }
 
-  /* 見出しのアンカー遷移時にヘッダー下に隠れないようオフセット */
+  /* 見出しのアンカー遷移時にヘッダー下に隠れないようオフセット。
+     2.25rem の余白は、見出しの下端が切れる画面では詰める。10rem は幅 20rem で最も高い見出しの高さ */
   .docs-prose h1,
   .docs-prose h2,
   .docs-prose h3,
   .docs-prose h4,
   .docs-prose h5,
   .docs-prose h6 {
-    scroll-margin-top: clamp(var(--header-height), 100svh - 14rem, var(--header-height) + 2.25rem);
+    scroll-margin-top: clamp(var(--header-height), 100svh - 10rem, var(--header-height) + 2.25rem);
+
+    @media (width < 20rem) {
+      scroll-margin-top: var(--header-height);
+    }
   }
 
   /* モバイルでのテーブル最適化 */
