@@ -503,10 +503,10 @@ Phase 6b cutover で mjs library 一式は `testim_parity` Python package に移
 
 ##### Section-anchored exact diff engine
 
-`testim_parity.align` は canonical segments を入力として EN / JA を最小単位で比較し、5 種の diff issue type を出力する section-anchored exact diff engine。
+`testim_parity.align` は canonical segments を入力として EN / JA を最小単位で比較し、segment の差分と section 構造の差分を出力する section-anchored exact diff engine。
 
 - **入力**: `extract_segments_from_html(en)` と `extract_segments_from_markdown(ja)` の出力 (gate-eligible kinds + heading)
-- **出力**: `{ diffs, sections_aligned, inconclusive, inconclusive_reason }`
+- **出力**: `diffs` と、比較を確定できたかを示す `inconclusive` / `inconclusiveReason` などを持つ dict
 
 **アルゴリズム**:
 
@@ -553,12 +553,14 @@ runtime gate は `active*` 集計だけを使い、baseline / advisory queue は
 
 **Recall ベンチマーク**: `scripts/python/tests/test_recall.py` が代表 10 ページに対し、`mutation_corpus` の 10 種の mutation を全部適用し、検出率を測る (Phase 6b cutover で `recall` marker が required step に昇格)。
 
-検出は **section-scoped + signature-aware**:
+検出の判定は、mutation を入れた section を特定できる場合 **section-scoped + signature-aware**:
 
 - (A) 影響を受けた section の mutated 側に新しい diff があり、その `type` / `segmentKind` が mutation の期待 signature にマッチする
 - (B) baseline 側に「削除された JA 段落の `jaSourceFingerprint` を指す」diff があり、それが mutated で消えている
 
 (A) は「正しい場所で正しい種類の新規 diff が出た」、(B) は「baseline で既に flag されていた segment-extra が削除によって解消された」を捕捉する。どちらも alignment が当該 segment を正しく追跡している証拠なので detection と判定する。
+
+> **現在の制約**: JA segment は `line` を持たない（`None`）ため、`test_recall.py` は mutation を入れた section を特定できず、上の判定を使わない。代わりに、ページのどこかで diff が baseline から変われば検出と数え、cascade は 0 とする。そのため strict recall は「正しい場所と種類で検出したこと」を保証せず、cascade の上限は実質的に検証されていない。
 
 **Recall / cascade / precision の運用基準**:
 
@@ -729,10 +731,11 @@ npm run check:parity -- --include-audit-signals  # 詳細表示
 
 ## Detection artifact 契約
 
-検知パイプラインが生成する 3 つの JSON artifact はすべて
-`schemaVersion` を持ち、`npm run check:summary -- --strict` (= `uv run python -m testim_parity.detection.generate_detection_reports --strict`、CI で
-使用) は `load_detection_inputs(strict=True)` 経由で
-`validate_detection_inputs` を必ず通過させる。
+検知パイプラインの次の JSON artifact は `schemaVersion` を持つ。
+`npm run check:summary -- --strict` (= `uv run python -m testim_parity.detection.generate_detection_reports --strict`、CI で
+使用) は、入力の `snapshot-diff-status.json` / `source-sync-status.json` /
+`parity-check-status.json` を `load_detection_inputs(strict=True)` 経由で
+`validate_detection_inputs` に通してから、`docs-actionable-report.json` を生成する。
 
 - **`snapshot-diff-status.json`** (`schemaVersion: 1`) —
   必須 top-level: `runId`, `sourceSyncRunId`, `sourceInventoryFingerprint`,
