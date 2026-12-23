@@ -4,7 +4,7 @@ description: >-
   SauceLabs と BrowserStack の Grid で JSON file を使って capability を CLI
   から渡す方法と、mobile 実行時の override rule を説明します。
 category: 統合
-order: 12030
+order: 12032
 updated: '2025-11-21'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/grid-management/saucelabs-browserstack-options.htm'
 keywords:

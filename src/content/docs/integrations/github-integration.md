@@ -2,7 +2,7 @@
 title: GitHub 統合
 description: Testim で GitHub ブランチを管理し、Git Issues でバグを報告する方法について説明します。ブランチの自動作成とマージ機能を提供します。
 category: 統合
-order: 12020
+order: 12022
 updated: '2025-09-19'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/github-integration.htm'
 keywords:

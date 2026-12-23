@@ -4,7 +4,7 @@ description: >-
   Grid を使ってリモートでテストを実行する方法、利用できる web/mobile
   Grid の種類、追加手順、実行方法を説明します。
 category: 統合
-order: 12022
+order: 12024
 updated: '2025-09-22'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/grid-management/index.htm'
 keywords:
