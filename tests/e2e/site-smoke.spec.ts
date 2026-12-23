@@ -18,10 +18,26 @@ const visualViewports = [
 
 type Redirect = { status: number; location: string };
 
-/**
- * パスから転送先を求める関数を返す。転送しないパスには undefined を返す。
- * 転送は Vercel が処理し `astro preview` は行わないため、手元ではビルドが出力した規則に当てる。
- */
+// 設定からの欠落や転送先の誤りに気づけるよう、期待値を設定から作らずにここへ書く。
+const expectedRedirects = {
+  // Markdown の配置から自動で作られる転送の代表
+  '/docs/api-access': '/docs/administration/api-access',
+  // astro.config.mjs に手で書いた転送
+  '/docs/ai-data-usage-policy': '/docs/overview/testim-overview/use-ai-in-with-testim',
+  '/docs/applitools-integration': '/docs/integrations/visual-validation',
+  '/docs/browserstack-integration-1': '/docs/integrations/grid-management/browserstack-integration',
+  '/docs/browserstack-integration-copy':
+    '/docs/integrations/grid-management/lambdatest-integration',
+  '/docs/changelog': '/docs/overview/changelog',
+  '/docs/integrations/grid-management/browserstack-integration-1':
+    '/docs/integrations/grid-management/browserstack-integration',
+  '/docs/integrations/grid-management/browserstack-integration-copy':
+    '/docs/integrations/grid-management/lambdatest-integration',
+  '/docs/overview/testim-overview/use-ai-in-with-testim/ai-data-usage-policy':
+    '/docs/overview/testim-overview/use-ai-in-with-testim',
+};
+
+/** 転送は Vercel が処理し `astro preview` は行わないため、手元ではビルドが出力した規則に当てる。 */
 async function createRedirectResolver(request: APIRequestContext) {
   if (isRemoteTarget) {
     return async (path: string): Promise<Redirect | undefined> => {
@@ -37,15 +53,24 @@ async function createRedirectResolver(request: APIRequestContext) {
   }
 
   const { routes } = JSON.parse(await readFile('.vercel/output/config.json', 'utf8')) as {
-    routes: Array<{ src?: string; status?: number; headers?: Record<string, string> }>;
+    routes: Array<{
+      handle?: string;
+      src?: string;
+      status?: number;
+      headers?: Record<string, string>;
+    }>;
   };
-  const rules = routes.flatMap(({ src, status, headers }) =>
-    src && status && headers?.Location
-      ? [{ pattern: new RegExp(src), redirect: { status, location: headers.Location } }]
-      : []
+  // filesystem より後の規則には、実在するページか 404 が先に応答する。
+  const rules = routes.slice(
+    0,
+    routes.findIndex(({ handle }) => handle === 'filesystem')
   );
-  return async (path: string): Promise<Redirect | undefined> =>
-    rules.find(({ pattern }) => pattern.test(path))?.redirect;
+  return async (path: string): Promise<Redirect | undefined> => {
+    const rule = rules.find(({ src }) => src && new RegExp(src).test(path));
+    return rule?.status && rule.headers?.Location
+      ? { status: rule.status, location: rule.headers.Location }
+      : undefined;
+  };
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -223,18 +248,10 @@ test('404ページが期待どおり表示される', async ({ page }) => {
 });
 
 test('旧 URL が末尾スラッシュの有無にかかわらず現在のページへ転送される', async ({ request }) => {
-  // 本番へは、旧 URL の種類ごとに代表だけを確かめる。手元では全件を確かめる。
-  const representatives = new Set([
-    '/docs/api-access',
-    '/docs/applitools-integration',
-    '/docs/changelog',
-    '/docs/integrations/grid-management/browserstack-integration-1',
-    '/docs/overview/testim-overview/use-ai-in-with-testim/ai-data-usage-policy',
-  ]);
-  const redirects = Object.entries(astroConfig.redirects ?? {}).filter(
-    ([retired]) => !isRemoteTarget || representatives.has(retired)
-  );
-  expect(redirects.length).toBeGreaterThanOrEqual(representatives.size);
+  const redirects = Object.entries({
+    ...(isRemoteTarget ? {} : astroConfig.redirects),
+    ...expectedRedirects,
+  });
 
   const resolveRedirect = await createRedirectResolver(request);
   for (const [retired, current] of redirects) {
@@ -242,20 +259,27 @@ test('旧 URL が末尾スラッシュの有無にかかわらず現在のペー
       expect(await resolveRedirect(path), path).toEqual({ status: 301, location: current });
     }
   }
+  for (const current of new Set(redirects.map(([, destination]) => String(destination)))) {
+    const response = await request.get(current, { maxRedirects: 0 });
+    expect(response.status(), current).toBe(200);
+  }
 });
 
 test('現在のページが末尾スラッシュの有無にかかわらず転送されずに開く', async ({ request }) => {
+  const canonical = 'https://testim-docs-ja.vercel.app/docs/overview/changelog/';
   const sitemap = await (await request.get('/sitemap-0.xml')).text();
-  const pages = Array.from(
-    sitemap.matchAll(/<loc>([^<]+)<\/loc>/g),
-    ([, url]) => new URL(url).pathname
-  ).filter((path) => path.startsWith('/docs/'));
-  expect(pages).toContain('/docs/overview/changelog/');
+  const pages = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), ([, url]) => url);
+  expect(pages).toContain(canonical);
 
   if (!isRemoteTarget) {
+    // Vercel は vercel.json の転送を先に適用する。転送の一覧は astro.config.mjs だけに置く。
+    const vercelConfig = JSON.parse(await readFile('vercel.json', 'utf8'));
+    expect(vercelConfig).not.toHaveProperty('redirects');
+    expect(vercelConfig).not.toHaveProperty('trailingSlash');
+
     const resolveRedirect = await createRedirectResolver(request);
-    for (const page of pages) {
-      for (const path of [page, page.replace(/\/$/, '')]) {
+    for (const { pathname } of pages.map((page) => new URL(page))) {
+      for (const path of [pathname, pathname.replace(/\/$/, '')]) {
         expect(await resolveRedirect(path), path).toBeUndefined();
       }
     }
@@ -264,9 +288,7 @@ test('現在のページが末尾スラッシュの有無にかかわらず転�
   for (const path of ['/docs/overview/changelog/', '/docs/overview/changelog']) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBe(200);
-    expect(await response.text(), path).toMatch(
-      /<link rel="canonical" href="[^"]+\/docs\/overview\/changelog\/"/
-    );
+    expect(await response.text(), path).toContain(`<link rel="canonical" href="${canonical}"`);
   }
 });
 

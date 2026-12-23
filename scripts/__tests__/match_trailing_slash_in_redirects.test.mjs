@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { allowTrailingSlash } from '../../src/lib/vercel-redirect-trailing-slash.mjs';
+import { allowTrailingSlash } from '../../src/lib/match-trailing-slash-in-redirects.mjs';
 
 const redirect = (src) => ({ src, headers: { Location: '/docs/new' }, status: 301 });
 

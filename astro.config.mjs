@@ -17,7 +17,7 @@ import expressiveCode from 'astro-expressive-code';
 import rehypeWrapTable from './src/lib/rehype-wrap-table.ts';
 import remarkHeadingIds, { rehypeUniqueHeadingIds } from './src/lib/remark-heading-ids.mjs';
 import { buildLegacyDocRedirects } from './src/lib/legacy-doc-redirects.mjs';
-import vercelRedirectTrailingSlash from './src/lib/vercel-redirect-trailing-slash.mjs';
+import matchTrailingSlashInRedirects from './src/lib/match-trailing-slash-in-redirects.mjs';
 
 // .envファイルを手動で読み込む
 import { config } from 'dotenv';
@@ -40,7 +40,6 @@ export default defineConfig({
   // Vercel adapterは常に必要（staticでも.vercel/output生成に必須）
   adapter: vercel({}),
 
-  // 旧 URL の一覧。末尾スラッシュ付きの URL も vercelRedirectTrailingSlash() が転送する。
   redirects: {
     ...buildLegacyDocRedirects(undefined, {
       warnOnAmbiguous: shouldLogConfigWarnings,
@@ -48,6 +47,10 @@ export default defineConfig({
     }),
     '/docs/ai-data-usage-policy': '/docs/overview/testim-overview/use-ai-in-with-testim',
     '/docs/applitools-integration': '/docs/integrations/visual-validation',
+    '/docs/browserstack-integration-1':
+      '/docs/integrations/grid-management/browserstack-integration',
+    '/docs/browserstack-integration-copy':
+      '/docs/integrations/grid-management/lambdatest-integration',
     '/docs/changelog': '/docs/overview/changelog',
     '/docs/overview/testim-overview/use-ai-in-with-testim/ai-data-usage-policy':
       '/docs/overview/testim-overview/use-ai-in-with-testim',
@@ -167,7 +170,7 @@ export default defineConfig({
       useThemedScrollbars: false, // 既存 overflow-x-auto の scroll UX に干渉しないよう off
     }),
     react(),
-    vercelRedirectTrailingSlash(),
+    matchTrailingSlashInRedirects(),
     ...(!isAuthEnabled
       ? [
           sitemap({
