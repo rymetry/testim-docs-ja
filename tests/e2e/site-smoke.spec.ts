@@ -30,9 +30,8 @@ async function expectHeadingJustBelowHeader(page: Page, headingId: string) {
     );
     expect(gap, 'ヘッダーの下端から見出しの上端までの距離').toBeLessThanOrEqual(80);
 
-    const viewportHeight = page.viewportSize()!.height;
-    expect(viewportHeight - heading!.y, '画面に入る見出しの高さ').toBeGreaterThanOrEqual(
-      Math.min(heading!.height, viewportHeight - headerBottom) - subpixelTolerance
+    expect(heading!.y + heading!.height, '見出しの下端').toBeLessThanOrEqual(
+      page.viewportSize()!.height + subpixelTolerance
     );
   }).toPass({ timeout: 5_000 });
 }
@@ -197,7 +196,7 @@ for (const width of [195, 320, 390, 640, 768, 1024, 1440]) {
 
 for (const { width, height } of [
   { width: 390, height: 844 },
-  { width: 500, height: 312 },
+  { width: 500, height: 370 },
 ]) {
   test(`文字サイズ 150%、${width}×${height} で移動先の見出しが見える`, async ({ page }) => {
     await page.setViewportSize({ width, height });
