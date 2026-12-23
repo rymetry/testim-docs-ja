@@ -207,7 +207,7 @@ jobs:
       - name: mjs consumer audit
         # Python へ移行して削除した scripts/{lib,detection,pipeline,tools}/*.mjs と
         # ``node scripts/`` への参照が package.json / .github / scripts 配下に
-        # 残っていないことを assert する。
+        # 残っていないことを assert する。対象の拡張子と除外は script を参照。
         working-directory: ${{ github.workspace }}
         run: bash .github/scripts/audit-mjs-consumers.sh
       - name: Upload coverage

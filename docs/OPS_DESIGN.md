@@ -92,7 +92,7 @@ queue 全体を消費する。
 
 ### Structure comparator (canonical block sequence)
 
-`align_segments()` は weighted LCS による segment 比較に加えて、対応する section ごとに `compare_section_structure()` を呼び (`segment-shifted` を出した section と、EN / JA のどちらかに block がない section は除く)、**原文 block 列の並びと多重集合** を比較する。この比較器は、`paragraph-count-mismatch` などの count heuristic を補助シグナルへ降格した後の **構造保持の主判定** を担う。
+`align_segments()` は weighted LCS による segment 比較に加えて、対応する section ごとに `compare_section_structure()` を呼び (`segment-shifted` を出した section は除く)、**原文 block 列の並びと多重集合** を比較する。EN / JA のどちらかに block がない section では、比較せず空配列を返す。この比較器は、`paragraph-count-mismatch` などの count heuristic を補助シグナルへ降格した後の **構造保持の主判定** を担う。
 
 **比較対象の block 語彙 (凍結)**: `paragraph` / `ordered-list` / `unordered-list` / `callout-body` / `table` / `details-summary`。segment 単位の `ordered-list-item` / `unordered-list-item` / `table-cell` は比較前に list / table block に畳み込まれる (block 内部の件数差は別 comparator の責務)。
 

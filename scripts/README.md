@@ -553,15 +553,9 @@ runtime gate は `active*` 集計だけを使い、baseline / advisory queue は
 
 **Recall ベンチマーク**: `scripts/python/tests/test_recall.py` が代表 10 ページに対し、`mutation_corpus` の 10 種の mutation を全部適用し、検出率を測る (Phase 6b cutover で `recall` marker が required step に昇格)。
 
-検出の判定は、mutation を入れた section を特定できる場合 **section-scoped + signature-aware**:
+検出の判定規則は `test_recall.py` の `_is_mutation_detected` が正。mutation を入れた section を特定できる場合は、その section で期待した `type` / `segmentKind` の diff が増えたか、対応する baseline の diff が消えたかを見る。
 
-- (A) 影響を受けた section の mutated 側に新しい diff があり、その `type` / `segmentKind` が mutation の期待 signature にマッチする
-- (B) baseline 側に「削除された JA 段落の `jaSourceFingerprint` を指す」diff があり、それが mutated で消えている
-- (C) baseline 側に期待 signature と逆向きの diff（`segment-missing` に対する `segment-extra` など）があり、それが mutated で消えている
-
-(A) は「正しい場所で正しい種類の新規 diff が出た」、(B) は「baseline で既に flag されていた segment-extra が削除によって解消された」、(C) は「mutation で対応付けが組み直され、逆向きの diff が解消された」を捕捉する。いずれも alignment が当該 segment を正しく追跡している証拠なので detection と判定する。
-
-> **現在の制約**: JA segment は `line` を持たない（`None`）ため、`test_recall.py` は mutation を入れた section を特定できず、上の判定を使わない。代わりに、ページ全体の diff の件数が変わるか、baseline にない diff（`_diff_id` で比較）が現れれば検出と数え、cascade は 0 とする。そのため strict recall は「正しい場所と種類で検出したこと」を保証せず、cascade の上限は実質的に検証されていない。
+> **現在の制約**: JA segment は `line` を持たない（`None`）ため、`test_recall.py` は mutation を入れた section を特定できず、section 単位の判定を使わない。代わりに、ページ全体の diff の件数が変わるか、baseline にない diff（`_diff_id` で比較）が現れれば検出と数え、cascade は 0 とする。そのため strict recall は「正しい場所と種類で検出したこと」を保証せず、cascade の上限は実質的に検証されていない。
 
 **Recall / cascade / precision の運用基準**:
 
@@ -784,8 +778,8 @@ run linkage が `stale` の場合は source-sync の元値に関係なく `stale
 - `scope-mismatch` — full vs partial、または slug/section filter の不一致。同上
 
 これらは `scheduled-actionable.yml` の `--strict` step を通った時のみ
-sync される。partial run / 壊れた artifact は `sync-detection-issues.cjs`
-の §2 fail-closed step に到達する前に block される。
+sync される。必須の artifact が壊れていれば `--strict` step が失敗し、partial run の
+report は `sync-detection-issues.cjs` が sync せずに終了する。
 
 ---
 
@@ -869,7 +863,7 @@ npm run test:py:quick                                 # fast gate only
 | `test:py:quick`               | marker filter 付き fast gate                                          | CI fast 相当                     |
 | `test:py:corpus`              | `pytest -m corpus -n auto --dist load`                                | 全ページ × 2 suite 並列          |
 | `test:py:corpus:regen`        | `uv run python -m testim_parity.tools.emit_corpus_oracle`             | committed golden 再生成          |
-| `test:py:corpus:drift`        | drift check (committed vs live Python)                                | 暫定 drift gate                  |
+| `test:py:corpus:drift`        | committed JSONL の hash と committed TSV の比較                       | golden の整合性確認              |
 | `test:mjs`                    | `node --test scripts/__tests__/*.test.mjs`                            | Node 回帰テスト                  |
 | `format`                      | `prettier --write`                                                    | コードフォーマット               |
 

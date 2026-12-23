@@ -51,7 +51,7 @@
 
 翻訳前に、公式サイトの左サイドバーと `docs/SIDEBAR_URLS.md` で以下を確認してください：
 
-1. **カテゴリ名**（h2見出し）: 例「Testim Overview」「Getting Started」「Salesforce Testing」など
+1. **カテゴリ名**（h2見出し）: 例「Overview」「Getting Started」「Salesforce Testing」など
 2. **各ページのタイトルと順序**: カテゴリ内での表示順
 3. **URL slug**: `https://docs.tricentis.com/testim/content/{category}/[この部分].htm`
 
