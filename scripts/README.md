@@ -533,9 +533,9 @@ Phase 6b cutover で mjs library 一式は `testim_parity` Python package に移
 > - **tokenless cross-language の head/tail 段落削除**: 位置スコアが対称になるため `segment-missing` 1 件は出るが、どの段落が gap か (`enSegmentIndex`) は best-effort。中央削除は位置非対称性で正しく特定できる。
 > - **正常翻訳された tokenless free-form section**: `segment-shifted` は出ない。near-tie だけを `inconclusive` にするので、広範囲な false inconclusive は起こさない。
 
-各 ParityDiff は構造化メタデータ (`enSegmentIndex`, `jaSegmentIndex`, `enSourceFingerprint`, `jaSourceFingerprint`, `missingTokens`) を持ち、4-family detection report と issue sync が drilldown できる。
+`segment-*` diff は種類に応じた構造化メタデータ (`enSegmentIndex`, `jaSegmentIndex`, `enSourceFingerprint`, `jaSourceFingerprint`, `missingTokens` など) を持ち、4-family detection report と issue sync が drilldown できる。section 構造の diff は前述の **structure comparator** を参照。
 
-**gate issue type と severity**:
+**`segment-*` の gate issue type と severity**:
 
 | type                   | severity   | acknowledgement                                 | confidence variants                     |
 | ---------------------- | ---------- | ----------------------------------------------- | --------------------------------------- |
@@ -730,8 +730,8 @@ npm run check:parity -- --include-audit-signals  # 詳細表示
 `npm run check:summary -- --strict` (= `uv run python -m testim_parity.detection.generate_detection_reports --strict`、CI で
 使用) は、入力を `load_detection_inputs(strict=True)` 経由で
 `validate_detection_inputs` に通してから、`docs-actionable-report.json` を生成する。
-`snapshot-diff-status.json` と `parity-check-status.json` は必須で、
-`source-sync-status.json` は空でない JSON object として読み込めた場合だけ検証する。
+検証エラーがあれば失敗する。検証する field は `validate_detection_inputs` が正で、
+次の一覧の field をすべて検査するわけではない。
 
 - **`snapshot-diff-status.json`** (`schemaVersion: 1`) —
   必須 top-level: `runId`, `sourceSyncRunId`, `sourceInventoryFingerprint`,
@@ -778,7 +778,7 @@ run linkage が `stale` の場合は source-sync の元値に関係なく `stale
 - `scope-mismatch` — full vs partial、または slug/section filter の不一致。同上
 
 これらは `scheduled-actionable.yml` の `--strict` step を通った時のみ
-sync される。必須の artifact が壊れていれば `--strict` step が失敗し、partial run の
+sync される。検証エラーがあれば `--strict` step が失敗し、partial run の
 report は `sync-detection-issues.cjs` が sync せずに終了する。
 
 ---
