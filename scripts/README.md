@@ -159,7 +159,7 @@ uv run python -m testim_parity.detection.check_source_parity --slug=overview/tes
 - table: 行数・列数と cell 内容 (cell 内の list は `<br>` 区切りとして cell 比較に任せる)
 - callout nesting: callout が `li` 内か否かの 2 値
 
-**structure comparator**: `alignSegments` が weighted LCS を走らせる前に、heading path が一致する section ごとに canonical block sequence を比較する。block 単位の語彙は `paragraph` / `ordered-list` / `unordered-list` / `callout-body` / `table` / `details-summary` の 6 種に凍結されており、segment 単位の list item / table cell は比較前に対応する list / table block に畳まれる。
+**structure comparator**: `align_segments` は weighted LCS による segment 比較に加えて、対応する section ごとに canonical block sequence を比較する (`segment-shifted` を出した section は除く)。block 単位の語彙は `paragraph` / `ordered-list` / `unordered-list` / `callout-body` / `table` / `details-summary` の 6 種に凍結されており、segment 単位の list item / table cell は比較前に対応する list / table block に畳まれる。
 
 3 段階の fall-through で section あたり最大 1 件の diff を emit する:
 
@@ -167,7 +167,7 @@ uv run python -m testim_parity.detection.check_source_parity --slug=overview/tes
 2. **kind-sequence** (`segment-order-mismatch`) — 多重集合は一致するが並び順が違う
 3. **content-order** (`segment-order-mismatch`) — kind 列は同じだが content bijection が monotonic でない
 
-いずれかが発火すると後続 stage は short-circuit され、alignSegments の weighted LCS も呼ばれない (section body に対して structure issue と segment diff が二重発火しないため)。
+いずれかが発火すると後続 stage は short-circuit される。segment 比較は止めないので、同じ section に structure issue と segment diff の両方が出ることがある。
 
 **baseline identity**: structure 系 entry の machine identity は **`sectionIndex` + `structureCategory` + `structureFingerprint`** の 3 つ組 (`buildBaselineKey` / `buildBaselineKeyFromEntry`)。`structureFingerprint` は `structureCategory` + `enKinds` + `jaKinds` (content-order では `contentPermutation`) を sha256 に畳み込む。`sectionPath` は entry に保存するが identity key には含めない。これは、同一ページ内で同じ heading text が複数現れる場合に `sectionPath` だけでは一意にならないため。
 
@@ -528,7 +528,7 @@ Phase 6b cutover で mjs library 一式は `testim_parity` Python package に移
 >
 > **検出範囲の明確化**:
 >
-> - **token-bearing section swap**: symmetric destination evidence を満たす場合だけ `segment-shifted` (`confidence: 'high'`) を出す。満たさない場合は section 単位の判定をせず、segment ごとの diff（`segment-missing` / `segment-extra` / `segment-token-gap`）だけを出す。
+> - **token-bearing section swap**: symmetric destination evidence を満たす場合だけ `segment-shifted` (`confidence: 'high'`) を出す。満たさない場合は、通常の section と同じく weighted LCS による segment 比較と structure comparator の両方で比較する。
 > - **tokenless free-form section swap**: exact gate では `segment-shifted` を出さない。長さシグナルだけで swap を推定すると正常翻訳を false inconclusive にしやすいため、`inconclusive` に落とすのは current/swap が **ほぼ区別できない near-tie** の場合に限定する。つまり tokenless prose-only swap は基本的に exact scope 外であり、後続の `tokenless-near-tie` review queue で surfacing する。
 > - **tokenless cross-language の head/tail 段落削除**: 位置スコアが対称になるため `segment-missing` 1 件は出るが、どの段落が gap か (`enSegmentIndex`) は best-effort。中央削除は位置非対称性で正しく特定できる。
 > - **正常翻訳された tokenless free-form section**: `segment-shifted` は出ない。near-tie だけを `inconclusive` にするので、広範囲な false inconclusive は起こさない。

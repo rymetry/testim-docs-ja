@@ -8,9 +8,9 @@ name: Python oracle snapshot (nightly)
 #    変わって committed golden とずれた状態を、main merge 後 24 時間以内に検知する
 #    safety net として機能。
 #
-# 2. ``parity-smoke`` — Python ``check_source_parity`` full-repo smoke。PR CI では
-#    走らず、本 workflow だけで run する。cutover marker は Phase 6b merge 後は
-#    0 slug 維持される前提なので通常含めない。
+# 2. ``parity-smoke`` — Python ``check_source_parity`` full-repo smoke のうち、
+#    出力の schema と maskCoverage の検証。5-counter の検証は ``cutover`` marker を
+#    持ち、PR CI (python-fast) の required step で走るため、ここには含めない。
 #
 # 3. ``python-quality-full`` — ``recall`` / ``boundary`` / ``real_repo`` marker の
 #    full-repo benchmark。PR CI (python-fast) の required step と同じ marker を、
