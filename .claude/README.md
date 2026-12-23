@@ -14,8 +14,12 @@ Claude Code の設定・スキル・プロジェクト固有の指示を管理�
         │   └── SKILL.md
         ├── empirical-prompt-tuning/
         │   └── SKILL.md
-        └── fix-doc-localization-issues/  # GitHub Issue 対応ワークフロー
-            └── SKILL.md
+        ├── fix-doc-localization-issues/  # GitHub Issue 対応ワークフロー
+        │   └── SKILL.md
+        └── verify-testim-docs-ja/  # サイトを起動して画面で動作を検証
+            ├── SKILL.md
+            ├── features/      # 機能ごとの検証手順
+            └── scripts/verify.mjs
 ```
 
 `settings.local.json` と `worktrees/` はローカル生成物として扱い、リポジトリには保持しない。
@@ -69,6 +73,19 @@ codex でこのブランチの変更をレビューして
 ```
 
 詳細は `skills/codex-review/SKILL.md` を参照。
+
+### `/verify-testim-docs-ja` — サイトの動作検証
+
+サイトを起動し、ヘッドレスブラウザーで利用者と同じ操作をして、スクリーンショットと ARIA ツリーを
+`.verify/evidence/`（gitignore 済み）に残す。UI・検索・ルーティング・Markdown 描画を変えた後に使う。
+
+**使い方:**
+
+```
+/verify-testim-docs-ja 検索モーダルの変更を確認して
+```
+
+詳細は `skills/verify-testim-docs-ja/SKILL.md`、機能ごとの手順は同 `features/README.md` を参照。
 
 ## CLAUDE.md の役割
 
