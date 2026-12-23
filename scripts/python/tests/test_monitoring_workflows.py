@@ -36,42 +36,48 @@ def _run_report(workflow: str, tmp_path: Path, sidebar_outcome: str) -> tuple[st
     return result.stdout, summary.read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("workflow", WORKFLOWS)
-def test_sidebar_sync_failure_does_not_stop_the_run(workflow: str) -> None:
-    steps = _steps(workflow)
-    assert steps["Refresh sidebar seed"] == {
-        "name": "Refresh sidebar seed",
-        "id": "sidebar",
-        "run": "npm run docs:sync-sidebar",
-        "continue-on-error": True,
-    }
-    assert [name for name, step in steps.items() if "sidebar" in step.get("if", "")] == []
-
-    later = list(steps.values())[list(steps).index("Refresh sidebar seed") + 1 :]
-    unconditional = "\n".join(step.get("run", "") for step in later if "if" not in step)
-    for check in ("check:snapshots", "check:parity", "check:summary"):
-        assert f"npm run {check}" in unconditional
-
-
-@pytest.mark.parametrize("workflow", WORKFLOWS)
-def test_snapshot_failure_does_not_stop_the_run(workflow: str, tmp_path: Path) -> None:
-    """目次の障害が続くと、同期の次に行うスナップショット取得も失敗する。"""
+def _run_npm_steps_while_the_toc_is_down(workflow: str, tmp_path: Path) -> dict[str, int]:
+    """run が止まるまでに呼ばれた npm script と、それを呼んだ step の終了コードを返す。"""
     npm = tmp_path / "npm"
-    npm.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    npm.write_text(
+        '#!/bin/sh\necho "$2" >> "$CALLS"\n'
+        'case "$2" in docs:sync-sidebar | check:snapshots) exit 1 ;; esac\n',
+        encoding="utf-8",
+    )
     npm.chmod(0o755)
-    (step,) = [
-        step
-        for step in _steps(workflow).values()
-        if "npm run check:snapshots" in step.get("run", "")
-    ]
+    calls = tmp_path / "calls"
     env = {
         **os.environ,
         "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "CALLS": str(calls),
         "GITHUB_OUTPUT": os.devnull,
-        "SECTION_FILTER": "",
+        "GITHUB_STEP_SUMMARY": os.devnull,
     }
-    result = subprocess.run(["bash", "-e", "-c", step["run"]], env=env, check=False)
-    assert result.returncode == 0 or step.get("continue-on-error") is True
+    codes: dict[str, int] = {}
+    for step in _steps(workflow).values():
+        if "npm run" not in step.get("run", "") or "if" in step:
+            continue
+        calls.write_text("", encoding="utf-8")
+        command = ["bash", "-e", "-c", step["run"]]
+        code = subprocess.run(command, cwd=ROOT_DIR, env=env, check=False).returncode
+        codes |= dict.fromkeys(calls.read_text(encoding="utf-8").split(), code)
+        if code != 0 and not step.get("continue-on-error"):
+            break
+    return codes
+
+
+@pytest.mark.parametrize("workflow", WORKFLOWS)
+def test_toc_outage_fails_the_sync_step_but_not_the_run(workflow: str, tmp_path: Path) -> None:
+    codes = _run_npm_steps_while_the_toc_is_down(workflow, tmp_path)
+    assert codes["docs:sync-sidebar"] != 0
+    assert {"check:snapshots", "check:parity", "check:summary"} <= codes.keys()
+
+
+@pytest.mark.parametrize("workflow", WORKFLOWS)
+def test_no_step_depends_on_the_sidebar_sync(workflow: str) -> None:
+    steps = _steps(workflow)
+    assert steps["Refresh sidebar seed"]["id"] == "sidebar"
+    assert [name for name, step in steps.items() if "sidebar" in step.get("if", "")] == []
 
 
 def test_issue_sync_knows_whether_the_sidebar_sync_failed() -> None:
