@@ -21,7 +21,7 @@
     font-feature-settings: 'palt' 1;
   }
   html.search-modal-open #mobile-doc-nav-container {
-    display: none;
+    visibility: hidden;
   }
   h1,
   h2,

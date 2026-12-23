@@ -186,16 +186,48 @@ test('画面を回転した後も移動先の見出しが固定ヘッダーに�
   await followInPageLink(page);
 });
 
-test('検索から同じページの見出しへ移動しても固定ヘッダーに隠れない', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('検索中に画面を回転しても、選んだ見出しが固定ヘッダーに隠れない', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/docs/advanced-editing/api-testing');
 
-  await page.getByRole('button', { name: '検索' }).click();
-  await page.getByRole('combobox', { name: '検索クエリ' }).fill('パラメーターの使用');
-  await page.getByRole('option', { name: /^API テスト.*パラメーターの使用$/ }).click();
+  const input = page.getByRole('combobox', { name: '検索クエリ' });
+  await expect(async () => {
+    await page.getByRole('button', { name: '検索' }).click({ timeout: 1_000 });
+    await expect(input).toBeFocused({ timeout: 1_000 });
+  }).toPass();
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const option = page.getByRole('option', { name: /^API テスト.*パラメーターの使用$/ });
+  await expect(async () => {
+    await input.fill('パラメーターの使用');
+    await expect(option).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await option.click();
   await expect(page).toHaveURL(/#using-parameters$/);
   await page.keyboard.press('Escape');
   await expectHeadingJustBelowHeader(page, 'using-parameters');
+});
+
+test('非表示のタブで開いた見出しも固定ヘッダーに隠れない', async ({ page }) => {
+  // 非表示のタブは描画されず、ResizeObserver が通知しない。
+  await page.addInitScript(() => {
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  });
+  await page.setViewportSize({ width: 195, height: 844 });
+  await expectJumpsToLandJustBelowHeader(page);
+});
+
+test.describe('JavaScript が無効', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('移動先の見出しが固定ヘッダーに隠れない', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectJumpsToLandJustBelowHeader(page);
+  });
 });
 
 test('検索インデックスとキーボード操作が機能する', async ({ page }) => {

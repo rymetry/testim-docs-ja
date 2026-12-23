@@ -41,13 +41,13 @@ const hasExtra = Astro.slots.has('default');
   sticky && (
     <script is:inline>
       (() => {
-        const root = document.documentElement;
         const header = document.currentScript.previousElementSibling;
-        new ResizeObserver(() => {
-          const shrunkBySearch = root.classList.contains('search-modal-open');
-          if (shrunkBySearch) return;
-          root.style.setProperty('--header-height', `${header.offsetHeight}px`);
-        }).observe(header);
+        const publishHeight = () => {
+          const height = `${header.offsetHeight}px`;
+          document.documentElement.style.setProperty('--header-height', height);
+        };
+        publishHeight();
+        new ResizeObserver(publishHeight).observe(header);
       })();
     </script>
   )
