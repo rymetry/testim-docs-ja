@@ -45,7 +45,7 @@ Testim でテストを実行する複数の方法があります。
 | ローカルエディター実行 | ![test](https://res.cloudinary.com/dl74xtazm/image/upload/v1692528288/New%20images/obwoaogsvcsoy09mlx2q.png) | ローカル | いいえ | 「ローカルで実行」「デバッグなしでローカルで実行」の 2 種類のローカルエディター実行が含まれます。 |
 | ローカルテスト実行 | ![test](https://res.cloudinary.com/dl74xtazm/image/upload/v1692528288/New%20images/xqzcvrixxh7klhttxcvv.png) | ローカル | はい | 安定したテストはグリッド経由で実行することを推奨します。 |
 | ローカルスイート実行 | ![suites](https://res.cloudinary.com/dl74xtazm/image/upload/v1692609814/zkherwmreutdvdcaxxmw.png) | ローカル | はい | 安定したテストはグリッド経由で実行することを推奨します。 |
-| ローカルテスト計画実行 | ![test](https://res.cloudinary.com/dl74xtazm/image/upload/v1692528287/New%20images/tasdwyoeqgku3dgbb4yl.png) | ローカル | はい | 安定したテストはグリッド経由で実行することを推奨します。 |
+| ローカルテストプラン実行 | ![test](https://res.cloudinary.com/dl74xtazm/image/upload/v1692528287/New%20images/tasdwyoeqgku3dgbb4yl.png) | ローカル | はい | 安定したテストはグリッド経由で実行することを推奨します。 |
 | ローカル CI 実行 | ![test](https://res.cloudinary.com/dl74xtazm/image/upload/v1692528288/New%20images/etuuumjl8mnaf6yi8swg.png) | ローカル | はい | CI ツールやローカルターミナル／シェルから CLI コマンドを実行する必要があります。 |
 | グリッド上で実行 | ![test](https://res.cloudinary.com/dl74xtazm/image/upload/v1692528288/New%20images/aliqt4hzl7exfzihlyhr.png) | リモート | はい | |
 | スケジューラー （自動） | ![test](https://res.cloudinary.com/dl74xtazm/image/upload/v1692528287/New%20images/butca7hm2m9ynmildilk.png) | リモート | はい | 一度スケジューラーを作成してアクティブにすると、関連するテストは構成された時間に自動的に実行されます。 |
@@ -146,7 +146,7 @@ Testim のテストリストから 1 つ以上のテストを実行できます�
 
 ## Testim UI でプラン画面を通じてテストを実行する （Web のみ）
 
-テスト計画機能を使用して、複数のテストを実行しながら、それらが実行される環境を構成できます。 テスト計画内のテストは、CLI を通じてローカルおよび/またはリモートで実行できます。 詳細については、[テスト計画](/docs/test-management/test-plans) を参照してください。
+テストプラン機能を使用して、複数のテストを実行しながら、それらが実行される環境を構成できます。 テストプラン内のテストは、CLI を通じてローカルおよび/またはリモートで実行できます。 詳細については、[テストプラン](/docs/test-management/test-plans) を参照してください。
 
 ## CLI を通じてテストを実行する （Web & モバイル）
 
@@ -167,7 +167,7 @@ Testim のテストリストから 1 つ以上のテストを実行できます�
 **CLI を通じてリモート Web テストを実行するには:**
 
 1. グリッドを通じて実行する場合は、[グリッド管理](/docs/integrations/grid-management) の指示に従って、事前にグリッドを構成する必要があります。
-2. **設定 > CLI** タブに移動します。
+2. **Settings > CLI** タブに移動します。
 3. **CI** オプションが選択されていることを確認します （デフォルト）。
 4. **グリッド** で、テストを実行するグリッドを選択します。
 
@@ -183,7 +183,7 @@ Testim のテストリストから 1 つ以上のテストを実行できます�
 
 **CLI を通じてローカル Web テストを実行するには:**
 
-1. **設定 > CLI** タブに移動します。
+1. **Settings > CLI** タブに移動します。
 2. **ローカル** をクリックします。
 
 ![CLI タブでローカル実行オプションが選択された画面](/images/running-tests/running-tests-overview/9a52dff-local.jpg)
@@ -209,7 +209,7 @@ Testim のテストリストから 1 つ以上のテストを実行できます�
 **CLI を通じてモバイル テストをリモートで実行するには:**
 
 1. グリッドを通じて実行する場合は、[グリッド管理](/docs/integrations/grid-management) の指示に従って、事前にグリッドを構成する必要があります。
-2. **設定 > CLI** タブに移動します。
+2. **Settings > CLI** タブに移動します。
 3. **CI** オプションが選択されていることを確認します （デフォルト）。
 4. **グリッド** で、テストを実行するグリッドを選択します。
 
@@ -232,7 +232,7 @@ Testim のテストリストから 1 つ以上のテストを実行できます�
 ローカルで実行されるモバイル テストは、1 つのデバイスでのみ実行できます （並列実行はありません）。 ローカルに接続されているか仮想デバイスである 1 つのデバイスでシリアルに実行することが可能です。
 **CLI を通じてモバイル テストをローカルで実行するには:**
 
-1. **設定 > CLI** タブに移動します。
+1. **Settings > CLI** タブに移動します。
 2. **ローカル** をクリックします。
 
 ![モバイルテスト用のローカル実行 CLI 設定画面](/images/running-tests/running-tests-overview/628e67d-localmobile.png)

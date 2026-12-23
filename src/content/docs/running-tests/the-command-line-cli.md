@@ -13,7 +13,7 @@ keywords:
   - グリッド実行
   - ラベル実行
   - スイート実行
-  - テスト計画
+  - テストプラン
   - 実行パラメーター
   - Testim
 ---
@@ -26,9 +26,9 @@ Testim コマンドラインインターフェース（CLI）を使用すると�
 
 ## 基本的な CLI コマンド
 
-Web とモバイルの基本的な CLI コマンド例は、**設定 > CLI** タブに表示され、トークンとプロジェクト ID が含まれています。→ **基本的な CLI コマンドを表示するには:**
+Web とモバイルの基本的な CLI コマンド例は、**Settings > CLI** タブに表示され、トークンとプロジェクト ID が含まれています。→ **基本的な CLI コマンドを表示するには:**
 
-1. **設定 > CLI** タブに移動します。
+1. **Settings > CLI** タブに移動します。
 2. **CI** をクリックしてテストをリモート実行するか、**ローカル** をクリックしてテストをローカル実行します（マシンのローカルブラウザが開きます）（Web のみ）
 3. **CI プラットフォーム** で、希望する CI プラットフォームを選択します （オプション）
 4. **グリッド** で、テストを実行するグリッドを選択します。Web テスト用には Selenium グリッドが表示され、モバイルテスト用には以下のグリッドが表示されます:
@@ -85,7 +85,7 @@ testim --label "<YOUR LABEL>" --token "<YOUR ACCESS TOKEN>" --project "<YOUR PRO
 
 `--project` プロジェクト ID。
 
-別のプロジェクトを選択するには、企業画面に移動し（[https://help.testim.io/docs/project-and-user-management](/docs/administration/project-and-user-management) を参照）、関連するプロジェクトを選択し、**設定 > CLI** タブに移動し、基本的な CLI コマンド例からプロジェクト ID を抽出します。
+別のプロジェクトを選択するには、企業画面に移動し（[https://help.testim.io/docs/project-and-user-management](/docs/administration/project-and-user-management) を参照）、関連するプロジェクトを選択し、**Settings > CLI** タブに移動し、基本的な CLI コマンド例からプロジェクト ID を抽出します。
 
 ```shell
 --project AOL-12323-a4b2-4762-df380
@@ -93,7 +93,7 @@ testim --label "<YOUR LABEL>" --token "<YOUR ACCESS TOKEN>" --project "<YOUR PRO
 
 #### アクセストークン
 
-`--token` アクセストークン。アクセストークンは、**設定 > CLI** タブ画面に表示されている基本的な CLI コマンド例から取得できます。
+`--token` アクセストークン。アクセストークンは、**Settings > CLI** タブ画面に表示されている基本的な CLI コマンド例から取得できます。
 
 ```shell
 --token aaaaa-1234-1234-bbbb-1234qwer1234qwer
@@ -213,9 +213,9 @@ testim --label "<YOUR LABEL>" --token "<YOUR ACCESS TOKEN>" --project "<YOUR PRO
 --suite-id "suite1ID" --suite-id "suite2ID"
 ```
 
-#### テスト計画 （名前で）
+#### テストプラン （名前で）
 
-`--test-plan`、実行するテスト計画名を指定します。複数の計画を実行できます。テスト計画でグリッド、テストリスト、構成などを定義するため、それを CLI からオーバーライドすることはできません。したがって、`--test-plan` を使用する場合は、これらのフラグを使用することはできません: `--testId`、`--label`、`--name`、`--browser`、`--test-config`、`--test-config-id` または `--suite`。
+`--test-plan`、実行するテストプラン名を指定します。複数のプランを実行できます。テストプランでグリッド、テストリスト、構成などを定義するため、それを CLI からオーバーライドすることはできません。したがって、`--test-plan` を使用する場合は、これらのフラグを使用することはできません: `--testId`、`--label`、`--name`、`--browser`、`--test-config`、`--test-config-id` または `--suite`。
 
 ```shell
 --test-plan "Test Plan Demo"
@@ -376,7 +376,7 @@ testim --token "<YOUR ACCESS TOKEN>" --project "<YOUR PROJECT ID>" --use-local-c
 
 #### intersect-with フラグ
 
-`intersect-with` フラグを使用して、指定されたテストのサブセット （テスト計画、テストスイート、ラベルなど） を実行でき、指定されたラベルまたはスイートと交差します。テスト計画を実行する場合、交差は計画本体のテスト上で実行されます （前述のテストまたは後述のテストではありません）。\
+`intersect-with` フラグを使用して、指定されたテストのサブセット （テストプラン、テストスイート、ラベルなど） を実行でき、指定されたラベルまたはスイートと交差します。テストプランを実行する場合、交差はプラン本体のテスト上で実行されます （前述のテストまたは後述のテストではありません）。\
 以下の `intersect-with` フラグを使用できます:
 
 ```shell
@@ -401,7 +401,7 @@ testim --token "7jyBS1mzOb5f6wOGE3o8ybE2tSRuWAY5rZteT1jwd4FAAJ2mPn" --project "E
 
 **例えば:**
 
-ラベル `A` - テストが含まれています: 1,2,3,4 ラベル `B` - テストが含まれています: 5,6,7 ラベル `C` - テストが含まれています: 3,4,5 ラベル `D` - テストが含まれています: 8,9 テスト計画 `P` はラベル `A` と `B` を含んでいます。 したがって、テスト計画 `P` を `--intersect-with-label` `C` で実行する場合 ==> テスト 3,4,5 が実行されます。テスト計画 `P` を `--intersect-with-label` `D` で実行する場合 ==> テストは実行されません。複数の交差フラグを追加することが可能です。 例えば、テスト計画 `P` を `--intersect-with-label` `C` `--intersect-with-label` `A` で実行する場合、Testim は元の実行コマンド内のテストを確認してから、交差フラグを 1 つずつ計算します。
+ラベル `A` - テストが含まれています: 1,2,3,4 ラベル `B` - テストが含まれています: 5,6,7 ラベル `C` - テストが含まれています: 3,4,5 ラベル `D` - テストが含まれています: 8,9 テストプラン `P` はラベル `A` と `B` を含んでいます。 したがって、テストプラン `P` を `--intersect-with-label` `C` で実行する場合 ==> テスト 3,4,5 が実行されます。テストプラン `P` を `--intersect-with-label` `D` で実行する場合 ==> テストは実行されません。複数の交差フラグを追加することが可能です。 例えば、テストプラン `P` を `--intersect-with-label` `C` `--intersect-with-label` `A` で実行する場合、Testim は元の実行コマンド内のテストを確認してから、交差フラグを 1 つずつ計算します。
 
 :::note
 交差はフラグ間ではなく、フラグと要求されたテスト間で実行されます。したがって、`--intersect-with-label` `A` と `--intersect-with-label` `B` がある場合、Testim は要求されたテストと交差する `A` または `B` のすべてのテストを実行します。
