@@ -16,10 +16,10 @@ from .madcap_toc import extract_slug
 _ROOT_FROM_SRC = Path(__file__).resolve().parents[4]
 SIDEBAR_URLS_PATH: Path = _ROOT_FROM_SRC / "docs" / "SIDEBAR_URLS.md"
 
-# 旧 JP ラベル → 現行ラベル。rename された section を後方互換で解決するため。
-_SECTION_ALIASES: dict[str, str] = {
-    "結果": "テスト結果",
-    "管理": "管理者機能",
+# 現行 JP ラベル → 旧ラベル。rename された section を後方互換で解決するため。
+_OLD_LABELS: dict[str, str] = {
+    "テスト結果": "結果",
+    "管理者機能": "管理",
 }
 
 _HEADING_RE = re.compile(r"^##\s+(.+?)\s*$")
@@ -98,7 +98,7 @@ def load_sidebar_sections(sidebar_path: Path | str = SIDEBAR_URLS_PATH) -> list[
 def find_sidebar_section(
     sections: list[dict[str, object]], section_name: str | None
 ) -> dict[str, object] | None:
-    """English / Japanese / raw title で section を検索し、alias fallback も試みる。"""
+    """English / Japanese / raw title で section を検索する。rename 前の表記も受け付ける。"""
     if not section_name:
         return None
     target = _normalize_section_key(section_name)
@@ -108,11 +108,11 @@ def find_sidebar_section(
             section.get("english"),
             section.get("japanese"),
         ]
+        old_label = _OLD_LABELS.get(str(section.get("japanese")))
+        if old_label:
+            candidates += [old_label, f"{section.get('english')}（{old_label}）"]
         if any(_normalize_section_key(c) == target for c in candidates if c):
             return section
-    alias = _SECTION_ALIASES.get(extract_japanese_label(section_name))
-    if alias:
-        return find_sidebar_section(sections, alias)
     return None
 
 

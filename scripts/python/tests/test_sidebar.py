@@ -212,3 +212,10 @@ class TestCommittedSidebarLabels:
     )
     def test_old_label_selects_the_same_pages(self, old: str, current: str) -> None:
         assert get_section_slug_set(old) == get_section_slug_set(current)
+
+    @pytest.mark.parametrize(
+        "mismatched", ["Results（管理）", "Administration（結果）", "Results（結果）extra"]
+    )
+    def test_old_label_with_another_name_is_rejected(self, mismatched: str) -> None:
+        with pytest.raises(ValueError, match="Unknown section"):
+            get_section_slug_set(mismatched)
