@@ -5,7 +5,7 @@ name: Python oracle snapshot (nightly)
 # 1. ``oracle-snapshot`` — Python ``emit_corpus_oracle`` で live JSONL を生成し、
 #    committed golden と byte-identical 比較する drift gate。mjs は削除済みなので
 #    emit は Python 実装に切替。EN / JA の本文、または segment 抽出と align の挙動が
-#    変わって committed golden とずれた状態を、main merge 後 24 時間以内に検知する
+#    変わって committed golden とずれた状態を、main merge 後の次の nightly run で検知する
 #    safety net として機能。
 #
 # 2. ``parity-smoke`` — Python ``check_source_parity`` full-repo smoke のうち、

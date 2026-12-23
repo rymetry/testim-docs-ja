@@ -186,7 +186,7 @@ class TestCommittedSidebarLabels:
         assert category_by_slug
         assert {slug: label_by_slug.get(slug) for slug in category_by_slug} == category_by_slug
 
-    def test_sync_keeps_section_label(self) -> None:
+    def test_sync_keeps_section_names(self) -> None:
         committed = load_sidebar_sections()
         synced = parse_sidebar_sections(
             build_output(
@@ -198,7 +198,9 @@ class TestCommittedSidebarLabels:
                 existing_header="",
             )
         )
-        assert [s["japanese"] for s in synced] == [s["japanese"] for s in committed]
+        assert [(s["english"], s["japanese"]) for s in synced] == [
+            (s["english"], s["japanese"]) for s in committed
+        ]
 
     @pytest.mark.parametrize(
         ("old", "current"),

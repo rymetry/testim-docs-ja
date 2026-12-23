@@ -159,7 +159,7 @@ uv run python -m testim_parity.detection.check_source_parity --slug=overview/tes
 - table: 行数・列数と cell 内容 (cell 内の list は `<br>` 区切りとして cell 比較に任せる)
 - callout nesting: callout が `li` 内か否かの 2 値
 
-**structure comparator**: `align_segments` は weighted LCS による segment 比較に加えて、対応する section ごとに canonical block sequence を比較する (`segment-shifted` を出した section は除く)。block 単位の語彙は `paragraph` / `ordered-list` / `unordered-list` / `callout-body` / `table` / `details-summary` の 6 種に凍結されており、segment 単位の list item / table cell は比較前に対応する list / table block に畳まれる。
+**structure comparator**: `align_segments` は weighted LCS による segment 比較に加えて、対応する section ごとに canonical block sequence を比較する (`segment-shifted` を出した section と、EN / JA のどちらかに block がない section は除く)。block 単位の語彙は `paragraph` / `ordered-list` / `unordered-list` / `callout-body` / `table` / `details-summary` の 6 種に凍結されており、segment 単位の list item / table cell は比較前に対応する list / table block に畳まれる。
 
 3 段階の fall-through で section あたり最大 1 件の diff を emit する:
 
@@ -557,10 +557,11 @@ runtime gate は `active*` 集計だけを使い、baseline / advisory queue は
 
 - (A) 影響を受けた section の mutated 側に新しい diff があり、その `type` / `segmentKind` が mutation の期待 signature にマッチする
 - (B) baseline 側に「削除された JA 段落の `jaSourceFingerprint` を指す」diff があり、それが mutated で消えている
+- (C) baseline 側に期待 signature と逆向きの diff（`segment-missing` に対する `segment-extra` など）があり、それが mutated で消えている
 
-(A) は「正しい場所で正しい種類の新規 diff が出た」、(B) は「baseline で既に flag されていた segment-extra が削除によって解消された」を捕捉する。どちらも alignment が当該 segment を正しく追跡している証拠なので detection と判定する。
+(A) は「正しい場所で正しい種類の新規 diff が出た」、(B) は「baseline で既に flag されていた segment-extra が削除によって解消された」、(C) は「mutation で対応付けが組み直され、逆向きの diff が解消された」を捕捉する。いずれも alignment が当該 segment を正しく追跡している証拠なので detection と判定する。
 
-> **現在の制約**: JA segment は `line` を持たない（`None`）ため、`test_recall.py` は mutation を入れた section を特定できず、上の判定を使わない。代わりに、ページのどこかで diff が baseline から変われば検出と数え、cascade は 0 とする。そのため strict recall は「正しい場所と種類で検出したこと」を保証せず、cascade の上限は実質的に検証されていない。
+> **現在の制約**: JA segment は `line` を持たない（`None`）ため、`test_recall.py` は mutation を入れた section を特定できず、上の判定を使わない。代わりに、ページ全体の diff の件数が変わるか、baseline にない diff（`_diff_id` で比較）が現れれば検出と数え、cascade は 0 とする。そのため strict recall は「正しい場所と種類で検出したこと」を保証せず、cascade の上限は実質的に検証されていない。
 
 **Recall / cascade / precision の運用基準**:
 
@@ -733,9 +734,10 @@ npm run check:parity -- --include-audit-signals  # 詳細表示
 
 検知パイプラインの次の JSON artifact は `schemaVersion` を持つ。
 `npm run check:summary -- --strict` (= `uv run python -m testim_parity.detection.generate_detection_reports --strict`、CI で
-使用) は、入力の `snapshot-diff-status.json` / `source-sync-status.json` /
-`parity-check-status.json` を `load_detection_inputs(strict=True)` 経由で
+使用) は、入力を `load_detection_inputs(strict=True)` 経由で
 `validate_detection_inputs` に通してから、`docs-actionable-report.json` を生成する。
+`snapshot-diff-status.json` と `parity-check-status.json` は必須で、
+`source-sync-status.json` は空でない JSON object として読み込めた場合だけ検証する。
 
 - **`snapshot-diff-status.json`** (`schemaVersion: 1`) —
   必須 top-level: `runId`, `sourceSyncRunId`, `sourceInventoryFingerprint`,
