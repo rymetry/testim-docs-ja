@@ -562,13 +562,15 @@ runtime gate は `active*` 集計だけを使い、baseline / advisory queue は
 
 **Recall / cascade / precision の運用基準**:
 
-| 判定軸                                                         | 閾値 | 現状                                                                                                                                                                         |
-| -------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| diff=1 mutation の recall（strict, **conclusive exact diff**） | 100% | **9/9 strict mutation type で 100%** (paragraph / bullet / step / callout / table-cell / html-table-cell / **section-body-swap** (token-bearing) / en-residual / token-drop) |
-| cascade（diff=1 mutation あたりの新規 diff 数）                | ≤ 6  | 最大 2                                                                                                                                                                       |
-| precision baseline（1 ページあたりの baseline diff 数）        | ≤ 60 | 最大 35                                                                                                                                                                      |
+| 判定軸                                                         | 閾値 |
+| -------------------------------------------------------------- | ---- |
+| diff=1 mutation の recall（strict, **conclusive exact diff**） | 100% |
+| cascade（diff=1 mutation あたりの新規 diff 数）                | ≤ 6  |
+| precision baseline（1 ページあたりの baseline diff 数）        | ≤ 60 |
 
-`segment-move` は cross-language で content が swap されるケースの検出が token 依存になるので、strict-recall set からは除外して informational 扱い（現状 1/8）。`section-body-swap` の strict-recall は corpus 内の token 持ち swap を対象にしている。tokenless prose-only swap は exact gate で `segment-shifted` にせず、near-tie の曖昧ケースだけ `inconclusive` に落とし、`tokenless-near-tie` review queue で surfacing する（新しい semantic detector は導入しない）。
+strict の対象は `test_recall.py` の `STRICT_RECALL_TYPES`（paragraph / bullet / step / callout / table-cell / html-table-cell / token を持つ **section-body-swap** / en-residual / token-drop）。
+
+`segment-move` は cross-language で content が swap されるケースの検出が token 依存になるので、strict-recall set からは除外して informational 扱い。`section-body-swap` の strict-recall は corpus 内の token 持ち swap を対象にしている。tokenless prose-only swap は exact gate で `segment-shifted` にせず、near-tie の曖昧ケースだけ `inconclusive` に落とし、`tokenless-near-tie` review queue で surfacing する（新しい semantic detector は導入しない）。
 
 ---
 

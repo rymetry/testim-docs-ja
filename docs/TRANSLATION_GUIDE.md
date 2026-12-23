@@ -555,6 +555,7 @@ _動画: テストの実行デモ_
 | test automation         | テスト自動化                | 一般的な訳語                                         |
 | debugging               | デバッグ                    | カタカナ化                                           |
 | test suite              | テストスイート              | カタカナ化                                           |
+| test plan               | テストプラン                | カタカナ化。機能名・画面名の Test Plans は英語のまま |
 | test case               | テストケース                | カタカナ化                                           |
 | test step               | テストステップ              | カタカナ化                                           |
 | CI/CD                   | CI/CD                       | 略語はそのまま                                       |
