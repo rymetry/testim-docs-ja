@@ -809,7 +809,6 @@ BASIC_AUTH_ENABLED=true npm run build && npm run test:ssr  # 認証付きビル�
 | `test_snapshot_diff.py` / `test_snapshot_update.py`                                  | snapshot pipeline                              |
 | `test_pipeline.py` / `test_pipeline_cli_smoke.py` / `test_apply_llm_translations.py` | translation pipeline                           |
 | `test_lint_docs.py` / `test_lint_docs_main_smoke.py`                                 | lint rules + CLI                               |
-| `test_frontmatter_order.py`                                                          | `order` と SIDEBAR_URLS.md の並び順の一致      |
 | `test_tools_cli_smoke.py`                                                            | tools CLI smoke                                |
 | `test_emit_corpus_oracle.py`                                                         | corpus oracle emitter                          |
 | `test_validate_en_source_patches.py`                                                 | JSON patch registry schema                     |

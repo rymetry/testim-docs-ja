@@ -4,11 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import vm from 'node:vm';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const FUNCTION_DIR = path.join(ROOT, '.vercel/output/functions/_render.func');
 const LIST_PATH = path.join(ROOT, 'docs/SIDEBAR_URLS.md');
+const SECTION_START = /(?=^##\s)/m;
 const PAGE_LINE = /^-\s+\S+\s+https:\/\/\S+\/content\/(\S+?)(?:\/index)?\.htm\s*$/;
+const STRING_LITERAL = /"(?:[^"\\\n]|\\.)*"/g;
 const CREDENTIALS = { user: 'reviewer', pass: 'secret' };
 
 function deployOutsideRepository(t) {
@@ -31,7 +34,7 @@ function deployOutsideRepository(t) {
 }
 
 function moveIntegrationsUpAndReverseItsPages(list) {
-  const sections = list.split(/(?=^##\s)/m);
+  const sections = list.split(SECTION_START);
   const index = sections.findIndex((section) => /^##\s.*統合/.test(section));
   assert.ok(index > 0, 'docs/SIDEBAR_URLS.md に「統合」の見出しが見つかりません');
   const lines = sections[index].split('\n');
@@ -41,53 +44,73 @@ function moveIntegrationsUpAndReverseItsPages(list) {
 }
 
 function replaceEmbeddedList(deployedDir, list, replacement) {
-  const embedded = (text) => JSON.stringify(text).slice(1, -1);
   const serverDir = path.join(deployedDir, 'dist/server');
-  const files = fs
-    .readdirSync(serverDir, { recursive: true })
-    .filter((file) => file.endsWith('.mjs'))
-    .map((file) => path.join(serverDir, file))
-    .filter((file) => fs.readFileSync(file, 'utf8').includes(embedded(list)));
-  assert.equal(files.length, 1, 'ビルドした関数に現在の docs/SIDEBAR_URLS.md が含まれていません');
-  const built = fs.readFileSync(files[0], 'utf8');
-  fs.writeFileSync(files[0], built.split(embedded(list)).join(embedded(replacement)));
+  let replaced = 0;
+  for (const file of fs.readdirSync(serverDir, { recursive: true })) {
+    if (!file.endsWith('.mjs')) continue;
+    const filePath = path.join(serverDir, file);
+    const built = fs.readFileSync(filePath, 'utf8');
+    const edited = built.replace(STRING_LITERAL, (literal) => {
+      if (literal.length < list.length || vm.runInNewContext(literal) !== list) return literal;
+      replaced += 1;
+      return JSON.stringify(replacement);
+    });
+    if (edited !== built) fs.writeFileSync(filePath, edited);
+  }
+  assert.equal(replaced, 1, 'ビルドした関数に現在の docs/SIDEBAR_URLS.md が見つかりません');
 }
 
-function listedSlugs(list) {
+function listedSections(list) {
   return list
-    .split('\n')
-    .map((line) => line.match(PAGE_LINE)?.[1].toLowerCase())
-    .filter((slug) => slug && fs.existsSync(path.join(ROOT, 'src/content/docs', `${slug}.md`)));
+    .split(SECTION_START)
+    .map((section) =>
+      section
+        .split('\n')
+        .map((line) => line.match(PAGE_LINE)?.[1].toLowerCase())
+        .filter((slug) => slug && fs.existsSync(path.join(ROOT, 'src/content/docs', `${slug}.md`)))
+    )
+    .filter((slugs) => slugs.length > 0);
 }
 
-async function fetchSidebarSlugs(deployedDir) {
+async function loadSidebarReader(deployedDir) {
   const entry = await import(pathToFileURL(path.join(deployedDir, 'dist/server/entry.mjs')).href);
-  const response = await entry.default.fetch(
-    new Request('https://review.example/docs/overview/testim-overview', {
-      headers: { authorization: `Basic ${btoa(`${CREDENTIALS.user}:${CREDENTIALS.pass}`)}` },
-    })
-  );
-  assert.equal(response.status, 200);
+  return async (slug) => {
+    const response = await entry.default.fetch(
+      new Request(`https://review.example/docs/${slug}`, {
+        headers: { authorization: `Basic ${btoa(`${CREDENTIALS.user}:${CREDENTIALS.pass}`)}` },
+      })
+    );
+    assert.equal(response.status, 200);
 
-  const html = await response.text();
-  const nav = html.match(/<nav aria-label="ドキュメントナビゲーション"[\s\S]*?<\/nav>/);
-  assert.ok(nav, 'サイドバーが見つかりません');
-  return [...nav[0].matchAll(/href="\/docs\/([^"]+)"/g)].map(([, slug]) => slug);
+    const html = await response.text();
+    const nav = html.match(/<nav aria-label="ドキュメントナビゲーション"[\s\S]*?<\/nav>/);
+    assert.ok(nav, 'サイドバーが見つかりません');
+    return nav[0]
+      .split('<section')
+      .slice(1)
+      .map((section) =>
+        [...section.matchAll(/href="\/docs\/([^"]+)"/g)].map(([, linked]) => linked)
+      );
+  };
 }
 
-it('orders the review site sidebar as docs/SIDEBAR_URLS.md does', async (t) => {
-  const deployedDir = deployOutsideRepository(t);
-  const list = fs.readFileSync(LIST_PATH, 'utf8');
+it('orders the review site sidebar as docs/SIDEBAR_URLS.md does on every page', async (t) => {
+  const readSidebar = await loadSidebarReader(deployOutsideRepository(t));
+  const expected = listedSections(fs.readFileSync(LIST_PATH, 'utf8'));
 
-  assert.deepEqual(await fetchSidebarSlugs(deployedDir), listedSlugs(list));
+  for (const slug of expected.flat()) {
+    assert.deepEqual(await readSidebar(slug), expected, slug);
+  }
 });
 
 it('reorders the review site sidebar when the list changes', async (t) => {
   const deployedDir = deployOutsideRepository(t);
   const list = fs.readFileSync(LIST_PATH, 'utf8');
   const reordered = moveIntegrationsUpAndReverseItsPages(list);
-  assert.notDeepEqual(listedSlugs(reordered), listedSlugs(list));
+  const expected = listedSections(reordered);
+  assert.notDeepEqual(expected, listedSections(list));
   replaceEmbeddedList(deployedDir, list, reordered);
 
-  assert.deepEqual(await fetchSidebarSlugs(deployedDir), listedSlugs(reordered));
+  const readSidebar = await loadSidebarReader(deployedDir);
+  assert.deepEqual(await readSidebar('overview/testim-overview'), expected);
 });
