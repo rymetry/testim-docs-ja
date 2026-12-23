@@ -1074,6 +1074,7 @@ def test_non_fresh_freshness_opens_source_sync(freshness: str) -> None:
     )
     assert report["sourceSyncHealth"]["shouldOpenIssue"] is True
     assert report["sourceSyncHealth"]["freshnessState"] == freshness
+    assert report["sourceSyncHealth"]["summary"]["sidebarVerified"] is (freshness != "broken")
 
 
 def test_fresh_does_not_open_source_sync() -> None:

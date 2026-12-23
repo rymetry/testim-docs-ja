@@ -243,7 +243,8 @@ def fetch_toc_data(
 ) -> dict[str, Any]:
     """MadCap Flare TOC 全体を取得して解析する。
 
-    取得の失敗に加え、page 情報の欠けた TOC と文書 page のない TOC も例外にする。
+    取得の失敗に加え、tree と chunk の entry が一致しない TOC と、文書 page のない TOC も
+    例外にする。
     ``fetch_fn`` は test 用に差し替え可能。None なら ``httpx`` で GET する。
     """
     main_url = f"{base_url}/{TOC_PATH}/Main.js"
@@ -267,9 +268,9 @@ def fetch_toc_data(
         raise RuntimeError(f"Failed to fetch {len(failures)}/{num_chunks} TOC chunk(s): {reasons}")
 
     lookup = build_index_lookup(chunk_data_list)
-    missing = [index for index in _tree_indexes(tree) if index not in lookup]
-    if missing:
-        raise RuntimeError(f"TOC is incomplete: {len(missing)} entries have no page data")
+    unmatched = set(_tree_indexes(tree)) ^ lookup.keys()
+    if unmatched:
+        raise RuntimeError(f"TOC is incomplete: {len(unmatched)} entries are only in one file")
 
     sections = build_sections(tree, lookup)
     if not extract_slugs_from_snapshot({"sections": sections}):

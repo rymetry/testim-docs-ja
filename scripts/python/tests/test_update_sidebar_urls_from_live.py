@@ -153,6 +153,7 @@ def test_build_output_keeps_and_counts_pending_pages() -> None:
     assert "- ✅ 翻訳済み: 0個" in lines
     assert "- ⏳ 未翻訳: 1個" in lines
     assert "- ✅🔍 検証済み(frontmatter・keywords・リンク・lint): 0個" in lines
+    assert "- ✅   翻訳のみ完了: 0個" in lines
 
 
 def test_build_output_writes_section_label_in_full_width_parentheses() -> None:
@@ -259,6 +260,7 @@ _MAIN, _CHUNK = _COMPLETE_TOC
         {**_COMPLETE_TOC, _MAIN: "<html>Maintenance</html>"},
         {**_COMPLETE_TOC, _CHUNK: "define({});"},
         {**_COMPLETE_TOC, _CHUNK: _toc_files([("Home", []), ("Overview", _PAGES[:1])])[_CHUNK]},
+        {**_COMPLETE_TOC, _MAIN: _toc_files([("Home", []), ("Overview", _PAGES[:1])])[_MAIN]},
         _toc_files([]),
         _toc_files([("Home", [])]),
         _toc_files([("Overview", [""])]),
@@ -270,6 +272,7 @@ _MAIN, _CHUNK = _COMPLETE_TOC
         "main-not-toc",
         "chunk-empty",
         "chunk-lacks-a-page",
+        "main-lacks-a-page",
         "no-sections",
         "no-pages",
         "no-document-urls",

@@ -134,9 +134,10 @@ class TestMainBranches:
         ("restart", "retry"),
         [
             (["--section=Overview"], ["--section=Overview"]),
+            (["--section=Guides", "--mode=full"], ["--section=Guides", "--mode=full"]),
             (["--section=Guides", "--no-resume"], ["--section=Guides"]),
         ],
-        ids=["other-section", "no-resume"],
+        ids=["other-section", "other-mode", "no-resume"],
     )
     def test_main_retry_after_a_failed_restart_runs_the_failed_step(
         self,
