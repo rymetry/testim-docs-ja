@@ -173,11 +173,16 @@ class TestFindSidebarSectionAliases:
 class TestCommittedSidebarLabels:
     """``docs/SIDEBAR_URLS.md`` の日本語ラベルを、それを使う側と一致させる。"""
 
-    def test_frontmatter_category_matches_section_label(self) -> None:
-        category_by_slug = {
+    @pytest.fixture(scope="class")
+    def category_by_slug(self) -> dict[str, str]:
+        return {
             file_path_to_slug(path): frontmatter.loads(path.read_text(encoding="utf-8"))["category"]
             for path in find_md_files(DOCS_DIR)
         }
+
+    def test_frontmatter_category_matches_section_label(
+        self, category_by_slug: dict[str, str]
+    ) -> None:
         labels = [
             (item["slug"], section["japanese"])
             for section in load_sidebar_sections()
@@ -213,8 +218,13 @@ class TestCommittedSidebarLabels:
             ("Administration（管理）", "管理者機能"),
         ],
     )
-    def test_old_label_selects_the_same_pages(self, old: str, current: str) -> None:
-        assert get_section_slug_set(old) == get_section_slug_set(current)
+    def test_old_and_current_label_select_the_category_pages(
+        self, category_by_slug: dict[str, str], old: str, current: str
+    ) -> None:
+        pages = {slug for slug, category in category_by_slug.items() if category == current}
+        assert pages
+        assert get_section_slug_set(old) == pages
+        assert get_section_slug_set(current) == pages
 
     @pytest.mark.parametrize(
         "mismatched", ["Results（管理）", "Administration（結果）", "Results（結果）extra"]
