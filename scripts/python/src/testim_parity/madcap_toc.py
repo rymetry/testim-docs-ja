@@ -94,9 +94,7 @@ def extract_slug(url_path: str) -> str | None:
 
     想定外の形状なら ``None`` を返す。
     """
-    match = re.search(
-        r"(?:^|/)content/(.+?)(?:/index)?\.htm(?:#.*)?$", url_path, flags=re.IGNORECASE
-    )
+    match = re.search(r"/content/(.+?)(?:/index)?\.htm$", url_path, flags=re.IGNORECASE)
     return match.group(1).lower() if match else None
 
 
@@ -117,6 +115,10 @@ def normalize_url(href: str | None) -> str | None:
     return url if TRICENTIS_URL_RE.fullmatch(url) else None
 
 
+def _toc_slug(url_path: str) -> str | None:
+    return extract_slug(normalize_url(resolve_url(url_path)) or "")
+
+
 def _collect_pages(
     children: list[dict[str, Any]], lookup: dict[int, dict[str, str]]
 ) -> list[dict[str, Any]]:
@@ -129,7 +131,7 @@ def _collect_pages(
         info = lookup.get(idx)
         if not info:
             continue
-        slug = extract_slug(info["url"])
+        slug = _toc_slug(info["url"])
         self_page = {"title": info["title"], "url": info["url"], "slug": slug}
         pages.append(self_page)
         grand = child.get("n")
@@ -166,7 +168,7 @@ def build_sections(tree: dict[str, Any], lookup: dict[int, dict[str, str]]) -> l
         # ぶら下げる。ただし home 等の非 docs slug・既に child として登場している
         # slug・他 section で既に promote 済みの slug は除外する。
         if not pages and section_info.get("url"):
-            slug = extract_slug(section_info["url"])
+            slug = _toc_slug(section_info["url"])
             if (
                 slug
                 and slug not in _NON_DOC_SLUGS
@@ -270,8 +272,7 @@ def fetch_toc_data(
         raise RuntimeError(f"TOC is incomplete: {len(missing)} entries have no page data")
 
     sections = build_sections(tree, lookup)
-    pages = [page for section in sections for page in section["pages"]]
-    if not any(normalize_url(resolve_url(page["url"], base_url)) for page in pages):
+    if not extract_slugs_from_snapshot({"sections": sections}):
         raise RuntimeError("TOC has no document pages")
     return {"sections": sections, "lookup": lookup, "tree": tree}
 

@@ -315,6 +315,18 @@ def test_main_lists_a_page_once_however_the_toc_links_to_it(
     assert [line for line in lines if "https://" in line] == [f"- ⏳ {page}"]
 
 
+def test_main_keeps_a_page_that_shares_its_path_with_another_product(
+    sidebar_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tosca_page = "https://docs.tricentis.com/tosca/content/overview/a.htm"
+    sections = [("Overview", []), ("Guides", [tosca_page])]
+    _serve(monkeypatch, _toc_files(sections, section_url="/content/overview/a.htm"))
+
+    assert mod.main([]) == 0
+
+    assert f"{_DOCS}/content/overview/a.htm" in sidebar_path.read_text(encoding="utf-8")
+
+
 def test_main_keeps_the_file_when_the_output_cannot_be_encoded(
     sidebar_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

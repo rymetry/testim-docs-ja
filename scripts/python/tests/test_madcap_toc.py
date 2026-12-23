@@ -27,10 +27,6 @@ class TestExtractSlug:
     def test_lowercases_path(self):
         assert extract_slug("/content/OverView/CamelCase.htm") == "overview/camelcase"
 
-    def test_accepts_links_with_an_anchor_or_without_a_leading_slash(self):
-        assert extract_slug("/content/overview/changelog.htm#latest") == "overview/changelog"
-        assert extract_slug("content/overview/changelog.htm") == "overview/changelog"
-
     def test_returns_none_for_non_matching(self):
         assert extract_slug("https://example.com/foo") is None
         assert extract_slug("") is None
@@ -115,6 +111,21 @@ class TestBuildSections:
         sections = build_sections(tree, lookup)
         # home は NON_DOC_SLUGS に含まれるため promote されない
         assert sections[0]["pages"] == []
+
+    @pytest.mark.parametrize(
+        ("url", "slug"),
+        [
+            ("/content/overview/changelog.htm#latest", "overview/changelog"),
+            ("content/overview/changelog.htm", "overview/changelog"),
+            ("https://docs.tricentis.com/tosca/content/overview/changelog.htm", None),
+            ("https://docs.tricentis.com/tosca/content/overview/changelog.htm#latest", None),
+        ],
+    )
+    def test_only_testim_pages_have_a_slug(self, url: str, slug: str | None):
+        tree = {"n": [{"i": 1, "n": [{"i": 2}]}]}
+        lookup = {1: {"url": "___", "title": "Overview"}, 2: {"url": url, "title": "Page"}}
+        ((page,),) = [section["pages"] for section in build_sections(tree, lookup)]
+        assert page["slug"] == slug
 
 
 class TestSidebarSnapshot:
