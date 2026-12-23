@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+
+import astroConfig from '../../astro.config.mjs';
 
 type RuntimeIssue = { message: string; url?: string };
 
@@ -13,6 +15,38 @@ const visualViewports = [
   { name: 'desktop-1440x900', width: 1440, height: 900 },
   { name: 'mobile-390x844', width: 390, height: 844 },
 ];
+
+type Redirect = { status: number; location: string };
+
+/**
+ * パスから転送先を求める関数を返す。転送しないパスには undefined を返す。
+ * 転送は Vercel が処理し `astro preview` は行わないため、手元ではビルドが出力した規則に当てる。
+ */
+async function createRedirectResolver(request: APIRequestContext) {
+  if (isRemoteTarget) {
+    return async (path: string): Promise<Redirect | undefined> => {
+      const response = await request.get(path, { maxRedirects: 0 });
+      const { location } = response.headers();
+      return location
+        ? {
+            status: response.status(),
+            location: new URL(location, 'https://example.invalid').pathname,
+          }
+        : undefined;
+    };
+  }
+
+  const { routes } = JSON.parse(await readFile('.vercel/output/config.json', 'utf8')) as {
+    routes: Array<{ src?: string; status?: number; headers?: Record<string, string> }>;
+  };
+  const rules = routes.flatMap(({ src, status, headers }) =>
+    src && status && headers?.Location
+      ? [{ pattern: new RegExp(src), redirect: { status, location: headers.Location } }]
+      : []
+  );
+  return async (path: string): Promise<Redirect | undefined> =>
+    rules.find(({ pattern }) => pattern.test(path))?.redirect;
+}
 
 async function expectNoHorizontalOverflow(page: Page) {
   const dimensions = await page.evaluate(() => ({
@@ -188,26 +222,55 @@ test('404ページが期待どおり表示される', async ({ page }) => {
   acknowledgeExpectedDocument404(page);
 });
 
-test('リダイレクト、robots、sitemapが有効である', async ({ request }) => {
-  if (isRemoteTarget) {
-    const redirect = await request.get('/docs/applitools-integration', { maxRedirects: 0 });
-    expect(redirect.status()).toBe(301);
-    expect(new URL(redirect.headers().location, 'https://example.invalid').pathname).toBe(
-      '/docs/integrations/visual-validation'
-    );
-  } else {
-    const deploymentConfig = JSON.parse(await readFile('.vercel/output/config.json', 'utf8')) as {
-      routes: Array<{ src?: string; status?: number; headers?: Record<string, string> }>;
-    };
-    expect(deploymentConfig.routes).toContainEqual(
-      expect.objectContaining({
-        src: '^/docs/applitools-integration$',
-        status: 301,
-        headers: { Location: '/docs/integrations/visual-validation' },
-      })
-    );
+test('旧 URL が末尾スラッシュの有無にかかわらず現在のページへ転送される', async ({ request }) => {
+  // 本番へは、旧 URL の種類ごとに代表だけを確かめる。手元では全件を確かめる。
+  const representatives = new Set([
+    '/docs/api-access',
+    '/docs/applitools-integration',
+    '/docs/changelog',
+    '/docs/integrations/grid-management/browserstack-integration-1',
+    '/docs/overview/testim-overview/use-ai-in-with-testim/ai-data-usage-policy',
+  ]);
+  const redirects = Object.entries(astroConfig.redirects ?? {}).filter(
+    ([retired]) => !isRemoteTarget || representatives.has(retired)
+  );
+  expect(redirects.length).toBeGreaterThanOrEqual(representatives.size);
+
+  const resolveRedirect = await createRedirectResolver(request);
+  for (const [retired, current] of redirects) {
+    for (const path of [retired, `${retired}/`]) {
+      expect(await resolveRedirect(path), path).toEqual({ status: 301, location: current });
+    }
+  }
+});
+
+test('現在のページが末尾スラッシュの有無にかかわらず転送されずに開く', async ({ request }) => {
+  const sitemap = await (await request.get('/sitemap-0.xml')).text();
+  const pages = Array.from(
+    sitemap.matchAll(/<loc>([^<]+)<\/loc>/g),
+    ([, url]) => new URL(url).pathname
+  ).filter((path) => path.startsWith('/docs/'));
+  expect(pages).toContain('/docs/overview/changelog/');
+
+  if (!isRemoteTarget) {
+    const resolveRedirect = await createRedirectResolver(request);
+    for (const page of pages) {
+      for (const path of [page, page.replace(/\/$/, '')]) {
+        expect(await resolveRedirect(path), path).toBeUndefined();
+      }
+    }
   }
 
+  for (const path of ['/docs/overview/changelog/', '/docs/overview/changelog']) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
+    expect(await response.text(), path).toMatch(
+      /<link rel="canonical" href="[^"]+\/docs\/overview\/changelog\/"/
+    );
+  }
+});
+
+test('robots、sitemapが有効である', async ({ request }) => {
   const robots = await request.get('/robots.txt');
   expect(robots.status()).toBe(200);
   expect(await robots.text()).toContain('Sitemap:');
@@ -215,44 +278,6 @@ test('リダイレクト、robots、sitemapが有効である', async ({ request
   const sitemap = await request.get('/sitemap-index.xml');
   expect(sitemap.status()).toBe(200);
   expect(await sitemap.text()).toContain('<sitemapindex');
-});
-
-test('廃止したページの URL が親ページへ転送される', async ({ request }) => {
-  const parent = '/docs/overview/testim-overview/use-ai-in-with-testim';
-  const canonical = `${parent}/ai-data-usage-policy/`;
-  const withoutSlash = [`${parent}/ai-data-usage-policy`, '/docs/ai-data-usage-policy'];
-
-  if (isRemoteTarget) {
-    for (const retired of [canonical, ...withoutSlash]) {
-      const redirect = await request.get(retired, { maxRedirects: 0 });
-      expect(redirect.status(), retired).toBe(301);
-      expect(new URL(redirect.headers().location, 'https://example.invalid').pathname).toBe(parent);
-    }
-    const destination = await request.get(parent, { maxRedirects: 0 });
-    expect(destination.status(), parent).toBe(200);
-  } else {
-    const vercelConfig = JSON.parse(await readFile('vercel.json', 'utf8')) as {
-      redirects?: Array<{ source: string; destination: string; statusCode: number }>;
-    };
-    expect(vercelConfig.redirects).toContainEqual({
-      source: canonical,
-      destination: parent,
-      statusCode: 301,
-    });
-
-    const deploymentConfig = JSON.parse(await readFile('.vercel/output/config.json', 'utf8')) as {
-      routes: Array<{ src?: string; status?: number; headers?: Record<string, string> }>;
-    };
-    for (const retired of withoutSlash) {
-      expect(deploymentConfig.routes).toContainEqual(
-        expect.objectContaining({
-          src: `^${retired}$`,
-          status: 301,
-          headers: { Location: parent },
-        })
-      );
-    }
-  }
 });
 
 test('公開ページにセキュリティヘッダーが付与される', async ({ request }) => {
