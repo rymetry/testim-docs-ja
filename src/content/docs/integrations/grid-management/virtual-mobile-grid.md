@@ -118,12 +118,12 @@ CLI でテストを実行する場合は、テスト記録時に使われた既�
 4. **Select from library** で対象 application を選択します。
 5. **Save** をクリックします。
 
-#### test plan から変更する
+#### テストプランから変更する
 
-**test plan で既定の app を上書きするには:**
+**テストプランで既定の app を上書きするには:**
 
 1. **Test List > Plans** へ移動します。
-2. 対象の test plan を開きます。
+2. 対象のテストプランを開きます。
 3. **What to run on** で **Override application** checkbox を選択します。
 4. **Select from library** で対象 application を選択します。
 5. **Save** をクリックします。

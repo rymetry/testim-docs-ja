@@ -29,9 +29,9 @@ Testim コマンドラインインターフェース（CLI）を使用すると�
 Web とモバイルの基本的な CLI コマンド例は、**Settings > CLI** タブに表示され、トークンとプロジェクト ID が含まれています。→ **基本的な CLI コマンドを表示するには:**
 
 1. **Settings > CLI** タブに移動します。
-2. **CI** をクリックしてテストをリモート実行するか、**ローカル** をクリックしてテストをローカル実行します（マシンのローカルブラウザが開きます）（Web のみ）
-3. **CI プラットフォーム** で、希望する CI プラットフォームを選択します （オプション）
-4. **グリッド** で、テストを実行するグリッドを選択します。Web テスト用には Selenium グリッドが表示され、モバイルテスト用には以下のグリッドが表示されます:
+2. **CI** をクリックしてテストをリモート実行するか、**Local** をクリックしてテストをローカル実行します（マシンのローカルブラウザが開きます）（Web のみ）
+3. **CI Platform** で、希望する CI プラットフォームを選択します （オプション）
+4. **Grid** で、テストを実行するグリッドを選択します。Web テスト用には Selenium グリッドが表示され、モバイルテスト用には以下のグリッドが表示されます:
 
 [仮想モバイルグリッド](/docs/integrations/grid-management/virtual-mobile-grid)
 
@@ -43,7 +43,7 @@ Web とモバイルの基本的な CLI コマンド例は、**Settings > CLI** �
 
 [LambdaTest（グリッド）](/docs/integrations/grid-management/lambdatest-integration)
 
-基本的な CLI コマンドは **例** の下部に表示されます。
+基本的な CLI コマンドは下部の **Example** に表示されます。
 
 ![設定画面に表示される基本的な CLI コマンド例](/images/running-tests/the-command-line-cli/af52b8a-cli_command.png)
 
@@ -85,7 +85,7 @@ testim --label "<YOUR LABEL>" --token "<YOUR ACCESS TOKEN>" --project "<YOUR PRO
 
 `--project` プロジェクト ID。
 
-別のプロジェクトを選択するには、企業画面に移動し（[https://help.testim.io/docs/project-and-user-management](/docs/administration/project-and-user-management) を参照）、関連するプロジェクトを選択し、**Settings > CLI** タブに移動し、基本的な CLI コマンド例からプロジェクト ID を抽出します。
+別のプロジェクトを選択するには、Company 画面に移動し（[https://help.testim.io/docs/project-and-user-management](/docs/administration/project-and-user-management) を参照）、関連するプロジェクトを選択し、**Settings > CLI** タブに移動し、基本的な CLI コマンド例からプロジェクト ID を抽出します。
 
 ```shell
 --project AOL-12323-a4b2-4762-df380
@@ -376,7 +376,7 @@ testim --token "<YOUR ACCESS TOKEN>" --project "<YOUR PROJECT ID>" --use-local-c
 
 #### intersect-with フラグ
 
-`intersect-with` フラグを使用して、指定されたテストのサブセット （テストプラン、テストスイート、ラベルなど） を実行でき、指定されたラベルまたはスイートと交差します。テストプランを実行する場合、交差はプラン本体のテスト上で実行されます （前述のテストまたは後述のテストではありません）。\
+`intersect-with` フラグを使用して、指定されたテストのサブセット （テストプラン、テストスイート、ラベルなど） を実行でき、指定されたラベルまたはスイートと交差します。テストプランを実行する場合、交差はプラン本体のテスト上で実行されます （"Before all" と "After all" のテストは対象外です）。\
 以下の `intersect-with` フラグを使用できます:
 
 ```shell
