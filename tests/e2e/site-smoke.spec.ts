@@ -226,10 +226,15 @@ test('非表示のタブで開いた見出しも固定ヘッダーに隠れな�
 test.describe('JavaScript が無効', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('移動先の見出しが固定ヘッダーに隠れない', async ({ page }) => {
-    await page.setViewportSize({ width: 160, height: 844 });
-    await expectJumpsToLandJustBelowHeader(page);
-  });
+  for (const { width, height } of [
+    { width: 160, height: 844 },
+    { width: 500, height: 280 },
+  ]) {
+    test(`${width}×${height} で移動先の見出しが固定ヘッダーに隠れない`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await expectJumpsToLandJustBelowHeader(page);
+    });
+  }
 });
 
 test('検索インデックスとキーボード操作が機能する', async ({ page }) => {

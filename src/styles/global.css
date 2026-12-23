@@ -459,7 +459,7 @@
   .docs-prose h4,
   .docs-prose h5,
   .docs-prose h6 {
-    scroll-margin-top: calc(var(--header-height, 16rem) + 2.25rem);
+    scroll-margin-top: calc(var(--header-height, min(16rem, 100vh - 5rem)) + 2.25rem);
   }
 
   /* モバイルでのテーブル最適化 */
