@@ -94,7 +94,9 @@ def extract_slug(url_path: str) -> str | None:
 
     想定外の形状なら ``None`` を返す。
     """
-    match = re.search(r"/content/(.+?)(?:/index)?\.htm$", url_path, flags=re.IGNORECASE)
+    match = re.search(
+        r"(?:^|/)content/(.+?)(?:/index)?\.htm(?:#.*)?$", url_path, flags=re.IGNORECASE
+    )
     return match.group(1).lower() if match else None
 
 

@@ -130,8 +130,20 @@ class TestMainBranches:
             pipeline_mod.main(["--mode=full", "--no-resume"])
         assert exc.value.code == 7
 
+    @pytest.mark.parametrize(
+        ("restart", "retry"),
+        [
+            (["--section=Overview"], ["--section=Overview"]),
+            (["--section=Guides", "--no-resume"], ["--section=Guides"]),
+        ],
+        ids=["other-section", "no-resume"],
+    )
     def test_main_retry_after_a_failed_restart_runs_the_failed_step(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        restart: list[str],
+        retry: list[str],
     ) -> None:
         cp_path = tmp_path / ".checkpoint"
         pipeline_mod.save_checkpoint(
@@ -145,9 +157,9 @@ class TestMainBranches:
             return 1
 
         monkeypatch.setattr(pipeline_mod, "_run_substep", failing_substep)
-        for _ in range(2):
+        for argv in (restart, retry):
             with pytest.raises(SystemExit):
-                pipeline_mod.main(["--section=Overview"])
+                pipeline_mod.main(argv)
 
         assert calls == ["update_sidebar_urls_from_live"] * 2
 

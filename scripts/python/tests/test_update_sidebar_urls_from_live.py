@@ -33,6 +33,7 @@ from testim_parity.sidebar import parse_sidebar_sections
     [
         "https://example.com/docs/foo",
         "https://help.testim.io/docs/testim-overview",
+        "https://docs.tricentis.com/testim/content/overview/a.html",
         None,
         "",
         "/docs/testim-overview",
@@ -179,7 +180,9 @@ _TOC = f"{_DOCS}/Data/Tocs"
 _REAL_SIDEBAR = mod._SIDEBAR_URLS_PATH.read_text(encoding="utf-8")
 
 
-def _toc_files(sections: list[tuple[str, list[str]]]) -> dict[str, str]:
+def _toc_files(
+    sections: list[tuple[str, list[str]]], section_url: str = "/content/home.htm"
+) -> dict[str, str]:
     """``[(section 名, [URL path])]`` を、MadCap が配信する Main.js と chunk にする。"""
     nodes: list[dict[str, Any]] = []
     entries: dict[str, dict[str, list[Any]]] = {}
@@ -192,7 +195,7 @@ def _toc_files(sections: list[tuple[str, list[str]]]) -> dict[str, str]:
         return int(entry["i"][-1])
 
     for title, url_paths in sections:
-        node = {"i": add("/content/home.htm", title), "n": []}
+        node = {"i": add(section_url, title), "n": []}
         node["n"] = [{"i": add(url_path, "page")} for url_path in url_paths]
         nodes.append(node)
     main = {"numchunks": 1, "prefix": "Main_Chunk", "tree": {"n": nodes}}
@@ -288,13 +291,23 @@ def test_main_keeps_the_file_and_asks_nothing_else_when_toc_is_unusable(
     assert sidebar_path.read_text(encoding="utf-8") == _REAL_SIDEBAR
 
 
-def test_main_lists_a_page_once_when_the_toc_links_to_its_anchors(
-    sidebar_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "files",
+    [
+        _toc_files(
+            [("Overview", ["/content/overview/a.htm#setup", "/content/overview/a.htm#usage"])]
+        ),
+        _toc_files([("Overview", ["content/overview/a.htm"])]),
+        _toc_files([("Overview", [])], section_url="/content/overview/a.htm#setup"),
+    ],
+    ids=["anchors", "relative", "section-is-an-anchor"],
+)
+def test_main_lists_a_page_once_however_the_toc_links_to_it(
+    sidebar_path: Path, monkeypatch: pytest.MonkeyPatch, files: dict[str, str]
 ) -> None:
     page = f"{_DOCS}/content/overview/a.htm"
     sidebar_path.write_text(f"## Overview（概要）\n\n- ⏳ {page}\n", encoding="utf-8")
-    anchors = ["/content/overview/a.htm#setup", "/content/overview/a.htm#usage"]
-    _serve(monkeypatch, _toc_files([("Overview", anchors)]))
+    _serve(monkeypatch, files)
 
     assert mod.main([]) == 0
 

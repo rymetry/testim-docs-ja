@@ -27,6 +27,10 @@ class TestExtractSlug:
     def test_lowercases_path(self):
         assert extract_slug("/content/OverView/CamelCase.htm") == "overview/camelcase"
 
+    def test_accepts_links_with_an_anchor_or_without_a_leading_slash(self):
+        assert extract_slug("/content/overview/changelog.htm#latest") == "overview/changelog"
+        assert extract_slug("content/overview/changelog.htm") == "overview/changelog"
+
     def test_returns_none_for_non_matching(self):
         assert extract_slug("https://example.com/foo") is None
         assert extract_slug("") is None

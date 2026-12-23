@@ -633,13 +633,15 @@ describe('sync-detection-issues when the TOC could not be fetched', () => {
     return `<!-- detection-family: ${key} -->\n${text}`;
   }
 
-  function createReport(shouldOpenIssue) {
-    return Object.fromEntries(
+  function createReport(shouldOpenIssue, sidebarVerified = true) {
+    const report = Object.fromEntries(
       Object.entries(FAMILIES).map(([field, key]) => [
         field,
         { key, issueTitle: key, body: bodyOf(key, 'this run'), shouldOpenIssue },
       ]),
     );
+    report.sourceSyncHealth.summary = { sidebarVerified };
+    return report;
   }
 
   const openIssues = Object.values(FAMILIES).map((key, index) => ({
@@ -673,9 +675,7 @@ describe('sync-detection-issues when the TOC could not be fetched', () => {
   });
 
   it('leaves TOC-based issues alone when only the snapshot step missed the TOC', async () => {
-    const report = createReport(true);
-    report.sourceSyncHealth.summary = { sidebarVerified: false };
-    const reportPath = createTempReport(report);
+    const reportPath = createTempReport(createReport(true, false));
     const { github, updateCalls } = createGithub(openIssues);
 
     await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });

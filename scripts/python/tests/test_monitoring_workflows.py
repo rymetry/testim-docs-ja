@@ -47,6 +47,11 @@ def test_sidebar_sync_failure_does_not_stop_the_run(workflow: str) -> None:
     }
     assert [name for name, step in steps.items() if "sidebar" in step.get("if", "")] == []
 
+    later = list(steps.values())[list(steps).index("Refresh sidebar seed") + 1 :]
+    unconditional = "\n".join(step.get("run", "") for step in later if "if" not in step)
+    for check in ("check:snapshots", "check:parity", "check:summary"):
+        assert f"npm run {check}" in unconditional
+
 
 def test_issue_sync_knows_whether_the_sidebar_sync_failed() -> None:
     script = _steps("scheduled-actionable.yml")["Sync detection issues"]["with"]["script"]
