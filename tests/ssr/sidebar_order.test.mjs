@@ -31,8 +31,9 @@ function deployOutsideRepository(t) {
 }
 
 function moveIntegrationsUpAndReverseItsPages(list) {
-  const sections = list.split(/(?=^## )/m);
-  const index = sections.findIndex((section) => section.startsWith('## Integrations'));
+  const sections = list.split(/(?=^##\s)/m);
+  const index = sections.findIndex((section) => /^##\s.*統合/.test(section));
+  assert.ok(index > 0, 'docs/SIDEBAR_URLS.md に「統合」の見出しが見つかりません');
   const lines = sections[index].split('\n');
   const pages = lines.filter((line) => PAGE_LINE.test(line));
   const reversed = lines.map((line) => (PAGE_LINE.test(line) ? pages.pop() : line)).join('\n');
@@ -75,6 +76,13 @@ async function fetchSidebarSlugs(deployedDir) {
 }
 
 it('orders the review site sidebar as docs/SIDEBAR_URLS.md does', async (t) => {
+  const deployedDir = deployOutsideRepository(t);
+  const list = fs.readFileSync(LIST_PATH, 'utf8');
+
+  assert.deepEqual(await fetchSidebarSlugs(deployedDir), listedSlugs(list));
+});
+
+it('reorders the review site sidebar when the list changes', async (t) => {
   const deployedDir = deployOutsideRepository(t);
   const list = fs.readFileSync(LIST_PATH, 'utf8');
   const reordered = moveIntegrationsUpAndReverseItsPages(list);
