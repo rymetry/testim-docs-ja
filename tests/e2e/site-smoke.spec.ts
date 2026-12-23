@@ -217,6 +217,26 @@ test('リダイレクト、robots、sitemapが有効である', async ({ request
   expect(await sitemap.text()).toContain('<sitemapindex');
 });
 
+test('廃止したページの末尾スラッシュ付き URL が親ページへ転送される', async ({ request }) => {
+  const parent = '/docs/overview/testim-overview/use-ai-in-with-testim';
+  const retired = `${parent}/ai-data-usage-policy/`;
+
+  if (isRemoteTarget) {
+    const redirect = await request.get(retired, { maxRedirects: 0 });
+    expect(redirect.status()).toBe(301);
+    expect(new URL(redirect.headers().location, 'https://example.invalid').pathname).toBe(parent);
+  } else {
+    const vercelConfig = JSON.parse(await readFile('vercel.json', 'utf8')) as {
+      redirects?: Array<{ source: string; destination: string; statusCode: number }>;
+    };
+    expect(vercelConfig.redirects).toContainEqual({
+      source: retired,
+      destination: parent,
+      statusCode: 301,
+    });
+  }
+});
+
 test('公開ページにセキュリティヘッダーが付与される', async ({ request }) => {
   if (isRemoteTarget) {
     const response = await request.get('/');

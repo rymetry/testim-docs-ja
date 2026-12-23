@@ -47,6 +47,7 @@ export default defineConfig({
     '/docs/ai-data-usage-policy': '/docs/overview/testim-overview/use-ai-in-with-testim',
     '/docs/applitools-integration': '/docs/integrations/visual-validation',
     '/docs/changelog': '/docs/overview/changelog',
+    // アダプターが作る規則は末尾スラッシュ付きの URL に一致しない。その URL は vercel.json で転送する。
     '/docs/overview/testim-overview/use-ai-in-with-testim/ai-data-usage-policy':
       '/docs/overview/testim-overview/use-ai-in-with-testim',
     '/docs/integrations/grid-management/browserstack-integration-1':

@@ -1,4 +1,11 @@
 {
+  "redirects": [
+    {
+      "source": "/docs/overview/testim-overview/use-ai-in-with-testim/ai-data-usage-policy/",
+      "destination": "/docs/overview/testim-overview/use-ai-in-with-testim",
+      "statusCode": 301
+    }
+  ],
   "headers": [
     {
       "source": "/fonts/noto-sans-jp/(.*)\\.woff2",
