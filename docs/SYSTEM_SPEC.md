@@ -8,7 +8,7 @@ Testim Help Documentation (docs.tricentis.com/testim) の日本語ローカラ�
 | -------------- | ------------------------------------------------------------------ |
 | フレームワーク | Astro 7, Tailwind CSS v4, TypeScript, React (検索 UI のみ)         |
 | デプロイ       | Vercel (static / SSR+auth 切替: `BASIC_AUTH_ENABLED`)              |
-| コンテンツ     | `src/content/docs/` 配下の Markdown (20 カテゴリフォルダー)        |
+| コンテンツ     | `src/content/docs/` 配下の Markdown (21 カテゴリフォルダー)        |
 | スキーマ       | `src/content.config.ts` (Zod validation)                           |
 | ルーティング   | `src/pages/docs/[...slug].astro` (単一動的ルート)                  |
 | 検索           | MiniSearch (`src/components/SearchModal.tsx`) + `/api/search.json` |
