@@ -39,8 +39,12 @@ def _run_report(workflow: str, tmp_path: Path, sidebar_outcome: str) -> tuple[st
 @pytest.mark.parametrize("workflow", WORKFLOWS)
 def test_sidebar_sync_failure_does_not_stop_the_run(workflow: str) -> None:
     steps = _steps(workflow)
-    assert steps["Refresh sidebar seed"]["id"] == "sidebar"
-    assert steps["Refresh sidebar seed"]["continue-on-error"] is True
+    assert steps["Refresh sidebar seed"] == {
+        "name": "Refresh sidebar seed",
+        "id": "sidebar",
+        "run": "npm run docs:sync-sidebar",
+        "continue-on-error": True,
+    }
     assert [name for name, step in steps.items() if "steps.sidebar" in step.get("if", "")] == []
 
 
@@ -51,7 +55,10 @@ def test_issue_sync_knows_whether_the_sidebar_sync_failed() -> None:
 
 @pytest.mark.parametrize("workflow", WORKFLOWS)
 def test_check_outcomes_are_reported_even_when_a_step_fails(workflow: str) -> None:
-    assert _steps(workflow)["Report check outcomes"]["if"] == "always()"
+    steps = _steps(workflow)
+    assert steps["Report check outcomes"]["if"] == "always()"
+    names = list(steps)
+    assert names.index("Report check outcomes") > names.index("Refresh sidebar seed")
 
 
 @pytest.mark.parametrize("workflow", WORKFLOWS)

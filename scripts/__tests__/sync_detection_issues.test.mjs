@@ -660,7 +660,7 @@ describe('sync-detection-issues after a failed sidebar sync', () => {
     assert.deepEqual(commentCalls, []);
   });
 
-  it('updates open issues except parity-regression, whose entries come from the list', async () => {
+  it('updates only the open issues whose entries do not come from the TOC', async () => {
     const reportPath = createTempReport(createReport(true));
     const { github, updateCalls } = createGithub(openIssues);
 
@@ -668,7 +668,7 @@ describe('sync-detection-issues after a failed sidebar sync', () => {
 
     assert.deepEqual(
       updateCalls.map((call) => call.title),
-      ['snapshot-diff', 'source-sync-health', 'parity-followup'],
+      ['source-sync-health', 'parity-followup'],
     );
   });
 

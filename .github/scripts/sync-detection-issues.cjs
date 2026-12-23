@@ -59,13 +59,14 @@ function buildIssueSpecs(report) {
       title: report.snapshotDiff.issueTitle,
       body: report.snapshotDiff.body,
       shouldOpenIssue: report.snapshotDiff.shouldOpenIssue,
+      dependsOnToc: true,
     },
     {
       key: report.parityRegression.key ?? 'parity-regression',
       title: report.parityRegression.issueTitle,
       body: report.parityRegression.body,
       shouldOpenIssue: report.parityRegression.shouldOpenIssue,
-      dependsOnSidebar: true,
+      dependsOnToc: true,
     },
   ];
 
@@ -162,7 +163,7 @@ async function syncOneIssue({
   title,
   body,
   shouldOpenIssue,
-  dependsOnSidebar = false,
+  dependsOnToc = false,
   sidebarSynced,
   key,
   log,
@@ -186,7 +187,7 @@ async function syncOneIssue({
   const openIssue = openIssues[0] ?? null;
   const duplicateOpenIssues = openIssues.slice(1);
 
-  if (openIssue && !sidebarSynced && (!shouldOpenIssue || dependsOnSidebar)) {
+  if (openIssue && !sidebarSynced && (!shouldOpenIssue || dependsOnToc)) {
     log.warning(
       `Left open issue #${openIssue.number} (${key}) unchanged — the sidebar sync failed, so this run can miss problems.`,
     );
