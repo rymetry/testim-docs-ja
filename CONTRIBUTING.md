@@ -65,7 +65,7 @@ npm run check:snapshots
 
 ### 前提条件
 
-- Node.js 22.12 以上、25 未満（`package.json` の `engines` に準拠）
+- Node.js 22.23.4 以上、25 未満（`package.json` の `engines` に準拠）
 - npm
 - Python 3.14.4
 - [uv](https://docs.astral.sh/uv/)
