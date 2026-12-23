@@ -37,13 +37,6 @@ function extractSlugFromTricentisUrl(url: string): string | null {
   return match ? match[1].toLowerCase() : null;
 }
 
-function fallbackOrdering(): SidebarOrdering {
-  return {
-    categoryIndexByLabel: new Map(FALLBACK_CATEGORY_ORDER.map((label, index) => [label, index])),
-    itemIndexBySlug: new Map(),
-  };
-}
-
 export function parseSidebarOrdering(text: string): SidebarOrdering {
   const sectionRe = /^##\s+(.+?)\s*$/;
   const urlLineRe =
@@ -95,15 +88,9 @@ export function parseSidebarOrdering(text: string): SidebarOrdering {
     );
   }
 
-  if (categoryIndexByLabel.size > 0 && itemIndexBySlug.size > 0) {
-    return { categoryIndexByLabel, itemIndexBySlug };
+  if (itemIndexBySlug.size === 0) {
+    throw new Error('[docs] parseSidebarOrdering: no pages found in SIDEBAR_URLS.md');
   }
 
-  if (categoryIndexByLabel.size > 0 && itemIndexBySlug.size === 0) {
-    console.warn(
-      '[docs] parseSidebarOrdering: parsed categories but no sidebar URLs from SIDEBAR_URLS.md, using fallback order.'
-    );
-  }
-
-  return fallbackOrdering();
+  return { categoryIndexByLabel, itemIndexBySlug };
 }

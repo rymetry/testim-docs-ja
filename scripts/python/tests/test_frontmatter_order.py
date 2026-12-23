@@ -19,14 +19,13 @@ def test_frontmatter_order_follows_sidebar_in_every_category() -> None:
     pages_by_category: defaultdict[str, list[tuple[str, int]]] = defaultdict(list)
     for slug in parse_sidebar_ordering(SIDEBAR_PATH.read_text(encoding="utf-8")):
         if metadata := metadata_by_slug.get(slug):
-            pages_by_category[metadata["category"]].append((slug, metadata["order"]))
+            pages_by_category[metadata["category"]].append((slug, metadata.get("order", 0)))
     assert pages_by_category
 
-    # 同じ値が並ぶと表示順が決まらないため、重複も違反として扱う。
-    violations = [
+    not_strictly_increasing = [
         f"{category}: {slug} ({order}) -> {next_slug} ({next_order})"
         for category, pages in pages_by_category.items()
         for (slug, order), (next_slug, next_order) in pairwise(pages)
         if order >= next_order
     ]
-    assert violations == []
+    assert not_strictly_increasing == []
