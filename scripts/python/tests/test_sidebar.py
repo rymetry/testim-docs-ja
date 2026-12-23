@@ -178,13 +178,14 @@ class TestCommittedSidebarLabels:
             file_path_to_slug(path): frontmatter.loads(path.read_text(encoding="utf-8"))["category"]
             for path in find_md_files(DOCS_DIR)
         }
-        label_by_slug = {
-            item["slug"]: section["japanese"]
+        labels = [
+            (item["slug"], section["japanese"])
             for section in load_sidebar_sections()
             for item in section["items"]
-        }
+            if item["slug"] in category_by_slug
+        ]
         assert category_by_slug
-        assert {slug: label_by_slug.get(slug) for slug in category_by_slug} == category_by_slug
+        assert sorted(labels) == sorted(category_by_slug.items())
 
     def test_sync_keeps_section_names(self) -> None:
         committed = load_sidebar_sections()
