@@ -8,7 +8,7 @@
 ## 運用フロー
 
 1. `sync`
-   `npm run docs:sync-sidebar` で `docs/SIDEBAR_URLS.md` を更新する。URL 収集が 0 件なら即停止する。
+   `npm run docs:sync-sidebar` で `docs/SIDEBAR_URLS.md` を更新する。TOC を取得できない、または URL が 0 件なら、ファイルを変えずに exit 1 で終わる。
 2. `diff detect`
    `npm run check:snapshots` で英語原文の HTML スナップショットと sidebar JSON を取得・比較し、変更ページを検出する。コミット済みスナップショット = 翻訳済みベースライン、working tree = 最新英語版として git diff で差分を検知する。
 3. `translate`
@@ -156,7 +156,8 @@ npm run test && npm run build
 ## 定期運用（3日ごと）
 
 - 3日ごとに `scheduled-actionable` を実行する:
-  1. `npm run docs:sync-sidebar` で SIDEBAR_URLS を最新化する
+  1. `npm run docs:sync-sidebar` で SIDEBAR_URLS を最新化する。失敗した場合は warning と
+     step summary に出し、コミット済みの一覧で次の手順へ進む
   2. `npm run check:snapshots` でスナップショットを取得・比較し変更を検出する
   3. `npm run check:parity` でローカル品質チェックを実行する
   4. `npm run check:summary` で summary / audit manifest を生成する
