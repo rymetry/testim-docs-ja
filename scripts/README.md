@@ -863,7 +863,7 @@ npm run test:py:quick                                 # fast gate only
 | `test:py:quick`               | marker filter 付き fast gate                                          | CI fast 相当                     |
 | `test:py:corpus`              | `pytest -m corpus -n auto --dist load`                                | 全ページ × 2 suite 並列          |
 | `test:py:corpus:regen`        | `uv run python -m testim_parity.tools.emit_corpus_oracle`             | committed golden 再生成          |
-| `test:py:corpus:drift`        | committed JSONL の hash と committed TSV の比較                       | golden の整合性確認              |
+| `test:py:corpus:drift`        | drift check (committed vs live Python)                                | 暫定 drift gate                  |
 | `test:mjs`                    | `node --test scripts/__tests__/*.test.mjs`                            | Node 回帰テスト                  |
 | `format`                      | `prettier --write`                                                    | コードフォーマット               |
 
