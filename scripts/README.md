@@ -309,7 +309,7 @@ uv run python -m testim_parity.pipeline.pipeline --mode=full --section="Overview
 
 #### update_sidebar_urls_from_live (`testim_parity.pipeline.update_sidebar_urls_from_live`)
 
-英語サイト（docs.tricentis.com/testim）のサイドバーをスクレイピングし、`docs/SIDEBAR_URLS.md` を更新する。
+英語サイト（docs.tricentis.com/testim）の MadCap Flare TOC データから、`docs/SIDEBAR_URLS.md` を更新する。
 
 ```bash
 npm run docs:sync-sidebar
@@ -317,7 +317,7 @@ npm run docs:sync-sidebar
 uv run python -m testim_parity.pipeline.update_sidebar_urls_from_live
 ```
 
-サイトマップ XML → ナビゲーション HTML の順でフォールバックしながら URL を収集。既存の翻訳ステータス（✅🔍 / ✅ / ⏳）を保持する。収集 0 件なら即停止。
+既存の翻訳ステータス（✅🔍 / ✅）を保持する。上流に変更がなければ、差分は取得日だけになる。TOC を取得できない、または URL が 0 件のときは、ファイルを変えずに exit 1 で終わる。
 
 ---
 

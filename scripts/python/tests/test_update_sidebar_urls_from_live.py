@@ -5,15 +5,16 @@ mjs ``scripts/__tests__/update_sidebar_urls.test.mjs`` の behavioral 等価。
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
+import httpx
 import pytest
 
 from testim_parity.pipeline import update_sidebar_urls_from_live as mod
 from testim_parity.pipeline.update_sidebar_urls_from_live import (
     build_output,
     extract_urls,
-    fetch_sitemap,
     normalize_url,
     parse_existing_status_map,
 )
@@ -142,9 +143,9 @@ def test_build_output_preserves_existing_check_status() -> None:
     )
 
 
-def test_build_output_includes_section_heading() -> None:
+def test_build_output_writes_section_label_in_full_width_parentheses() -> None:
     out = build_output(sections=_SECTIONS, status_by_url={}, existing_header="")
-    assert "## Overview" in out
+    assert "## Overview（概要）" in out.splitlines()
 
 
 def test_build_output_global_dedup() -> None:
@@ -158,67 +159,123 @@ def test_build_output_global_dedup() -> None:
 
 
 # ----------------------------------------------------------------------
-# fetch_sitemap
-# ----------------------------------------------------------------------
-
-
-def test_fetch_sitemap_parses_loc_entries() -> None:
-    xml = (
-        '<?xml version="1.0"?>\n'
-        "<urlset>\n"
-        "  <url><loc>https://docs.tricentis.com/testim/content/overview/"
-        "testim-overview/index.htm</loc></url>\n"
-        "  <url><loc>https://docs.tricentis.com/testim/content/getting-started/"
-        "getting-started.htm</loc></url>\n"
-        "  <url><loc>https://docs.tricentis.com/testim/</loc></url>\n"
-        "</urlset>"
-    )
-
-    urls = fetch_sitemap(fetch_fn=lambda _url: xml)
-    assert urls == [
-        "https://docs.tricentis.com/testim/content/overview/testim-overview/index.htm",
-        "https://docs.tricentis.com/testim/content/getting-started/getting-started.htm",
-    ]
-
-
-def test_fetch_sitemap_returns_empty_on_fetch_failure(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    def boom(_url: str) -> str:
-        raise RuntimeError("network error")
-
-    urls = fetch_sitemap(fetch_fn=boom)
-    assert urls == []
-    captured = capsys.readouterr()
-    assert "fetchSitemap: failed" in captured.err
-
-
-def test_fetch_sitemap_ignores_non_content_urls() -> None:
-    xml = "<urlset><url><loc>https://docs.tricentis.com/testim/changelog</loc></url></urlset>"
-    assert fetch_sitemap(fetch_fn=lambda _url: xml) == []
-
-
-# ----------------------------------------------------------------------
 # CLI: main() exit behavior via injected fetch
 # ----------------------------------------------------------------------
 
 
-def test_main_exits_1_when_total_urls_is_zero(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+_OVERVIEW_URL = "https://docs.tricentis.com/testim/content/overview/testim-overview/index.htm"
+_CHANGELOG_URL = "https://docs.tricentis.com/testim/content/overview/changelog.htm"
+
+# 手で整えた docs/SIDEBAR_URLS.md と同じ書式。空の section と footer を含む。
+_COMMITTED_SIDEBAR = f"""\
+# Testim Documentation - 全サイドバーURL一覧
+
+取得日: 2000年1月1日
+総数: 2 URL
+
+## 翻訳ステータス
+
+- ✅ 翻訳済み: 2個
+- ⏳ 未翻訳: 0個
+
+## 検証ステータス
+
+- ✅🔍 検証済み(frontmatter・keywords・リンク・lint): 1個
+- ✅   翻訳のみ完了: 1個
+
+### アイコンの意味
+- ✅🔍 翻訳完了 + 検証済み（frontmatter、keywords最適化、内部リンク化、lint確認）
+- ✅   翻訳完了
+
+---
+
+## Home（Home）
+
+## Changelog（Changelog）
+
+- ✅ {_CHANGELOG_URL}
+
+## Overview（概要）
+
+- ✅🔍 {_OVERVIEW_URL}
+
+---
+
+## URL抽出方法
+
+手で書いた説明。
+"""
+
+_UNCHANGED_TOC = {
+    "sections": [
+        {"title": "Home", "pages": []},
+        {"title": "Changelog", "pages": [{"url": _CHANGELOG_URL}]},
+        {"title": "Overview", "pages": [{"url": _OVERVIEW_URL}]},
+    ]
+}
+
+
+def test_main_changes_only_the_date_when_toc_is_unchanged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """TOC fetch → 0 sections; sitemap fallback → empty; exit 1 + error."""
     sidebar_path = tmp_path / "SIDEBAR_URLS.md"
+    sidebar_path.write_text(_COMMITTED_SIDEBAR, encoding="utf-8")
     monkeypatch.setattr(mod, "_SIDEBAR_URLS_PATH", sidebar_path)
+    monkeypatch.setattr(mod, "_today_ja", lambda: "2026年12月23日")
+    monkeypatch.setattr(mod, "fetch_toc_data", lambda: _UNCHANGED_TOC)
 
-    # fetch_toc_data → empty sections
-    monkeypatch.setattr(mod, "fetch_toc_data", lambda: {"sections": []})
-    # fetch_sitemap uses the module-level function; monkeypatch to return empty.
-    monkeypatch.setattr(mod, "fetch_sitemap", lambda: [])
+    assert mod.main([]) == 0
 
-    exit_code = mod.main([])
-    assert exit_code == 1
-    captured = capsys.readouterr()
-    assert "Fatal: 0 URLs collected" in captured.err
+    assert sidebar_path.read_text(encoding="utf-8") == _COMMITTED_SIDEBAR.replace(
+        "2000年1月1日", "2026年12月23日"
+    )
+
+
+def _toc_unavailable() -> dict[str, object]:
+    raise RuntimeError("HTTP 503")
+
+
+@pytest.mark.parametrize(
+    ("fetch_toc", "reason"),
+    [
+        (_toc_unavailable, "HTTP 503"),
+        (lambda: {"sections": []}, "0 URLs"),
+        (lambda: {"sections": [{"title": "Home", "pages": []}]}, "0 URLs"),
+    ],
+    ids=["fetch-error", "no-sections", "no-pages"],
+)
+@pytest.mark.parametrize("existing", [_COMMITTED_SIDEBAR, None], ids=["existing-file", "no-file"])
+def test_main_fails_without_other_requests_when_toc_is_unavailable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    fetch_toc: Callable[[], dict[str, object]],
+    reason: str,
+    existing: str | None,
+) -> None:
+    sidebar_path = tmp_path / "SIDEBAR_URLS.md"
+    if existing is not None:
+        sidebar_path.write_text(existing, encoding="utf-8")
+    monkeypatch.setattr(mod, "_SIDEBAR_URLS_PATH", sidebar_path)
+    monkeypatch.setattr(mod, "fetch_toc_data", fetch_toc)
+
+    # 目次以外の応答で結果が変わらないことを保証する。
+    requested: list[str] = []
+
+    def record_request(url: str, **_kwargs: object) -> httpx.Response:
+        requested.append(url)
+        return httpx.Response(200, text=f"<urlset><url><loc>{_OVERVIEW_URL}</loc></url></urlset>")
+
+    monkeypatch.setattr(httpx, "get", record_request)
+
+    assert mod.main([]) == 1
+
+    assert requested == []
+    assert reason in capsys.readouterr().err
+    if existing is None:
+        assert not sidebar_path.exists()
+    else:
+        assert sidebar_path.read_text(encoding="utf-8") == existing
 
 
 def test_main_writes_output_from_toc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -287,28 +344,3 @@ def test_main_omits_external_links_from_list_and_counts(
     assert "- ✅ 翻訳済み: 1個" in lines
     assert "- ✅🔍 検証済み(frontmatter・keywords・リンク・lint): 1個" in lines
     assert "Total unique URLs: 1\n" in capsys.readouterr().out
-
-
-def test_main_falls_back_to_sitemap_when_toc_fails_and_no_existing_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    sidebar_path = tmp_path / "SIDEBAR_URLS.md"
-    # Ensure it does not exist.
-    monkeypatch.setattr(mod, "_SIDEBAR_URLS_PATH", sidebar_path)
-
-    def toc_boom() -> dict[str, object]:
-        raise RuntimeError("TOC unavailable")
-
-    monkeypatch.setattr(mod, "fetch_toc_data", toc_boom)
-    monkeypatch.setattr(
-        mod,
-        "fetch_sitemap",
-        lambda: ["https://docs.tricentis.com/testim/content/overview/testim-overview/index.htm"],
-    )
-
-    exit_code = mod.main([])
-    assert exit_code == 0
-    content = sidebar_path.read_text(encoding="utf-8")
-    assert "testim-overview" in content
-    captured = capsys.readouterr()
-    assert "TOC fetch failed" in captured.err
