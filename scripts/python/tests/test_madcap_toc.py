@@ -51,6 +51,9 @@ class TestResolveUrl:
     def test_external_url_is_kept(self):
         assert resolve_url("https://security.tricentis.com/") == "https://security.tricentis.com/"
 
+    def test_malformed_external_url_is_kept(self):
+        assert resolve_url("https://[broken]/") == "https://[broken]/"
+
 
 class TestParseAmdModule:
     def test_unquoted_keys(self):

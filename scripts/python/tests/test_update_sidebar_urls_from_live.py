@@ -270,6 +270,7 @@ def test_main_omits_external_links_from_list_and_counts(
                     "pages": [
                         {"url": "/content/overview/testim-overview.htm"},
                         {"url": "https://security.tricentis.com/"},
+                        {"url": "https://[broken]/"},
                     ],
                 }
             ]

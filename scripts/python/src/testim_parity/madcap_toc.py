@@ -99,8 +99,14 @@ def extract_slug(url_path: str) -> str | None:
 
 
 def resolve_url(url_path: str, base_url: str = DEFAULT_BASE_URL) -> str:
-    """TOC 相対 path を絶対 URL へ変換する。外部サイトの URL はそのまま返す。"""
-    return urljoin(f"{base_url}/", url_path.lstrip("/"))
+    """TOC 相対 path を絶対 URL へ変換する。外部サイトの URL はそのまま返す。
+
+    上流の TOC が壊れた外部 URL を含んでも同期を止めないよう、解析できない値もそのまま返す。
+    """
+    try:
+        return urljoin(f"{base_url}/", url_path.lstrip("/"))
+    except ValueError:
+        return url_path
 
 
 def _collect_pages(
