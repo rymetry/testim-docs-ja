@@ -528,7 +528,7 @@ Phase 6b cutover で mjs library 一式は `testim_parity` Python package に移
 >
 > **検出範囲の明確化**:
 >
-> - **token-bearing section swap** (`section-body-swap` mutation type): symmetric destination evidence を満たすので `segment-shifted` (`confidence: 'high'`) として recall 100%。
+> - **token-bearing section swap**: symmetric destination evidence を満たす場合だけ `segment-shifted` (`confidence: 'high'`) を出す。満たさない場合は section 単位の判定をせず、segment ごとの diff（`segment-missing` / `segment-extra` / `segment-token-gap`）だけを出す。
 > - **tokenless free-form section swap**: exact gate では `segment-shifted` を出さない。長さシグナルだけで swap を推定すると正常翻訳を false inconclusive にしやすいため、`inconclusive` に落とすのは current/swap が **ほぼ区別できない near-tie** の場合に限定する。つまり tokenless prose-only swap は基本的に exact scope 外であり、後続の `tokenless-near-tie` review queue で surfacing する。
 > - **tokenless cross-language の head/tail 段落削除**: 位置スコアが対称になるため `segment-missing` 1 件は出るが、どの段落が gap か (`enSegmentIndex`) は best-effort。中央削除は位置非対称性で正しく特定できる。
 > - **正常翻訳された tokenless free-form section**: `segment-shifted` は出ない。near-tie だけを `inconclusive` にするので、広範囲な false inconclusive は起こさない。
@@ -568,9 +568,9 @@ runtime gate は `active*` 集計だけを使い、baseline / advisory queue は
 | cascade（diff=1 mutation あたりの新規 diff 数）                | ≤ 6  |
 | precision baseline（1 ページあたりの baseline diff 数）        | ≤ 60 |
 
-strict の対象は `test_recall.py` の `STRICT_RECALL_TYPES`（paragraph / bullet / step / callout / table-cell / html-table-cell / token を持つ **section-body-swap** / en-residual / token-drop）。
+strict の対象は `test_recall.py` の `STRICT_RECALL_TYPES`（paragraph / bullet / step / callout / table-cell / html-table-cell / section-body-swap / en-residual / token-drop）。
 
-`segment-move` は cross-language で content が swap されるケースの検出が token 依存になるので、strict-recall set からは除外して informational 扱い。`section-body-swap` の strict-recall は corpus 内の token 持ち swap を対象にしている。tokenless prose-only swap は exact gate で `segment-shifted` にせず、near-tie の曖昧ケースだけ `inconclusive` に落とし、`tokenless-near-tie` review queue で surfacing する（新しい semantic detector は導入しない）。
+`segment-move` は cross-language で content が swap されるケースの検出が token 依存になるので、strict-recall set からは除外して informational 扱い。`section-body-swap` は token の有無を問わず、適用できるページすべてを strict-recall の対象にする。section 全体を動かす mutation なので、cascade の上限からは除外する。tokenless prose-only swap は exact gate で `segment-shifted` にせず、near-tie の曖昧ケースだけ `inconclusive` に落とし、`tokenless-near-tie` review queue で surfacing する（新しい semantic detector は導入しない）。
 
 ---
 
