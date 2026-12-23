@@ -3,15 +3,17 @@
 
 @layer base {
   :root {
-    /* アンカーオフセット（デフォルト: 小さい画面） */
-    --anchor-offset: 6rem;
-    --font-noto-sans-jp: 'Noto Sans JP';
-  }
-  @media (min-width: 1024px) {
-    :root {
-      /* lg以上 */
-      --anchor-offset: 7rem;
+    /* アンカーオフセット: DocsLayout の固定ヘッダーの高さ + 余白。
+       ヘッダーは sm と lg で段組みが変わるため、同じ breakpoint で切り替える。
+       高さはサイト名が 2 行に折り返した状態で見積もる。 */
+    --anchor-offset: 13rem; /* サイト名・検索・カテゴリ選択の 3 段 */
+    @variant sm {
+      --anchor-offset: 10rem; /* 検索・カテゴリ選択の 2 段 */
     }
+    @variant lg {
+      --anchor-offset: 7rem; /* 1 段 */
+    }
+    --font-noto-sans-jp: 'Noto Sans JP';
   }
   html {
     font-family:
