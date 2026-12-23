@@ -7,6 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const FUNCTION_DIR = path.join(ROOT, '.vercel/output/functions/_render.func');
+const LIST_PATH = path.join(ROOT, 'docs/SIDEBAR_URLS.md');
+const PAGE_LINE = /^-\s+\S+\s+https:\/\/\S+\/content\/(\S+?)(?:\/index)?\.htm\s*$/;
 const CREDENTIALS = { user: 'reviewer', pass: 'secret' };
 
 function deployOutsideRepository(t) {
@@ -28,34 +30,33 @@ function deployOutsideRepository(t) {
   return deployedDir;
 }
 
-function readExpectedSlugs() {
-  const sidebar = fs.readFileSync(path.join(ROOT, 'docs/SIDEBAR_URLS.md'), 'utf8');
-  return [
-    ...sidebar.matchAll(/^-[ \t]+\S+[ \t]+https:\/\/\S+\/content\/(\S+?)(?:\/index)?\.htm\s*$/gm),
-  ]
-    .map(([, slug]) => slug.toLowerCase())
-    .filter((slug) => fs.existsSync(path.join(ROOT, 'src/content/docs', `${slug}.md`)));
+function moveIntegrationsUpAndReverseItsPages(list) {
+  const sections = list.split(/(?=^## )/m);
+  const index = sections.findIndex((section) => section.startsWith('## Integrations'));
+  const lines = sections[index].split('\n');
+  const pages = lines.filter((line) => PAGE_LINE.test(line));
+  const reversed = lines.map((line) => (PAGE_LINE.test(line) ? pages.pop() : line)).join('\n');
+  return sections.toSpliced(index - 1, 2, reversed, sections[index - 1]).join('');
 }
 
-function swapFrontmatterOrder(deployedDir, slugs) {
-  const [first, second] = slugs.map((slug) => {
-    const source = fs.readFileSync(path.join(ROOT, 'src/content/docs', `${slug}.md`), 'utf8');
-    return source.match(/^order: (\d+)$/m)[1];
-  });
-  const pattern = new RegExp(`\\b(?:${first}|${second})\\b`, 'g');
-  const swapped = new Set();
+function replaceEmbeddedList(deployedDir, list, replacement) {
+  const embedded = (text) => JSON.stringify(text).slice(1, -1);
   const serverDir = path.join(deployedDir, 'dist/server');
-  for (const file of fs.readdirSync(serverDir, { recursive: true })) {
-    if (!file.endsWith('.mjs')) continue;
-    const filePath = path.join(serverDir, file);
-    const built = fs.readFileSync(filePath, 'utf8');
-    const edited = built.replace(pattern, (order) => {
-      swapped.add(order);
-      return order === first ? second : first;
-    });
-    if (edited !== built) fs.writeFileSync(filePath, edited);
-  }
-  assert.equal(swapped.size, 2, 'ビルドした関数の中に order の値が見つかりません');
+  const files = fs
+    .readdirSync(serverDir, { recursive: true })
+    .filter((file) => file.endsWith('.mjs'))
+    .map((file) => path.join(serverDir, file))
+    .filter((file) => fs.readFileSync(file, 'utf8').includes(embedded(list)));
+  assert.equal(files.length, 1, 'ビルドした関数に現在の docs/SIDEBAR_URLS.md が含まれていません');
+  const built = fs.readFileSync(files[0], 'utf8');
+  fs.writeFileSync(files[0], built.split(embedded(list)).join(embedded(replacement)));
+}
+
+function listedSlugs(list) {
+  return list
+    .split('\n')
+    .map((line) => line.match(PAGE_LINE)?.[1].toLowerCase())
+    .filter((slug) => slug && fs.existsSync(path.join(ROOT, 'src/content/docs', `${slug}.md`)));
 }
 
 async function fetchSidebarSlugs(deployedDir) {
@@ -73,14 +74,12 @@ async function fetchSidebarSlugs(deployedDir) {
   return [...nav[0].matchAll(/href="\/docs\/([^"]+)"/g)].map(([, slug]) => slug);
 }
 
-it('orders the review site sidebar as docs/SIDEBAR_URLS.md does, not as frontmatter does', async (t) => {
+it('orders the review site sidebar as docs/SIDEBAR_URLS.md does', async (t) => {
   const deployedDir = deployOutsideRepository(t);
-  const expected = readExpectedSlugs();
-  assert.notEqual(expected.length, 0);
-  swapFrontmatterOrder(deployedDir, [
-    'integrations/visual-validation/lambdatest_integration',
-    'integrations/dedicated-run-tunnel',
-  ]);
+  const list = fs.readFileSync(LIST_PATH, 'utf8');
+  const reordered = moveIntegrationsUpAndReverseItsPages(list);
+  assert.notDeepEqual(listedSlugs(reordered), listedSlugs(list));
+  replaceEmbeddedList(deployedDir, list, reordered);
 
-  assert.deepEqual(await fetchSidebarSlugs(deployedDir), expected);
+  assert.deepEqual(await fetchSidebarSlugs(deployedDir), listedSlugs(reordered));
 });
