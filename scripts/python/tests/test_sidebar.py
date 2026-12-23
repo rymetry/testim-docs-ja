@@ -178,15 +178,19 @@ class TestCommittedSidebarLabels:
             file_path_to_slug(path): frontmatter.loads(path.read_text(encoding="utf-8"))["category"]
             for path in find_md_files(DOCS_DIR)
         }
-        mismatches = [
-            (slug, category_by_slug[slug], section["japanese"])
+        label_by_slug = {
+            item["slug"]: section["japanese"]
             for section in load_sidebar_sections()
-            for slug in (item["slug"] for item in section["items"])
-            if slug in category_by_slug and category_by_slug[slug] != section["japanese"]
-        ]
-        assert mismatches == []
+            for item in section["items"]
+        }
+        assert category_by_slug
+        assert {slug: label_by_slug.get(slug) for slug in category_by_slug} == category_by_slug
 
     def test_sync_keeps_section_label(self) -> None:
         for section in load_sidebar_sections():
             english = section["english"]
             assert _JP_LABEL_BY_EN.get(english, english) == section["japanese"]
+
+    @pytest.mark.parametrize(("old", "current"), [("結果", "テスト結果"), ("管理", "管理者機能")])
+    def test_old_label_selects_the_same_pages(self, old: str, current: str) -> None:
+        assert get_section_slug_set(old) == get_section_slug_set(current)

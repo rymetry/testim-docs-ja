@@ -430,7 +430,7 @@ class TestMatchesSectionFilterRealSidebar:
         rel = "src/content/docs/overview/testim-overview.md"
         assert matches_section_filter(rel, {"category": "概要"}, "Overview")
 
-    def test_real_section_alias_administration(self):
+    def test_real_section_administration(self):
         from testim_parity.project import matches_section_filter
 
         reset_project_caches_for_test()
