@@ -13,21 +13,32 @@ const visualViewports = [
   { name: 'desktop-1440x900', width: 1440, height: 900 },
   { name: 'mobile-390x844', width: 390, height: 844 },
 ];
-const headerLayouts = [
-  { layout: '固定しない', widths: [195] },
-  { layout: '3 段の', widths: [224, 390, 639] },
-  { layout: '2 段の', widths: [640, 768, 1023] },
-  { layout: '1 段の', widths: [1024, 1440] },
-];
-
-async function expectHeadingBelowHeader(page: Page, headingId: string) {
+async function expectHeadingJustBelowHeader(page: Page, headingId: string) {
   await expect(async () => {
     const header = await page.getByRole('banner').boundingBox();
     const heading = await page.locator(`[id="${headingId}"]`).boundingBox();
-    const visibleTop = Math.max(0, header!.y + header!.height);
-    expect(heading!.y, '見出しの上端はヘッダーより下').toBeGreaterThanOrEqual(visibleTop);
-    expect(heading!.y, '見出しの上端は画面の上半分').toBeLessThan(page.viewportSize()!.height / 2);
+    const gap = heading!.y - (header!.y + header!.height);
+    expect(gap, 'ヘッダーの下端から見出しの上端までの距離').toBeGreaterThanOrEqual(0);
+    expect(gap, 'ヘッダーの下端から見出しの上端までの距離').toBeLessThanOrEqual(80);
   }).toPass({ timeout: 5_000 });
+}
+
+const headingJumpPath = '/docs/advanced-editing/validations/add-network-validation';
+
+async function followInPageLink(page: Page) {
+  const headingId = 'リクエストボディとレスポンスボディのキャプチャ';
+  await page.locator('.callout').getByRole('link', { name: headingId }).click();
+  await expectHeadingJustBelowHeader(page, headingId);
+}
+
+async function expectJumpsToLandJustBelowHeader(page: Page) {
+  for (const headingId of ['ネットワーク検証の例', '単一のリクエストを検証する']) {
+    await page.goto(`${headingJumpPath}#${headingId}`);
+    await expectHeadingJustBelowHeader(page, headingId);
+  }
+
+  await page.goto(headingJumpPath);
+  await followInPageLink(page);
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -153,24 +164,39 @@ test('見出しの明示的な ID 指定が id になり本文に表示されな
   await expect(page.locator('main')).not.toContainText('{#');
 });
 
-for (const { layout, widths } of headerLayouts) {
-  for (const width of widths) {
-    test(`${layout}ヘッダー（幅 ${width}px）で移動先の見出しが見える`, async ({ page }) => {
-      const path = '/docs/advanced-editing/validations/add-network-validation';
-      await page.setViewportSize({ width, height: 844 });
-
-      for (const headingId of ['ネットワーク検証の例', '単一のリクエストを検証する']) {
-        await page.goto(`${path}#${headingId}`);
-        await expectHeadingBelowHeader(page, headingId);
-      }
-
-      await page.goto(path);
-      const linkedHeading = 'リクエストボディとレスポンスボディのキャプチャ';
-      await page.getByRole('main').getByRole('link', { name: linkedHeading }).first().click();
-      await expectHeadingBelowHeader(page, linkedHeading);
-    });
-  }
+for (const width of [195, 320, 390, 640, 768, 1024, 1440]) {
+  test(`幅 ${width}px で移動先の見出しが固定ヘッダーに隠れない`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await expectJumpsToLandJustBelowHeader(page);
+  });
 }
+
+test('文字サイズを 150% にしても移動先の見出しが固定ヘッダーに隠れない', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.enable');
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 24 } });
+  await expectJumpsToLandJustBelowHeader(page);
+});
+
+test('画面を回転した後も移動先の見出しが固定ヘッダーに隠れない', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto(headingJumpPath);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await followInPageLink(page);
+});
+
+test('検索から同じページの見出しへ移動しても固定ヘッダーに隠れない', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/docs/advanced-editing/api-testing');
+
+  await page.getByRole('button', { name: '検索' }).click();
+  await page.getByRole('combobox', { name: '検索クエリ' }).fill('パラメーターの使用');
+  await page.getByRole('option', { name: /^API テスト.*パラメーターの使用$/ }).click();
+  await expect(page).toHaveURL(/#using-parameters$/);
+  await page.keyboard.press('Escape');
+  await expectHeadingJustBelowHeader(page, 'using-parameters');
+});
 
 test('検索インデックスとキーボード操作が機能する', async ({ page }) => {
   await page.goto('/docs/overview/testim-overview');

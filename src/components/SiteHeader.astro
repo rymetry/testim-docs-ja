@@ -13,7 +13,7 @@ const hasExtra = Astro.slots.has('default');
   class:list={[
     'border-b border-slate-200',
     sticky
-      ? 'min-[14rem]:sticky top-0 z-50 bg-white/95 shadow-sm backdrop-blur'
+      ? 'sticky top-0 z-50 bg-white/95 shadow-sm backdrop-blur'
       : 'bg-white',
   ]}
 >
@@ -37,3 +37,18 @@ const hasExtra = Astro.slots.has('default');
     {hasExtra && <slot />}
   </div>
 </header>
+{
+  sticky && (
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        const header = document.currentScript.previousElementSibling;
+        new ResizeObserver(() => {
+          const shrunkBySearch = root.classList.contains('search-modal-open');
+          if (shrunkBySearch) return;
+          root.style.setProperty('--header-height', `${header.offsetHeight}px`);
+        }).observe(header);
+      })();
+    </script>
+  )
+}
