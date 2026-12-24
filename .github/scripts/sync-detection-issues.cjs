@@ -59,12 +59,14 @@ function buildIssueSpecs(report) {
       title: report.snapshotDiff.issueTitle,
       body: report.snapshotDiff.body,
       shouldOpenIssue: report.snapshotDiff.shouldOpenIssue,
+      dependsOnToc: true,
     },
     {
       key: report.parityRegression.key ?? 'parity-regression',
       title: report.parityRegression.issueTitle,
       body: report.parityRegression.body,
       shouldOpenIssue: report.parityRegression.shouldOpenIssue,
+      dependsOnToc: true,
     },
   ];
 
@@ -161,6 +163,8 @@ async function syncOneIssue({
   title,
   body,
   shouldOpenIssue,
+  dependsOnToc = false,
+  tocFetched,
   key,
   log,
 }) {
@@ -182,6 +186,13 @@ async function syncOneIssue({
   const openIssues = matching.filter((issue) => issue.state === 'open');
   const openIssue = openIssues[0] ?? null;
   const duplicateOpenIssues = openIssues.slice(1);
+
+  if (openIssue && !tocFetched && (!shouldOpenIssue || dependsOnToc)) {
+    log.warning(
+      `Left open issue #${openIssue.number} (${key}) unchanged — the TOC could not be fetched, so this run can miss problems.`,
+    );
+    return;
+  }
 
   if (shouldOpenIssue) {
     if (openIssue) {
@@ -266,7 +277,12 @@ module.exports = async function syncDetectionIssues({
   context,
   core,
   reportPath = 'docs-actionable-report.json',
+  sidebarSynced,
 }) {
+  if (typeof sidebarSynced !== 'boolean') {
+    throw new TypeError('sidebarSynced is required: pass whether the sidebar sync succeeded');
+  }
+
   const log = fallbackCore(core);
   const { owner, repo } = context.repo;
   const report = loadReport(reportPath);
@@ -291,6 +307,8 @@ module.exports = async function syncDetectionIssues({
     return;
   }
 
+  const tocFetched =
+    sidebarSynced && report.sourceSyncHealth?.summary?.sidebarVerified !== false;
   const issueSpecs = buildIssueSpecs(report);
   const existingIssues = await listManagedIssues({ github, owner, repo });
 
@@ -300,6 +318,7 @@ module.exports = async function syncDetectionIssues({
       owner,
       repo,
       existingIssues,
+      tocFetched,
       log,
       ...spec,
     });

@@ -139,7 +139,8 @@ def main(argv: list[str] | None = None) -> int:
     checkpoint = load_checkpoint(checkpoint_path)
     pending_steps = get_pending_steps(checkpoint, resume=resume, mode=mode, section=section)
 
-    save_checkpoint(checkpoint_path, {**(checkpoint or {}), "mode": mode, "section": section})
+    progress = {} if pending_steps == list(PIPELINE_STEPS) else (checkpoint or {})
+    save_checkpoint(checkpoint_path, {**progress, "mode": mode, "section": section})
 
     section_args: list[str] = [f"--section={section}"] if section else []
     mode_args: list[str] = [f"--mode={mode}"]

@@ -112,7 +112,7 @@ describe('sync-detection-issues', () => {
     });
     const { github, createCalls, updateCalls, commentCalls } = createGithub([]);
 
-    await syncDetectionIssues({ github, context, core, reportPath });
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
 
     assert.deepEqual(createCalls, [
       {
@@ -159,7 +159,7 @@ describe('sync-detection-issues', () => {
       },
     ]);
 
-    await syncDetectionIssues({ github, context, core, reportPath });
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
 
     assert.equal(createCalls.length, 0);
     assert.deepEqual(
@@ -215,7 +215,7 @@ describe('sync-detection-issues', () => {
       },
     ]);
 
-    await syncDetectionIssues({ github, context, core, reportPath });
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
 
     assert.deepEqual(createCalls, []);
     assert.deepEqual(updateCalls, [
@@ -255,7 +255,7 @@ describe('sync-detection-issues', () => {
       },
     ]);
 
-    await syncDetectionIssues({ github, context, core, reportPath });
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
 
     assert.deepEqual(createCalls, []);
     assert.deepEqual(updateCalls, []);
@@ -294,7 +294,7 @@ describe('sync-detection-issues', () => {
       },
     ]);
 
-    await syncDetectionIssues({ github, context, core, reportPath });
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
 
     assert.deepEqual(createCalls, [
       {
@@ -339,7 +339,7 @@ describe('sync-detection-issues', () => {
       },
     });
 
-    await syncDetectionIssues({ github, context, core, reportPath });
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
 
     assert.deepEqual(createCalls, [
       {
@@ -399,7 +399,7 @@ describe('sync-detection-issues', () => {
       },
     ]);
 
-    await syncDetectionIssues({ github, context, core, reportPath });
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
 
     assert.equal(createCalls.length, 0);
     assert.deepEqual(
@@ -507,7 +507,7 @@ describe('sync-detection-issues partial-run guard', () => {
       debug() {},
     };
 
-    await syncDetectionIssues({ github, context, core: guardCore, reportPath });
+    await syncDetectionIssues({ github, context, core: guardCore, reportPath, sidebarSynced: true });
 
     assert.equal(createCalls.length, 0);
     assert.equal(updateCalls.length, 0);
@@ -528,7 +528,7 @@ describe('sync-detection-issues partial-run guard', () => {
     );
     const { github, createCalls, updateCalls, commentCalls } = createGithub([]);
 
-    await syncDetectionIssues({ github, context, core, reportPath });
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
 
     assert.equal(createCalls.length, 0);
     assert.equal(updateCalls.length, 0);
@@ -547,7 +547,7 @@ describe('sync-detection-issues partial-run guard', () => {
     );
     const { github, createCalls } = createGithub([]);
 
-    await syncDetectionIssues({ github, context, core, reportPath });
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
 
     // All four families want changes → all four create calls fire
     assert.equal(createCalls.length, 4);
@@ -568,7 +568,7 @@ describe('sync-detection-issues partial-run guard', () => {
     const reportPath = createTempReport(buildReportWantingChanges({ runScope: null }));
     const { github, createCalls } = createGithub([]);
 
-    await syncDetectionIssues({ github, context, core, reportPath });
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
 
     assert.equal(createCalls.length, 4);
   });
@@ -577,7 +577,7 @@ describe('sync-detection-issues partial-run guard', () => {
     const reportPath = createTempReport(buildReportWantingChanges());
     const { github, createCalls } = createGithub([]);
 
-    await syncDetectionIssues({ github, context, core, reportPath });
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
 
     assert.equal(createCalls.length, 4);
   });
@@ -617,6 +617,93 @@ describe('sync-detection-issues partial-run guard', () => {
     };
 
     // Should not throw — the guard short-circuits before paginate.
-    await syncDetectionIssues({ github, context, core, reportPath });
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
+  });
+});
+
+describe('sync-detection-issues when the TOC could not be fetched', () => {
+  const FAMILIES = {
+    snapshotDiff: 'snapshot-diff',
+    parityRegression: 'parity-regression',
+    sourceSyncHealth: 'source-sync-health',
+    parityFollowup: 'parity-followup',
+  };
+
+  function bodyOf(key, text) {
+    return `<!-- detection-family: ${key} -->\n${text}`;
+  }
+
+  function createReport(shouldOpenIssue, sidebarVerified = true) {
+    const report = Object.fromEntries(
+      Object.entries(FAMILIES).map(([field, key]) => [
+        field,
+        { key, issueTitle: key, body: bodyOf(key, 'this run'), shouldOpenIssue },
+      ]),
+    );
+    report.sourceSyncHealth.summary = { sidebarVerified };
+    return report;
+  }
+
+  const openIssues = Object.values(FAMILIES).map((key, index) => ({
+    number: index + 1,
+    state: 'open',
+    title: key,
+    updated_at: '2026-12-20T00:00:00Z',
+    body: bodyOf(key, 'earlier run'),
+  }));
+
+  it('stops without touching issues when the sync result is missing', async () => {
+    const reportPath = createTempReport(createReport(false));
+    const { github, createCalls, updateCalls, commentCalls } = createGithub(openIssues);
+
+    await assert.rejects(syncDetectionIssues({ github, context, core, reportPath }), TypeError);
+
+    assert.deepEqual([createCalls, updateCalls, commentCalls], [[], [], []]);
+  });
+
+  it('closes nothing, because the stale list can hide problems', async () => {
+    const reportPath = createTempReport(createReport(false));
+    const { github, updateCalls, commentCalls } = createGithub(openIssues);
+
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: false });
+
+    assert.deepEqual(updateCalls, []);
+    assert.deepEqual(commentCalls, []);
+  });
+
+  it('updates only the open issues whose entries do not come from the TOC', async () => {
+    const reportPath = createTempReport(createReport(true));
+    const { github, updateCalls } = createGithub(openIssues);
+
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: false });
+
+    assert.deepEqual(
+      updateCalls.map((call) => call.title),
+      ['source-sync-health', 'parity-followup'],
+    );
+  });
+
+  it('leaves TOC-based issues alone when only the snapshot step missed the TOC', async () => {
+    const reportPath = createTempReport(createReport(true, false));
+    const { github, updateCalls } = createGithub(openIssues);
+
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: true });
+
+    assert.deepEqual(
+      updateCalls.map((call) => call.title),
+      ['source-sync-health', 'parity-followup'],
+    );
+  });
+
+  it('still opens an issue for every family that has none', async () => {
+    const reportPath = createTempReport(createReport(true));
+    const { github, createCalls } = createGithub([]);
+
+    await syncDetectionIssues({ github, context, core, reportPath, sidebarSynced: false });
+
+    assert.deepEqual(
+      createCalls.map((call) => call.title),
+      Object.values(FAMILIES),
+    );
   });
 });

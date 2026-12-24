@@ -8,7 +8,7 @@
 ## 運用フロー
 
 1. `sync`
-   `npm run docs:sync-sidebar` で `docs/SIDEBAR_URLS.md` を更新する。URL 収集が 0 件なら即停止する。
+   `npm run docs:sync-sidebar` で `docs/SIDEBAR_URLS.md` を更新する。TOC を取得できない、または TOC の内容が欠けていれば、ファイルを変えずに exit 1 で終わる。
 2. `diff detect`
    `npm run check:snapshots` で英語原文の HTML スナップショットと sidebar JSON を取得・比較し、変更ページを検出する。コミット済みスナップショット = 翻訳済みベースライン、working tree = 最新英語版として git diff で差分を検知する。
 3. `translate`
@@ -156,13 +156,17 @@ npm run test && npm run build
 ## 定期運用（3日ごと）
 
 - 3日ごとに `scheduled-actionable` を実行する:
-  1. `npm run docs:sync-sidebar` で SIDEBAR_URLS を最新化する
+  1. `npm run docs:sync-sidebar` で SIDEBAR_URLS を最新化する。失敗した場合は warning と
+     step summary に出し、コミット済みの一覧で次の手順へ進む
   2. `npm run check:snapshots` でスナップショットを取得・比較し変更を検出する
   3. `npm run check:parity` でローカル品質チェックを実行する
   4. `npm run check:summary` で summary / audit manifest を生成する
   5. `docs-actionable-report.json` の 4 family
      (`source-sync-health` / `snapshot-diff` / `parity-regression` /
-     `parity-followup`) ごとに GitHub Issue を create / update / close する
+     `parity-followup`) ごとに GitHub Issue を create / update / close する。
+     手順 1 か 2 で目次を取得できなかった run では、検出漏れを解決済みと扱わないよう、
+     問題が見つからなくても open 中の Issue を close しない。目次に依存する
+     `snapshot-diff` と `parity-regression` は update もしない
 - `deep-audit` は `workflow_dispatch` と `section` 指定で実行し、スナップショット diff とレポート生成を走らせる
 - 検出された Issue は次回セッションでメイン作業フローに従い対応する
 - **重複防止**: issue body に `<!-- detection-family: ... -->` の marker を埋め込み、

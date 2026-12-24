@@ -26,7 +26,7 @@ TRICENTIS_URL_RE: re.Pattern[str] = re.compile(
     r"https://docs\.tricentis\.com/testim/content/[^\s]+\.htm"
 )
 
-# docs 本文ではなく site-level page に対応する slug (leaf promotion から除外)。
+# docs 本文ではなく site-level page に対応する slug。
 _NON_DOC_SLUGS: frozenset[str] = frozenset({"home"})
 
 
@@ -109,6 +109,18 @@ def resolve_url(url_path: str, base_url: str = DEFAULT_BASE_URL) -> str:
         return url_path
 
 
+def normalize_url(href: str | None) -> str | None:
+    """Testim の文書 page の URL を anchor なしで返す。それ以外は ``None`` を返す。"""
+    url = (href or "").partition("#")[0]
+    if not TRICENTIS_URL_RE.fullmatch(url) or extract_slug(url) in _NON_DOC_SLUGS:
+        return None
+    return url
+
+
+def _toc_slug(url_path: str) -> str | None:
+    return extract_slug(normalize_url(resolve_url(url_path)) or "")
+
+
 def _collect_pages(
     children: list[dict[str, Any]], lookup: dict[int, dict[str, str]]
 ) -> list[dict[str, Any]]:
@@ -121,7 +133,7 @@ def _collect_pages(
         info = lookup.get(idx)
         if not info:
             continue
-        slug = extract_slug(info["url"])
+        slug = _toc_slug(info["url"])
         self_page = {"title": info["title"], "url": info["url"], "slug": slug}
         pages.append(self_page)
         grand = child.get("n")
@@ -158,13 +170,8 @@ def build_sections(tree: dict[str, Any], lookup: dict[int, dict[str, str]]) -> l
         # ぶら下げる。ただし home 等の非 docs slug・既に child として登場している
         # slug・他 section で既に promote 済みの slug は除外する。
         if not pages and section_info.get("url"):
-            slug = extract_slug(section_info["url"])
-            if (
-                slug
-                and slug not in _NON_DOC_SLUGS
-                and slug not in child_slugs
-                and slug not in promoted_slugs
-            ):
+            slug = _toc_slug(section_info["url"])
+            if slug and slug not in child_slugs and slug not in promoted_slugs:
                 pages.append(
                     {"title": section_info["title"], "url": section_info["url"], "slug": slug}
                 )
@@ -220,13 +227,21 @@ def build_sidebar_snapshot(
     }
 
 
+def _tree_indexes(node: dict[str, Any]) -> Iterator[Any]:
+    for child in node.get("n") or []:
+        yield child.get("i")
+        yield from _tree_indexes(child)
+
+
 def fetch_toc_data(
     *,
     base_url: str = DEFAULT_BASE_URL,
     fetch_fn: Any = None,
 ) -> dict[str, Any]:
-    """MadCap Flare TOC 全体を取得して解析する (mjs ``fetchTocData`` 等価)。
+    """MadCap Flare TOC 全体を取得して解析する。
 
+    取得の失敗に加え、tree と chunk の entry が一致しない TOC と、文書 page のない TOC も
+    例外にする。
     ``fetch_fn`` は test 用に差し替え可能。None なら ``httpx`` で GET する。
     """
     main_url = f"{base_url}/{TOC_PATH}/Main.js"
@@ -250,7 +265,13 @@ def fetch_toc_data(
         raise RuntimeError(f"Failed to fetch {len(failures)}/{num_chunks} TOC chunk(s): {reasons}")
 
     lookup = build_index_lookup(chunk_data_list)
+    unmatched = set(_tree_indexes(tree)) ^ lookup.keys()
+    if unmatched:
+        raise RuntimeError(f"TOC is incomplete: {len(unmatched)} entries are only in one file")
+
     sections = build_sections(tree, lookup)
+    if not extract_slugs_from_snapshot({"sections": sections}):
+        raise RuntimeError("TOC has no document pages")
     return {"sections": sections, "lookup": lookup, "tree": tree}
 
 
@@ -284,6 +305,7 @@ __all__ = [
     "build_index_lookup",
     "extract_slug",
     "resolve_url",
+    "normalize_url",
     "build_sections",
     "extract_slugs_from_snapshot",
     "build_sidebar_snapshot",
