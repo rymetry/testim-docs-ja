@@ -26,7 +26,7 @@ TRICENTIS_URL_RE: re.Pattern[str] = re.compile(
     r"https://docs\.tricentis\.com/testim/content/[^\s]+\.htm"
 )
 
-# docs 本文ではなく site-level page に対応する slug (leaf promotion から除外)。
+# docs 本文ではなく site-level page に対応する slug。
 _NON_DOC_SLUGS: frozenset[str] = frozenset({"home"})
 
 
@@ -104,7 +104,7 @@ def resolve_url(url_path: str, base_url: str = DEFAULT_BASE_URL) -> str:
     上流の TOC が壊れた外部 URL を含んでも同期を止めないよう、解析できない値もそのまま返す。
     """
     try:
-        return urljoin(f"{base_url}/", url_path.lstrip("/"))
+        return urljoin(f"{base_url}/", url_path.lstrip("/").removeprefix("testim/"))
     except ValueError:
         return url_path
 
@@ -112,7 +112,9 @@ def resolve_url(url_path: str, base_url: str = DEFAULT_BASE_URL) -> str:
 def normalize_url(href: str | None) -> str | None:
     """Testim の文書 page の URL を anchor なしで返す。それ以外は ``None`` を返す。"""
     url = (href or "").partition("#")[0]
-    return url if TRICENTIS_URL_RE.fullmatch(url) else None
+    if not TRICENTIS_URL_RE.fullmatch(url) or extract_slug(url) in _NON_DOC_SLUGS:
+        return None
+    return url
 
 
 def _toc_slug(url_path: str) -> str | None:
@@ -169,12 +171,7 @@ def build_sections(tree: dict[str, Any], lookup: dict[int, dict[str, str]]) -> l
         # slug・他 section で既に promote 済みの slug は除外する。
         if not pages and section_info.get("url"):
             slug = _toc_slug(section_info["url"])
-            if (
-                slug
-                and slug not in _NON_DOC_SLUGS
-                and slug not in child_slugs
-                and slug not in promoted_slugs
-            ):
+            if slug and slug not in child_slugs and slug not in promoted_slugs:
                 pages.append(
                     {"title": section_info["title"], "url": section_info["url"], "slug": slug}
                 )

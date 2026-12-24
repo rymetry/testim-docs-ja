@@ -151,6 +151,25 @@ class TestGenerateUntranslatedPlaceholders:
 
         assert list(docs_dir.rglob("*.md")) == [docs_dir / f"{slug}.md"]
 
+    @pytest.mark.parametrize("escape", ["{tmp_path}/outside", "../outside"])
+    def test_a_url_that_leads_out_of_the_docs_directory_is_rejected(
+        self,
+        escape: str,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        url = f"https://docs.tricentis.com/testim/content/{escape.format(tmp_path=tmp_path)}.htm"
+        sidebar = tmp_path / "SIDEBAR_URLS.md"
+        sidebar.write_text(f"## Overview（概要）\n\n- ⏳ {url}\n", encoding="utf-8")
+        monkeypatch.setattr(generate_untranslated_placeholders, "_SIDEBAR_FILE", sidebar)
+        monkeypatch.setattr(generate_untranslated_placeholders, "DOCS_DIR", tmp_path / "docs")
+
+        assert generate_untranslated_placeholders.main([]) == 1
+
+        assert url in capsys.readouterr().err
+        assert list(tmp_path.rglob("*.md")) == [sidebar]
+
     def test_section_filter_valid_section(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
