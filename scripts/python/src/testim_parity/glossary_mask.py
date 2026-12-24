@@ -11,11 +11,18 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 _ROOT = Path(__file__).resolve().parents[4]
 GLOSSARY_PATH: Path = _ROOT / "docs" / "GLOSSARY.md"
 INVARIANT_PATH: Path = _ROOT / "docs" / "INVARIANT_TOKENS.md"
+
+
+class _GlossaryTerm(NamedTuple):
+    term: str
+    folded: str
+    pattern: re.Pattern[str]
+
 
 # **挿入順を保持する** glossary cache。JS `Set` は挿入順を維持するが Python
 # `set` はハッシュ順 (PYTHONHASHSEED でランダム化) のため、``sort(key=len,
@@ -30,7 +37,7 @@ _patterns_cache: list[dict[str, Any]] | None = None
 # (旧: 1 call ~30ms × N segments × many tests → ~30-60s 節約)。sort 順序は
 # mask record の mjs 互換契約なので ``_glossary_cache`` と同じ insertion-stable
 # sort を使う。
-_sorted_glossary_regexes_cache: list[tuple[str, str, re.Pattern[str]]] | None = None
+_sorted_glossary_regexes_cache: list[_GlossaryTerm] | None = None
 
 
 def _clear_caches() -> None:
@@ -171,8 +178,8 @@ _GLOSSARY_PLACEHOLDER = "__GLOSSARY__"
 _INVARIANT_PLACEHOLDER = "__INVARIANT__"
 
 
-def _get_sorted_glossary_regexes() -> list[tuple[str, str, re.Pattern[str]]]:
-    """``mask_segment_text`` 用の sorted リスト (cache 付き)。
+def _get_sorted_glossary_regexes() -> list[_GlossaryTerm]:
+    """``mask_segment_text`` 用の sorted ``_GlossaryTerm`` リスト (cache 付き)。
 
     insertion-stable に長さ降順で並べる
     (``sorted(..., key=len, reverse=True)``)。mask record の順序契約は
@@ -188,7 +195,7 @@ def _get_sorted_glossary_regexes() -> list[tuple[str, str, re.Pattern[str]]]:
 
     glossary = load_glossary()
     sorted_terms = sorted(glossary, key=len, reverse=True)
-    compiled: list[tuple[str, str, re.Pattern[str]]] = []
+    compiled: list[_GlossaryTerm] = []
     for term in sorted_terms:
         escaped = re.escape(term)
         # ``re.ASCII`` は ``\b`` を ASCII 境界として評価させる (JS の ``\b`` と
@@ -196,7 +203,7 @@ def _get_sorted_glossary_regexes() -> list[tuple[str, str, re.Pattern[str]]]:
         # ``\w`` 扱いになるため、``"Testimの設定"`` のように英語 term が JA 文字
         # と接する境界で ``\b`` が発火せず、mjs と結果が divergence する。
         regex = re.compile(rf"\b{escaped}\b", re.IGNORECASE | re.ASCII)
-        compiled.append((term, term.casefold(), regex))
+        compiled.append(_GlossaryTerm(term=term, folded=term.casefold(), pattern=regex))
     _sorted_glossary_regexes_cache = compiled
     return compiled
 
@@ -215,6 +222,7 @@ def mask_segment_text(text: str) -> dict[str, Any]:
     masks: list[dict[str, Any]] = []
 
     masked = text
+    # 置き換えで用語が新しく現れることはないので、含むかどうかは元の文だけで決まる。
     folded = text.casefold()
     # ``_get_sorted_glossary_regexes()`` は sort + compile を session 1 回に
     # amortize する cache。同順序・同 flag の組が返るため観測出力は変わらない
