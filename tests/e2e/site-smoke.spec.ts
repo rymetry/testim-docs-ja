@@ -571,6 +571,30 @@ test('検索インデックスとキーボード操作が機能する', async ({
   await expect(page).toHaveURL(/\/docs\/administration\/api-access\/?$/);
 });
 
+for (const { browser, removeSegmenter } of [
+  { browser: '標準のブラウザ', removeSegmenter: false },
+  { browser: 'Intl.Segmenter がないブラウザ', removeSegmenter: true },
+]) {
+  test(`見出しの途中にある日本語の単語で検索できる（${browser}）`, async ({ page }) => {
+    if (removeSegmenter) {
+      await page.addInitScript(() => Reflect.deleteProperty(Intl, 'Segmenter'));
+    }
+    await page.goto('/docs/overview/testim-overview');
+    expect(await page.evaluate(() => 'Segmenter' in Intl)).toBe(!removeSegmenter);
+
+    const searchInput = await openSearch(page);
+    for (const { word, title } of [
+      { word: '使い方', title: 'Testim の使い方を学ぶ' },
+      { word: '最適化', title: 'Fasten Your Seatbelts! Web テスト記録プロセスの最適化' },
+    ]) {
+      await searchInput.fill(word);
+      const result = page.getByRole('option').filter({ hasText: title });
+      await expect(result).toBeVisible();
+      await expect(result.locator('mark')).toHaveText([word]);
+    }
+  });
+}
+
 test('モバイルのカテゴリナビゲーションからドキュメントへ遷移できる', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/docs/overview/testim-overview');

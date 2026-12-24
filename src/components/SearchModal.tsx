@@ -26,9 +26,9 @@ export default function SearchModal() {
       setSelectedIndex(0);
     },
   });
-  const { miniSearch, categories, indexStatus } = useSearchIndex(isOpen);
+  const { searchEngine, categories, indexStatus } = useSearchIndex(isOpen);
   const { results, totalCount, selectedIndex, setSelectedIndex, searchError } = useSearchResults({
-    miniSearch,
+    searchEngine,
     query,
     selectedCategory,
   });

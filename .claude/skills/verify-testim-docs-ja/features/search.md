@@ -83,6 +83,19 @@ v expect "/件中 20件を表示$/.test(document.querySelector('[role=dialog] [a
 v proof search results
 ```
 
+- **日本語で探す。** 見出しの途中にある単語で見つかり、文で探しても一致した単語だけが強調される。
+
+```bash
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "使い方"
+v expect "[...document.querySelectorAll('[role=option]')].some((option) => option.innerText.includes('Testim の使い方を学ぶ'))"
+v expect "[...document.querySelectorAll('[role=option] mark')].every((mark) => mark.textContent === '使い方')"
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "テストを保存する"
+v expect "[...document.querySelectorAll('[role=option]')].some((option) => option.innerText.includes('ステップ 5: テストを保存する'))"
+v expect "[...document.querySelectorAll('[role=option] mark')].every((mark) => /テスト|保存/.test(mark.textContent))"
+v proof search japanese
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "REST API"
+```
+
 - **カテゴリで絞り込む。** 表示されるカテゴリ名が `管理者機能` だけになり、`すべて` で元に戻る。
 
 ```bash

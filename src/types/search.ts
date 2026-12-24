@@ -1,5 +1,3 @@
-import type MiniSearch from 'minisearch';
-
 export type SearchDocument = {
   id: string;
   type: 'page' | 'heading';
@@ -21,6 +19,11 @@ export type SearchResult = Omit<SearchDocument, 'keywords'> & {
   terms: string[];
 };
 
+export type SearchEngine = {
+  /** 関連度の高い順に、一致したすべての項目を返す。 */
+  search: (query: string, category: string | null) => SearchResult[];
+};
+
 export type ResultGroup = {
   slug: string;
   page?: SearchResult;
@@ -30,7 +33,7 @@ export type ResultGroup = {
 export type SearchIndexStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export type SearchIndexState = {
-  miniSearch: MiniSearch<IndexedSearchDocument> | null;
+  searchEngine: SearchEngine | null;
   categories: string[];
   indexStatus: SearchIndexStatus;
 };
