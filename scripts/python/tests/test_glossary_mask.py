@@ -108,7 +108,13 @@ class TestMaskSegmentText:
                 "iOs TESTIM.IO tEsTiM ApI",
                 "__GLOSSARY__ __GLOSSARY__ __GLOSSARY__ __GLOSSARY__",
                 [("Testim.io", 4, 13), ("Testim", 17, 23), ("API", 30, 33), ("iOS", 0, 3)],
-                id="longest-first-then-glossary-order",
+                id="longest-term-first",
+            ),
+            pytest.param(
+                "testim と github の連携",
+                "__GLOSSARY__ と __GLOSSARY__ の連携",
+                [("Testim", 0, 6), ("GitHub", 15, 21)],
+                id="same-length-in-glossary-order",
             ),
         ],
     )

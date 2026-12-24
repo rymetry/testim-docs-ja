@@ -222,7 +222,8 @@ def mask_segment_text(text: str) -> dict[str, Any]:
     masks: list[dict[str, Any]] = []
 
     masked = text
-    # 置き換えで用語が新しく現れることはないので、含むかどうかは元の文だけで決まる。
+    # ``__GLOSSARY__`` の中には ``\b`` の境界がなく、置き換えで新しい一致は生まれない。
+    # そのため、用語を含むかどうかは元の文だけで判定できる。
     folded = text.casefold()
     # ``_get_sorted_glossary_regexes()`` は sort + compile を session 1 回に
     # amortize する cache。同順序・同 flag の組が返るため観測出力は変わらない
