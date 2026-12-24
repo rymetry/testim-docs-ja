@@ -823,6 +823,7 @@ BASIC_AUTH_ENABLED=true npm run build && npm run test:ssr  # 認証付きビル�
 | `match_trailing_slash_in_redirects.test.mjs` | `src/lib/match-trailing-slash-in-redirects.mjs` (末尾スラッシュ付きの旧 URL の転送) |
 | `noto_sans_jp_vendor_assets.test.mjs`        | `public/fonts/noto-sans-jp/` (同梱フォントの出所と整合性)                           |
 | `remark_heading_ids.test.mjs`                | `src/lib/remark-heading-ids.mjs` (見出し ID の生成)                                 |
+| `sidebar_ordering.test.mjs`                  | `src/lib/sidebar-ordering.ts` (並び順の一覧の解析と、各ページの `order` の順序)     |
 | `sync_detection_issues.test.mjs`             | `.github/scripts/sync-detection-issues.cjs` (Issue 同期。Phase 6.1 で扱う)          |
 | `verify_skill_rules.test.mjs`                | `.claude/skills/verify-testim-docs-ja/scripts/rules.mjs` (画面確認スキルの判定規則) |
 
