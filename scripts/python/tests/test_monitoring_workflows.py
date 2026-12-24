@@ -12,18 +12,30 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 WORKFLOWS = ("scheduled-actionable.yml", "deep-audit.yml")
 
 
-def _steps(workflow: str) -> dict[str, dict[str, Any]]:
+def _steps(workflow: str) -> list[dict[str, Any]]:
     text = (ROOT_DIR / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
     (job,) = yaml.safe_load(text)["jobs"].values()
-    return {step["name"]: step for step in job["steps"]}
+    steps: list[dict[str, Any]] = job["steps"]
+    return steps
 
 
-def _run_report(workflow: str, tmp_path: Path, sidebar_outcome: str) -> tuple[str, str]:
-    step = _steps(workflow)["Report check outcomes"]
+def _step(workflow: str, name: str) -> dict[str, Any]:
+    (step,) = [step for step in _steps(workflow) if step.get("name") == name]
+    return step
+
+
+def _sidebar_index(workflow: str) -> int:
+    return [step.get("id") for step in _steps(workflow)].index("sidebar")
+
+
+def _run_report(
+    workflow: str, tmp_path: Path, *, sidebar: str, others: str = "success"
+) -> tuple[str, str]:
+    step = _step(workflow, "Report check outcomes")
     summary = tmp_path / "summary.md"
     summary.touch()
     env = {
-        name: sidebar_outcome if value == "${{ steps.sidebar.outcome }}" else "success"
+        name: sidebar if value == "${{ steps.sidebar.outcome }}" else others
         for name, value in step["env"].items()
     }
     result = subprocess.run(
@@ -36,8 +48,10 @@ def _run_report(workflow: str, tmp_path: Path, sidebar_outcome: str) -> tuple[st
     return result.stdout, summary.read_text(encoding="utf-8")
 
 
-def _run_npm_steps_while_the_toc_is_down(workflow: str, tmp_path: Path) -> dict[str, int]:
-    """run が止まるまでに呼ばれた npm script と、それを呼んだ step の終了コードを返す。"""
+def _run_npm_steps_while_the_toc_is_down(
+    workflow: str, tmp_path: Path, section: str
+) -> dict[str, int]:
+    """同期から run が止まるまでに呼ばれた npm script と、その step の終了コードを返す。"""
     npm = tmp_path / "npm"
     npm.write_text(
         '#!/bin/sh\necho "$2" >> "$CALLS"\n'
@@ -52,9 +66,10 @@ def _run_npm_steps_while_the_toc_is_down(workflow: str, tmp_path: Path) -> dict[
         "CALLS": str(calls),
         "GITHUB_OUTPUT": os.devnull,
         "GITHUB_STEP_SUMMARY": os.devnull,
+        "SECTION_FILTER": section,
     }
     codes: dict[str, int] = {}
-    for step in _steps(workflow).values():
+    for step in _steps(workflow)[_sidebar_index(workflow) :]:
         if "npm run" not in step.get("run", "") or "if" in step:
             continue
         calls.write_text("", encoding="utf-8")
@@ -66,41 +81,38 @@ def _run_npm_steps_while_the_toc_is_down(workflow: str, tmp_path: Path) -> dict[
     return codes
 
 
+@pytest.mark.parametrize("section", ["", "Overview"])
 @pytest.mark.parametrize("workflow", WORKFLOWS)
-def test_toc_outage_fails_the_sync_step_but_not_the_run(workflow: str, tmp_path: Path) -> None:
-    codes = _run_npm_steps_while_the_toc_is_down(workflow, tmp_path)
+def test_toc_outage_fails_the_sync_step_but_not_the_run(
+    workflow: str, section: str, tmp_path: Path
+) -> None:
+    codes = _run_npm_steps_while_the_toc_is_down(workflow, tmp_path, section)
     assert codes["docs:sync-sidebar"] != 0
     assert {"check:snapshots", "check:parity", "check:summary"} <= codes.keys()
 
 
-@pytest.mark.parametrize("workflow", WORKFLOWS)
-def test_no_step_depends_on_the_sidebar_sync(workflow: str) -> None:
-    steps = _steps(workflow)
-    assert steps["Refresh sidebar seed"]["id"] == "sidebar"
-    assert [name for name, step in steps.items() if "sidebar" in step.get("if", "")] == []
-
-
 def test_issue_sync_knows_whether_the_sidebar_sync_failed() -> None:
-    script = _steps("scheduled-actionable.yml")["Sync detection issues"]["with"]["script"]
-    assert "sidebarSynced: ${{ steps.sidebar.outcome == 'success' }}," in script
+    step = _step("scheduled-actionable.yml", "Sync detection issues")
+    assert "sidebarSynced: ${{ steps.sidebar.outcome == 'success' }}," in step["with"]["script"]
+    assert "sidebar" not in step["if"]
 
 
 @pytest.mark.parametrize("workflow", WORKFLOWS)
 def test_check_outcomes_are_reported_even_when_a_step_fails(workflow: str) -> None:
-    steps = _steps(workflow)
-    assert steps["Report check outcomes"]["if"] == "always()"
-    names = list(steps)
-    assert names.index("Report check outcomes") > names.index("Refresh sidebar seed")
+    report = _step(workflow, "Report check outcomes")
+    assert report["if"] == "always()"
+    assert _steps(workflow).index(report) > _sidebar_index(workflow)
 
 
+@pytest.mark.parametrize("others", ["success", "failure"])
 @pytest.mark.parametrize("workflow", WORKFLOWS)
-def test_sidebar_sync_failure_is_reported(workflow: str, tmp_path: Path) -> None:
-    annotation, summary = _run_report(workflow, tmp_path, "failure")
-    assert "::warning::" in annotation
-    assert "SIDEBAR_URLS.md" in annotation
+def test_sidebar_sync_failure_is_reported(workflow: str, others: str, tmp_path: Path) -> None:
+    annotation, summary = _run_report(workflow, tmp_path, sidebar="failure", others=others)
+    warnings = [line for line in annotation.splitlines() if line.startswith("::warning::")]
+    assert any("SIDEBAR_URLS.md" in warning for warning in warnings)
     assert "SIDEBAR_URLS.md" in summary
 
 
 @pytest.mark.parametrize("workflow", WORKFLOWS)
 def test_successful_sidebar_sync_is_not_reported(workflow: str, tmp_path: Path) -> None:
-    assert _run_report(workflow, tmp_path, "success") == ("", "")
+    assert _run_report(workflow, tmp_path, sidebar="success") == ("", "")

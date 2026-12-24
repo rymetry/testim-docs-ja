@@ -277,8 +277,12 @@ module.exports = async function syncDetectionIssues({
   context,
   core,
   reportPath = 'docs-actionable-report.json',
-  sidebarSynced = true,
+  sidebarSynced,
 }) {
+  if (typeof sidebarSynced !== 'boolean') {
+    throw new TypeError('sidebarSynced is required: pass whether the sidebar sync succeeded');
+  }
+
   const log = fallbackCore(core);
   const { owner, repo } = context.repo;
   const report = loadReport(reportPath);
