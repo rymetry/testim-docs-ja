@@ -149,8 +149,7 @@ jobs:
         # --with-deps の apt はフォントが主で、ミラーが遅いと CI が止まる。
         # 日本語フォントはサイトが配信するので入れない。
         run: npx playwright install --only-shell chromium
-      - name: Build static site
-        # 型チェック (astro check) は build job が行う
+      - name: Build static site without type check
         run: npx astro build
       - name: Run production E2E tests
         run: npm run test:e2e
@@ -175,7 +174,6 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          # Python の検査は画像 (約 550 MB) を読まない
           sparse-checkout: |
             /*
             !/public/images/
@@ -247,7 +245,6 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          # Python の検査は画像 (約 550 MB) を読まない
           sparse-checkout: |
             /*
             !/public/images/
@@ -304,7 +301,6 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          # Python の検査は画像 (約 550 MB) を読まない
           sparse-checkout: |
             /*
             !/public/images/
