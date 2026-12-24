@@ -33,17 +33,20 @@
 
 ### 構造契約違反の検知
 
-本ルール違反は `npm run check:parity` で自動検出され、以下のいずれかの issue として報告されます:
+`npm run check:parity` で自動検出できる違反の例は次のとおりです:
 
 | Issue type | 違反例 |
 | --- | --- |
 | `segment-missing` | EN 段落を JA で省略 / 翻訳欠落 |
 | `segment-extra` | JA 独自段落追加 / 1 段落→2 段落分割 |
-| `section-structure-mismatch` | 見出しレベル変更 / callout タイプ変更 / リスト形式変換 |
+| `section-structure-mismatch` | リスト形式変換 / 段落のリスト化 |
+| `heading-mismatch` | 見出しレベル変更 |
 | `segment-untranslated` | Testim UI 用語以外の英語 prose 残留 |
 | `segment-token-gap` | CLI flag / URL / 数値 token の欠落 |
 
 **これらの issue は必ず「JA を EN に追従させる」方向で解消する。baseline で許容してはならない。** 詳細は [WRITING_GUIDE.md §Source-First 構造契約](./WRITING_GUIDE.md) と [PARITY_GUIDE.md パリティ維持ガイド](./PARITY_GUIDE.md) を参照。Wave 2 (P2-2) で確立済の具体的翻訳 pattern は [§5.5 Source-first 翻訳パターン](#55-source-first-翻訳パターンwave-2-確立) を参照。
+
+callout タイプの変更は自動検出されない。原文と見比べて確認する。
 
 ## 1. 準備：公式サイトの構造を確認
 
@@ -51,7 +54,7 @@
 
 翻訳前に、公式サイトの左サイドバーと `docs/SIDEBAR_URLS.md` で以下を確認してください：
 
-1. **カテゴリ名**（h2見出し）: 例「Testim Overview」「Getting Started」「Salesforce Testing」など
+1. **カテゴリ名**（h2見出し）: 例「Overview」「Getting Started」「Salesforce Testing」など
 2. **各ページのタイトルと順序**: カテゴリ内での表示順
 3. **URL slug**: `https://docs.tricentis.com/testim/content/{category}/[この部分].htm`
 
@@ -132,7 +135,7 @@ src/content/docs/getting-started/setting-up-your-account.md
 ```yaml
 ---
 title: '日本語タイトル'
-description: '日本語説明文（SEO用、100-160文字推奨。原文URLの貼り付けは不可）'
+description: '日本語説明文（SEO用、100文字以内。原文URLの貼り付けは不可）'
 category: '既存カテゴリ名に合わせた日本語ラベル'
 order: 1001
 updated: 'YYYY-MM-DD'
@@ -146,7 +149,7 @@ keywords:
 
 補足:
 
-- `description` には原文URLや「原文: ...」のようなプレースホルダを入れず、日本語の要約を記載します
+- `description` には原文URLや「原文: ...」のようなプレースホルダを入れず、日本語の要約を記載します。長さなどの規則は [WRITING_GUIDE.md の frontmatter 必須ルール](./WRITING_GUIDE.md#-frontmatter-必須ルール) を正とします
 - `sourceUrl` は原文追跡のため運用上必須です
 - `keywords` は最大10件までを目安に、日本語の検索語を設定します
 
@@ -154,21 +157,29 @@ keywords:
 
 公式サイトの英語カテゴリ名を日本語に翻訳します。**カテゴリ名は既存のラベルに厳密に合わせてください。** フォルダ名とは一致しない場合があります。
 
-| 英語カテゴリ名     | 日本語カテゴリ名 | 代表フォルダ例                         |
-| ------------------ | ---------------- | -------------------------------------- |
-| Overview           | 概要             | `overview/`                            |
-| Getting Started    | はじめに         | `getting-started/`                     |
-| Recording Tests    | テストの記録     | `recording-tests/`                     |
-| Editing Tests      | テスト編集       | `steps-editing-tests/`, `groups/`      |
-| Advanced Editing   | 高度な編集       | `validations/`, `parameters/`          |
-| Running Tests      | テスト実行       | `running-tests/`, `test-execution/`    |
-| Results            | 結果             | `results/`                             |
-| Debugging Tests    | デバッグ         | `debugging/`                           |
-| Test Management    | テスト管理       | `test-management/`                     |
-| Integrations       | 統合             | `integrations/`, `other-integrations/` |
-| Salesforce Testing | Salesforceテスト | `salesforce-testing/`                  |
-| Testim Extension   | Testim拡張機能   | `testim-extension/`                    |
-| Security           | セキュリティ     | `security-sso/`                        |
+| 英語カテゴリ名     | 日本語カテゴリ名 | 代表フォルダ例                        |
+| ------------------ | ---------------- | ------------------------------------- |
+| Changelog          | Changelog        | `overview/`                           |
+| Overview           | 概要             | `overview/`                           |
+| Getting Started    | はじめに         | `getting-started/`                    |
+| Recording Tests    | テストの記録     | `recording-tests/`                    |
+| Editing Tests      | テスト編集       | `editing-tests/`                      |
+| Advanced Editing   | 高度な編集       | `advanced-editing/`                   |
+| Running Tests      | テスト実行       | `running-tests/`                      |
+| Results            | テスト結果       | `results/`                            |
+| Debugging Tests    | デバッグ         | `debugging-tests/`                    |
+| Test Management    | テスト管理       | `test-management/`                    |
+| Mobile Apps        | モバイルアプリ   | `mobile-apps/`                        |
+| Device Management  | デバイス管理     | `device-management/`                  |
+| Testim CLI         | Testim CLI       | `cli/`、`settings/`、`running-tests/` |
+| Integrations       | 統合             | `integrations/`                       |
+| Administration     | 管理者機能       | `administration/`                     |
+| Testops            | TestOps          | `testops/`                            |
+| Salesforce Testing | Salesforceテスト | `salesforce-testing/`                 |
+| Testim Extension   | Testim拡張機能   | `testim-extension/`                   |
+| Security           | セキュリティ     | `security/`                           |
+| Guides             | ガイド           | `guides/`                             |
+| Testim Labs        | Testim Labs      | `testim-labs/`                        |
 
 **重要**: 新しいカテゴリを追加する場合は、既存の翻訳パターンに従って一貫性を保ってください。
 
@@ -547,6 +558,7 @@ _動画: テストの実行デモ_
 | test automation         | テスト自動化                | 一般的な訳語                                         |
 | debugging               | デバッグ                    | カタカナ化                                           |
 | test suite              | テストスイート              | カタカナ化                                           |
+| test plan               | テストプラン                | カタカナ化。機能名・画面名の Test Plans は英語のまま |
 | test case               | テストケース                | カタカナ化                                           |
 | test step               | テストステップ              | カタカナ化                                           |
 | CI/CD                   | CI/CD                       | 略語はそのまま                                       |

@@ -309,7 +309,7 @@ content 修正で 0 到達不能な mechanism-level 残存 (FileOrFilePath parag
      - `scripts/python/tests/test_lint_docs.py::TestCalloutDirective` (`callout-in-list-item` / `callout-unknown-type` lint rule + code fence skip 契約)
      - `scripts/python/tests/test_summary.py` (`structureMismatch*` / `snapshotUnusable*` / `auditSignal*` counter routing を 8 test で pin、Phase 6 以降 mjs 無しで counter 分類 regression を検知)
      - `scripts/python/tests/test_summary_format.py` (field 混同 regression guard: `structureMismatch*` が `snapshotUnusable*` に leak しない契約)
-   - 残る mjs test: `scripts/__tests__/sync_detection_issues.test.mjs`。GitHub Actions 側の issue 同期 tooling を保護する。
+   - Node test: `scripts/__tests__/sync_detection_issues.test.mjs`。GitHub Actions 側の issue 同期 tooling を保護する。ほかの Node test は `scripts/README.md` の一覧を参照。
 
 5. **Baseline regen cycle**: PR merge 後の full `--regenerate` は必ず pre-regen fail-closed gate を pass。CI run log に `baseline-regen-gate: pass` を明示。
 
