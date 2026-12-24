@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
 
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 import astroConfig from '../../astro.config.mjs';
+import { SITE } from '../../src/lib/site';
 
 type RuntimeIssue = { message: string; url?: string };
 
@@ -132,6 +133,38 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
 }
 
+/** WCAG 2 のコントラスト比。背景は、要素自身か最も近い祖先の塗りつぶしから取る。 */
+async function contrastWithBackground(locator: Locator) {
+  return locator.evaluate((element) => {
+    const context = document.createElement('canvas').getContext('2d', {
+      willReadFrequently: true,
+    })!;
+    const toRgba = (color: string) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      return context.getImageData(0, 0, 1, 1).data;
+    };
+    const luminance = (color: string) => {
+      const [red, green, blue] = Array.from(toRgba(color).slice(0, 3), (channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+
+    let filled: Element = element;
+    while (filled.parentElement && toRgba(getComputedStyle(filled).backgroundColor)[3] === 0) {
+      filled = filled.parentElement;
+    }
+    const [darker, lighter] = [
+      luminance(getComputedStyle(element).color),
+      luminance(getComputedStyle(filled).backgroundColor),
+    ].sort((a, b) => a - b);
+    return (lighter + 0.05) / (darker + 0.05);
+  });
+}
+
 function acknowledgeExpectedDocument404(page: Page) {
   const issues = runtimeIssues.get(page) ?? [];
   const matchingIndexes = issues.flatMap((issue, index) =>
@@ -186,13 +219,46 @@ test('トップページから代表ドキュメントへ遷移できる', async
   const response = await page.goto('/');
 
   expect(response?.status()).toBe(200);
-  await expect(page).toHaveTitle(/Tricentis Testim.*\| Tricentis Testim/);
+  await expect(page).toHaveTitle(SITE.title);
+  for (const name of ['og:title', 'twitter:title']) {
+    await expect(page.locator(`meta[property="${name}"], meta[name="${name}"]`)).toHaveAttribute(
+      'content',
+      SITE.title
+    );
+  }
   await expect(
     page.getByRole('heading', { name: /Tricentis Testim.*ユーザー制作日本語翻訳ドキュメント/ })
   ).toBeVisible();
   await page.getByRole('link', { name: 'ドキュメントを読む' }).click();
   await expect(page).toHaveURL(/\/docs\/overview\/testim-overview\/?$/);
+  await expect(page).toHaveTitle(`Testim 概要 | ${SITE.title}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test('トップページのボタンとフッターのリンクが背景と見分けられる', async ({ page }) => {
+  await page.goto('/');
+
+  const button = page.getByRole('link', { name: 'ドキュメントを読む' });
+  const buttonBackground = () =>
+    button.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const restingBackground = await buttonBackground();
+  await button.hover();
+  await expect.poll(buttonBackground).not.toBe(restingBackground);
+  await button.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished))
+  );
+  expect(await contrastWithBackground(button), 'ホバー中のボタンの文字').toBeGreaterThanOrEqual(
+    4.5
+  );
+
+  const footerIcons = page.locator('footer a[aria-label]');
+  await expect(footerIcons).toHaveCount(3);
+  for (const icon of await footerIcons.all()) {
+    expect(
+      await contrastWithBackground(icon),
+      (await icon.getAttribute('aria-label')) ?? ''
+    ).toBeGreaterThanOrEqual(3);
+  }
 });
 
 test('デスクトップのサイドバーからドキュメントへ遷移できる', async ({ page }) => {
