@@ -31,6 +31,7 @@
 - **新規追加時**: Tier A/B に該当しない汎用語は GLOSSARY ではなく [INVARIANT_TOKENS.md](./INVARIANT_TOKENS.md) の narrow pattern に追加する
 - **compound general 禁止**: `browser version` / `major version` / `Add action` / `Add validation` 等の compound general 一般語は全 Tier で登録禁止（false-negative 源）
 - **Tier C の範囲**: narrow 文脈で英語維持が許容される用語のみ。判定は [TRANSLATION_GUIDE.md §5.4 許容される一般 IT 用語](./TRANSLATION_GUIDE.md) 参照
+- **ドキュメントの見出しの文は登録禁止**: `Adding a grid` のような節の見出しをまるごと登録すると、訳し忘れを `npm run lint:docs`（`heading-untranslated`）で見つけられなくなる。登録するのは、見出しに含まれる機能名だけにする
 - **duplicate 禁止**: 同一用語の case / whitespace 変異 entry は merge する。検知は `npm run lint:glossary`（`testim_parity.tools.check_glossary_duplicates`）
 
 ### duplicate 現況 (M4 時点)
@@ -100,12 +101,14 @@
 | Smart Locators | |
 | Branching | |
 | Hooks | |
+| Hooks Visualization | フックの可視化機能名 |
 | Agentic Test Automation | |
 | Shared Steps | |
 | Groups | |
 | Validations | |
 | CodeBot | |
 | Coding Assistant | |
+| Help Assistant | Testim Copilot Help Assistant の機能名 |
 | Mobile Apps Library | モバイルアプリ管理画面 |
 | Mobile App ID | モバイルアプリの識別子 |
 | Mobile Apps Tab | モバイルアプリタブ |
@@ -402,12 +405,14 @@ Testim が統合 / 連携する第三者製品。JA 文中でも英語のまま�
 | DEVTOOL IS OPEN | Chrome DevTools 起動確認メッセージ |
 | Don't show again in this session | セッション中非表示チェックボックス |
 | Mirroring Viewer | AUT Mirroring Viewer (モバイルテスト画面) |
+| Application Under Test (AUT) Viewer | モバイルテスト画面の AUT 表示領域 |
 | Next | UI ナビゲーションボタン |
 | Done | UI 完了ボタン |
 | Stop Recording | テスト記録停止ボタン |
 | Encrypted Credentials | 暗号化された認証情報管理機能 |
 | User Access Key | 暗号化認証情報のアクセスキータブ/フラグ |
 | Secrets Manager | シークレット管理機能 |
+| Secrets | Secrets Manager で扱う機密値の機能名 |
 | Config File | テストデータのファイル種別 |
 | Param File | テストデータのファイル種別 |
 | Test Data | テストデータ機能 |
@@ -686,6 +691,7 @@ Testim が統合 / 連携する第三者製品。JA 文中でも英語のまま�
 | command prompt | コマンドプロンプト |
 | Copy ID | ID コピーボタン |
 | app-id | CLI フラグ名 |
+| intersect-with-operand | CLI フラグ名 |
 | Scheduled Runs | スケジュール済み実行画面 |
 | Override application | アプリケーション上書きチェックボックス |
 | Select from library | ライブラリから選択ボタン |
@@ -773,7 +779,6 @@ Testim が統合 / 連携する第三者製品。JA 文中でも英語のまま�
 | Smart UI | LambdaTest Smart UI バリアント表記 |
 | Visual testing | Testim 設定メニュー項目 (Visual testing) |
 | visual testing provider | ビジュアルテストプロバイダー |
-| Integrate LambdaTest SmartUI | LambdaTest SmartUI 統合セクション見出し |
 | Visual testing tab | Testim 設定 visual testing タブ |
 | Add a new API key | Applitools Eyes の API key 追加ボタン |
 | Run Key | Applitools Run Key フィールド |
@@ -1033,11 +1038,6 @@ Testim UI に表示されるステップ名は英語のまま維持する。
 | Edited | auto-grouping 候補編集ラベル |
 | The number of duplicate steps | auto-grouping 重複数説明テキスト |
 | The number tests and groups | auto-grouping テスト数説明テキスト |
-| Reviewing auto-grouping suggestion | auto-grouping ドキュメント内セクション見出し |
-| Editing the auto-grouping suggestion | auto-grouping ドキュメント内セクション見出し |
-| Filtering auto-grouping suggestions | auto-grouping ドキュメント内セクション見出し |
-| Sorting auto-grouping suggestions | auto-grouping ドキュメント内セクション見出し |
-| Creating the shared group based on the suggestion | auto-grouping ドキュメント内セクション見出し |
 | auto grouping | 機能名（スペース表記バリアント） |
 | Auto grouping | 機能名（スペース表記） |
 | Auto-grouping | 機能名（ハイフン表記） |
@@ -1070,17 +1070,10 @@ Testim UI に表示されるステップ名は英語のまま維持する。
 | Element text | Element Text 検証概念 |
 | Element Text Validation | Validate Element Text ステップ名 |
 | Element text validation | 小文字バリアント |
-| Advanced text validation | 高度なテキスト検証セクション見出し |
-| Not Equal Validation | Validate Element Text ドキュメント内セクション見出し |
 | Unsupported keyboard shortcut | Keyboard Shortcut ステップのエラーメッセージ |
 | Download PDFs option | Chrome 設定のダウンロードオプション |
 | Download the response info | API ステップ結果画面のダウンロードアクション |
 | Assertion response | API ステップのアサーション結果ラベル |
-| Adding an API Action Step | ドキュメント見出し |
-| Including a File and/or Text field with an API Call Using Form Data | ドキュメント見出し |
-| Cancel a File Upload in Progress | ドキュメント見出し |
-| Replace a File Attachment | ドキュメント見出し |
-| Exclude or Delete an Entry from the Body Section | ドキュメント見出し |
 | Setup step | Testim の Setup ステップ |
 | Validate download step | Validate download ステップ名（バリアント） |
 | DOM | Document Object Model（小文字文脈バリアント用） |
@@ -1102,8 +1095,6 @@ Testim UI に表示されるステップ名は英語のまま維持する。
 | run hooks | 完全小文字バリアント |
 | Jurisdiction Name | CSV サンプルのヘッダー名 |
 | Example Test | Excel サンプルのシート名 |
-| Example Code | サンプルコードセクション見出し |
-| Example Parameters | サンプルパラメーターセクション見出し |
 | A Simple PDF File | PDF サンプルテキスト |
 | Item A | Word サンプルテキスト |
 | yellow-cat-cartoon-style-clipart | 画像サンプル名 |
@@ -1593,8 +1584,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | Advanced | Testim Properties の Advanced セクション名 |
 | Advanced filters | Test Library の高度なフィルターアイコン |
 | Advanced JS Editor | Monaco ベースの JS エディター機能 |
-| advanced text validation | 検証機能見出し（小文字） |
-| Advanced text validation | 検証機能見出し |
 | After all | Test Plans の「After all」段階ラベル |
 | After step | After step Hook |
 | After suite | After suite Hook |
@@ -2328,8 +2317,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | New Test | Testim UI のメニュー項目名 |
 | Next | UI ナビゲーションボタン（再掲） |
 | Non-native click event | クリックイベントタイプ：非ネイティブ |
-| not equal validation | 検証モード名 |
-| Not Equal Validation | 検証モード名（Title Case） |
 | npm package variable | CLI ステップ変数（小文字） |
 | NPM package variable | CLI ステップ変数 |
 | number | Testim ドキュメントのサンプル変数名 |
