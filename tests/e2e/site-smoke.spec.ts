@@ -252,13 +252,10 @@ test.beforeEach(async ({ page }) => {
     }
   });
   page.on('requestfailed', (request) => {
-    const errorText = request.failure()?.errorText ?? 'unknown';
-    // 読み込み中のページから移動すると、ブラウザーが残りの読み込みを取り消してこのエラーになる。
-    if (errorText === 'net::ERR_ABORTED') {
-      return;
-    }
     if (checkedResourceTypes.has(request.resourceType())) {
-      issues.push({ message: `requestfailed: ${request.url()} (${errorText})` });
+      issues.push({
+        message: `requestfailed: ${request.url()} (${request.failure()?.errorText ?? 'unknown'})`,
+      });
     }
   });
   page.on('response', (response) => {
@@ -286,10 +283,29 @@ test('トップページから代表ドキュメントへ遷移できる', async
   await expect(
     page.getByRole('heading', { name: /Tricentis Testim.*ユーザー制作日本語翻訳ドキュメント/ })
   ).toBeVisible();
+  // フォントの読み込み中に移動すると、取り消された読み込みがエラーに数えられる。
+  await page.evaluate(() => document.fonts.ready);
   await page.getByRole('link', { name: 'ドキュメントを読む' }).click();
   await expect(page).toHaveURL(/\/docs\/overview\/testim-overview\/?$/);
   await expect(page).toHaveTitle(`Testim 概要 | ${SITE.title}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test('トップページのカードは 3 枚で、Documentation が 2 列分の幅に広がる', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 900 });
+  await page.goto('/');
+
+  await expect(page.locator('main h2')).toHaveText([
+    'Documentation',
+    'Tricentis Service Status',
+    'GitHub Repository',
+  ]);
+  const [documentation, status, repository] = await page
+    .locator('main a:has(h2)')
+    .evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().toJSON()));
+  expect(status.top).toBe(repository.top);
+  expect(documentation.left).toBe(status.left);
+  expect(documentation.right).toBe(repository.right);
 });
 
 test('トップページのボタンとアイコンが背景と見分けられる', async ({ page }) => {
