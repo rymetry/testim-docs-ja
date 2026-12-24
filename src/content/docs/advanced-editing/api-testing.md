@@ -222,7 +222,7 @@ Key 名またはファイルのどちらかが指定されていない場合、�
 
 ![API テストのスクリーンショット](/images/advanced-features/api-testing/428ba6a-Picture1.png)
 
-設定した key:value のペアは保存され、テスト実行時に API リクエストと一緒に送信されます。
+設定した key\:value のペアは保存され、テスト実行時に API リクエストと一緒に送信されます。
 
 ## Cancel a File Upload in Progress
 
