@@ -228,6 +228,7 @@ class TestUntranslatedHeading:
             "1. Adding a grid",
             "Running a Test",
             "Download to CSV",
+            "Prerequisites",
             # 見出しの文が用語集に登録されていて、通っていたもの (#505 で登録を外した)
             "Cancel a File Upload in Progress",
             "Adding a CLI step",
@@ -268,8 +269,8 @@ class TestUntranslatedHeading:
             "Grid 設定",
             "Secrets Manager",
             "**Secrets Manager** {#open-the-page}",
-            "[Secrets Manager](https://example.com/open/the/page)",
-            "`--some-new-flag`",
+            "[Secrets Manager](https://example.com/open) / [Secrets](https://example.com/page)",
+            "`return` / `throw`",
             "**Secrets**  Manager",
             "Tricentis Testim Copilot",  # 登録名の Tricentis Testim と Testim Copilot が重なる
             "Secrets",
