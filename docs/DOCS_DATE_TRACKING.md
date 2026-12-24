@@ -18,6 +18,8 @@ snapshots/en/
 
 サイドバーは MadCap Flare の TOC データファイル（`Data/Tocs/Main.js` + チャンクファイル）を解析し、セクション構造をJSON形式で保存します。
 
+別のサイトを指すリンク（外部リンク）は `slug` が `null` になります。日本語サイトはコミット済みの `sidebar.json` から外部リンクを読み、直前のページの後に表示します。外部リンクは `docs/SIDEBAR_URLS.md` には載せず、ページ数にも含めません。
+
 ### コミット済みスナップショット = 「翻訳済みの英語原文」
 
 ```text
@@ -39,6 +41,8 @@ snapshots/en/content/{slug}.html (working tree) = 最新の英語版
 | `content` | その他のテキスト変更 |
 
 ページレベルでは `page-added`（新規）、`page-removed`（404化）、`page-changed`（内容変更）に分類されます。
+
+サイドバーは、ページと外部リンクの増減を比較します。外部リンクはセクション、タイトル、URL のどれかが変わると、削除と追加の組として報告します。外部リンクだけが変わった場合も `snapshot-diff` の Issue を作成します。
 
 ## スクリプト
 
@@ -104,6 +108,12 @@ npm run docs:fetch -- --mode=full
 1. サイドバー diff で新ページ検出
 2. 日本語ドキュメントを新規作成
 3. スナップショットと翻訳を同時コミット
+
+### 外部リンクの変更時
+
+1. `snapshot-diff` の Issue の「サイドバー変更」で、追加と削除を確認
+2. `npm run check:snapshots:fetch` の後、`snapshots/en/sidebar.json` をコミット → 日本語サイトのサイドバーにも反映される
+3. 新しいセクションのリンクでビルドが失敗したら、`npm run docs:sync-sidebar` で `docs/SIDEBAR_URLS.md` に見出しを追加し、日本語のカテゴリ名を付ける
 
 ### ページ削除時
 

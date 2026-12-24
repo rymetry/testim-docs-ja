@@ -7,6 +7,7 @@
 
 - `nav-home`: トップページからドキュメントに入る。
 - `nav-sidebar`: サイドバーで移動し、現在のページが強調される。
+- `nav-external`: 外部リンクが外部サイトだとわかり、英語サイトと同じ位置にある。
 - `nav-scroll`: ページを移動してもサイドバーのスクロール位置が保たれる。
 - `nav-mobile`: 狭い画面ではカテゴリ選択で移動する。
 
@@ -55,6 +56,13 @@ v expect "location.pathname === '/docs/overview/testim-overview/testim-automate'
 v expect "(() => { const current = [...document.querySelectorAll('nav [aria-current=page]')]; return current.length === 1 && current[0].innerText === 'Web とモバイルテスト'; })()"
 ```
 
+- **外部リンクを確かめる。** `Testim で AI を使用する` のすぐ後にあり、新しいタブで開く。
+
+```bash
+v expect "(() => { const link = document.querySelector('nav a[href=\"https://security.tricentis.com/\"]'); return link.innerText.includes('外部サイト') && link.target === '_blank' && link.closest('li').previousElementSibling.innerText === 'Testim で AI を使用する'; })()"
+v expect "document.querySelector('#mobile-doc-nav option[value=\"https://security.tricentis.com/\"]').text === 'Tricentis AI policies（外部サイト）'"
+```
+
 - **スクロール位置を保つ。** サイドバーを下げて見えている項目を開いても、先頭に戻らない。
 
 ```bash
@@ -82,6 +90,7 @@ v pw resize 1440 900
 - サイドバーのリンクは `ドキュメントナビゲーション` の中に絞って探す。同じ文言が本文や目次にもある。
 - 部分一致で複数の項目に当たるため、`exact: true` を付ける。
 - `カテゴリナビゲーション` はデスクトップでも DOM に存在する。表示の有無は `offsetParent` で判定する。
-- 選択肢の値は `/docs/<slug>`。表示名ではなく値で選ぶ。
+- 選択肢の値は `/docs/<slug>`、外部リンクは URL。表示名ではなく値で選ぶ。
+- 外部リンクは `snapshots/en/sidebar.json` から作る。リンク先は開かない。
 - 並び順とカテゴリ名は `docs/SIDEBAR_URLS.md` に従う。順序を変えたら、該当部分を
   `v pw --raw snapshot` で読んで突き合わせる。

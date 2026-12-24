@@ -13,12 +13,18 @@ import json
 import re
 import subprocess
 import sys
+from collections import Counter
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
-from ..madcap_toc import extract_slug, extract_slugs_from_snapshot, match_all_tricentis_urls
+from ..madcap_toc import (
+    extract_slug,
+    extract_slugs_from_snapshot,
+    is_external_link,
+    match_all_tricentis_urls,
+)
 from ..project import (
     DOCS_DIR,
     ROOT_DIR,
@@ -52,6 +58,14 @@ _SIDEBAR_PATH: Path = _SNAPSHOTS_DIR / "sidebar.json"
 _SIDEBAR_URLS_PATH: Path = ROOT_DIR / "docs" / "SIDEBAR_URLS.md"
 _SOURCE_SYNC_STATUS_PATH: Path = ROOT_DIR / "source-sync-status.json"
 _OUTPUT_PATH: Path = ROOT_DIR / "snapshot-diff-status.json"
+
+_UNCHANGED_SIDEBAR: dict[str, Any] = {
+    "changed": False,
+    "addedPages": [],
+    "removedPages": [],
+    "addedExternalLinks": [],
+    "removedExternalLinks": [],
+}
 
 
 MARKER_404_RE: re.Pattern[str] = re.compile(r"^<!-- 404:")
@@ -246,8 +260,27 @@ def _build_source_url_index(*, section: str | None) -> dict[str, str]:
     return index
 
 
+class ExternalLink(NamedTuple):
+    section: str
+    title: str
+    url: str
+
+
+def _external_links(snapshot: Mapping[str, Any]) -> Counter[ExternalLink]:
+    return Counter(
+        ExternalLink(section["title"], " ".join(page["title"].split()), page["url"])
+        for section in snapshot.get("sections") or []
+        for page in section.get("pages") or []
+        if not page.get("slug") and is_external_link(page["url"], snapshot["baseUrl"])
+    )
+
+
+def _external_link_entries(links: Counter[ExternalLink]) -> list[dict[str, str]]:
+    return [link._asdict() for link in sorted(links.elements())]
+
+
 def _diff_sidebar() -> dict[str, Any]:
-    """sidebar.json を slug set で比較 (metadata の変更は無視、mjs 等価)。
+    """sidebar.json のページ (slug) と外部リンクを比較する。
 
     ``_get_head_content`` は ``RuntimeError`` を上げうる (git 不在 / refspec
     guard fail / git show 予期外 exit)。sidebar path は sidebar 単体なので
@@ -257,50 +290,34 @@ def _diff_sidebar() -> dict[str, Any]:
     単位でしか catch できないので、sidebar 側は独立 guard にする (Round 3 P3)。
     """
     if not _SIDEBAR_PATH.exists():
-        return {"changed": False, "addedPages": [], "removedPages": []}
+        return _UNCHANGED_SIDEBAR
 
+    failed = {**_UNCHANGED_SIDEBAR, "changed": True, "parseError": True}
     sidebar_rel = _SIDEBAR_PATH.relative_to(ROOT_DIR)
     current_content = _SIDEBAR_PATH.read_text(encoding="utf-8")
     try:
         head_content = _get_head_content(sidebar_rel)
     except RuntimeError as err:
         print(f"diff_sidebar: git lookup failed for sidebar: {err}", file=sys.stderr)
-        return {
-            "changed": True,
-            "addedPages": [],
-            "removedPages": [],
-            "parseError": True,
-        }
-
-    if head_content is None:
-        try:
-            snapshot = json.loads(current_content)
-            pages = sorted(extract_slugs_from_snapshot(snapshot))
-            return {"changed": True, "addedPages": pages, "removedPages": []}
-        except json.JSONDecodeError as e:
-            print(f"diff_sidebar: failed to parse new sidebar JSON: {e}", file=sys.stderr)
-            return {
-                "changed": True,
-                "addedPages": [],
-                "removedPages": [],
-                "parseError": True,
-            }
+        return failed
 
     try:
-        head_snapshot = json.loads(head_content)
+        head_snapshot = json.loads(head_content) if head_content is not None else {}
         current_snapshot = json.loads(current_content)
     except json.JSONDecodeError as e:
         print(f"diff_sidebar: failed to parse sidebar JSON for diff: {e}", file=sys.stderr)
-        return {"changed": True, "addedPages": [], "removedPages": [], "parseError": True}
+        return failed
 
     head_pages = extract_slugs_from_snapshot(head_snapshot)
     current_pages = extract_slugs_from_snapshot(current_snapshot)
-    added = sorted(p for p in current_pages if p not in head_pages)
-    removed = sorted(p for p in head_pages if p not in current_pages)
+    head_links = _external_links(head_snapshot)
+    current_links = _external_links(current_snapshot)
     return {
-        "changed": bool(added or removed),
-        "addedPages": added,
-        "removedPages": removed,
+        "changed": head_pages != current_pages or head_links != current_links,
+        "addedPages": sorted(current_pages - head_pages),
+        "removedPages": sorted(head_pages - current_pages),
+        "addedExternalLinks": _external_link_entries(current_links - head_links),
+        "removedExternalLinks": _external_link_entries(head_links - current_links),
     }
 
 
@@ -357,7 +374,7 @@ def write_error_status(
             "runScope": scope_payload,
         },
         "changes": [],
-        "sidebar": {"changed": False, "addedPages": [], "removedPages": []},
+        "sidebar": _UNCHANGED_SIDEBAR,
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(
@@ -478,11 +495,7 @@ def main(argv: list[str] | None = None) -> int:
             }
         )
 
-    sidebar = (
-        {"changed": False, "addedPages": [], "removedPages": []}
-        if resolved_slug
-        else _diff_sidebar()
-    )
+    sidebar = _UNCHANGED_SIDEBAR if resolved_slug else _diff_sidebar()
 
     checked_at = _checked_at()
     source_sync_payload = _read_source_sync_payload()
@@ -536,11 +549,12 @@ def main(argv: list[str] | None = None) -> int:
             if sidebar.get("parseError"):
                 print("Sidebar: ⚠️ JSON parse error — could not compare sidebar (see warning above)")
             else:
-                added_pages = sidebar.get("addedPages") or []
-                removed_pages = sidebar.get("removedPages") or []
-                added_n = len(added_pages) if isinstance(added_pages, list) else 0
-                removed_n = len(removed_pages) if isinstance(removed_pages, list) else 0
-                print(f"Sidebar: {added_n} page(s) added, {removed_n} page(s) removed")
+                print(
+                    f"Sidebar: {len(sidebar['addedPages'])} page(s) added, "
+                    f"{len(sidebar['removedPages'])} page(s) removed, "
+                    f"{len(sidebar['addedExternalLinks'])} external link(s) added, "
+                    f"{len(sidebar['removedExternalLinks'])} external link(s) removed"
+                )
         if changes:
             print()
             print("Changes:")

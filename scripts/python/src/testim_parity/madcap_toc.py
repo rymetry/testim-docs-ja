@@ -117,6 +117,11 @@ def normalize_url(href: str | None) -> str | None:
     return url
 
 
+def is_external_link(url: str, base_url: str = DEFAULT_BASE_URL) -> bool:
+    page = re.split(r"[?#]", url, maxsplit=1)[0]
+    return url.startswith(("http://", "https://")) and not f"{page}/".startswith(f"{base_url}/")
+
+
 def _toc_slug(url_path: str) -> str | None:
     return extract_slug(normalize_url(resolve_url(url_path)) or "")
 
@@ -166,6 +171,8 @@ def build_sections(tree: dict[str, Any], lookup: dict[int, dict[str, str]]) -> l
     for raw in raw_sections:
         section_info = raw["sectionInfo"]
         pages = list(raw["pages"])
+        if is_external_link(resolve_url(section_info["url"])):
+            pages.insert(0, {**section_info, "slug": None})
         # 子を持たない section は leaf promotion: その section page 自身を子扱いで
         # ぶら下げる。ただし home 等の非 docs slug・既に child として登場している
         # slug・他 section で既に promote 済みの slug は除外する。
@@ -306,6 +313,7 @@ __all__ = [
     "extract_slug",
     "resolve_url",
     "normalize_url",
+    "is_external_link",
     "build_sections",
     "extract_slugs_from_snapshot",
     "build_sidebar_snapshot",

@@ -446,12 +446,11 @@ def verify_sidebar(
             text = json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n"
             output_path.write_bytes(text.encode("utf-8"))
 
-        total_pages = sum(len(section.get("pages", [])) for section in sections)
         sidebar_slugs = sorted(extract_slugs_from_snapshot(snapshot))
         return {
             "ok": True,
             "sectionCount": len(sections),
-            "pageCount": total_pages,
+            "pageCount": len(sidebar_slugs),
             "sidebarSlugs": sidebar_slugs,
         }
     except Exception as exc:  # noqa: BLE001 — mjs と同じく reason string で返す

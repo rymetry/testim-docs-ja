@@ -29,6 +29,7 @@ const BUILD_INPUTS = [
   'src',
   'public',
   'docs/SIDEBAR_URLS.md',
+  'snapshots/en/sidebar.json',
   'astro.config.mjs',
   'tsconfig.json',
   'package-lock.json',

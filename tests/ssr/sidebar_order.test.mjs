@@ -9,9 +9,11 @@ import vm from 'node:vm';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const FUNCTION_DIR = path.join(ROOT, '.vercel/output/functions/_render.func');
 const LIST_PATH = path.join(ROOT, 'docs/SIDEBAR_URLS.md');
+const SNAPSHOT_PATH = path.join(ROOT, 'snapshots/en/sidebar.json');
 const SECTION_START = /(?=^##\s)/m;
 const PAGE_LINE = /^-\s+\S+\s+https:\/\/\S+\/content\/(\S+?)(?:\/index)?\.htm\s*$/;
 const STRING_LITERAL = /"(?:[^"\\\n]|\\.)*"/g;
+const EXTERNAL_URL = /^(?!https:\/\/docs\.tricentis\.com\/testim(?:[/?#]|$))https?:\/\//;
 const CREDENTIALS = { user: 'reviewer', pass: 'secret' };
 
 function deployOutsideRepository(t) {
@@ -72,6 +74,14 @@ function listedSections(list) {
     .filter((slugs) => slugs.length > 0);
 }
 
+function snapshotExternalLinks() {
+  return JSON.parse(fs.readFileSync(SNAPSHOT_PATH, 'utf8'))
+    .sections.flatMap(({ pages }) => pages)
+    .filter(({ slug, url }) => slug === null && EXTERNAL_URL.test(url))
+    .map(({ url }) => url)
+    .sort();
+}
+
 async function loadSidebarReader(deployedDir) {
   const entry = await import(pathToFileURL(path.join(deployedDir, 'dist/server/entry.mjs')).href);
   return async (pathname, status = 200) => {
@@ -85,12 +95,17 @@ async function loadSidebarReader(deployedDir) {
     const html = await response.text();
     const nav = html.match(/<nav aria-label="ドキュメントナビゲーション"[\s\S]*?<\/nav>/);
     assert.ok(nav, 'サイドバーが見つかりません');
-    return nav[0]
-      .split('<section')
-      .slice(1)
-      .map((section) =>
-        [...section.matchAll(/href="\/docs\/([^"]+)"/g)].map(([, linked]) => linked)
-      );
+    return {
+      pages: nav[0]
+        .split('<section')
+        .map((section) =>
+          [...section.matchAll(/href="\/docs\/([^"]+)"/g)].map(([, linked]) => linked)
+        )
+        .filter((slugs) => slugs.length > 0),
+      externalLinks: [...nav[0].matchAll(/href="(?!\/docs\/)([^"]+)"/g)]
+        .map(([, linked]) => linked.replaceAll('&amp;', '&'))
+        .sort(),
+    };
   };
 }
 
@@ -99,9 +114,18 @@ it('orders the review site sidebar as docs/SIDEBAR_URLS.md does on every page', 
   const expected = listedSections(fs.readFileSync(LIST_PATH, 'utf8'));
 
   for (const slug of expected.flat()) {
-    assert.deepEqual(await readSidebar(`/docs/${slug}`), expected, slug);
+    assert.deepEqual((await readSidebar(`/docs/${slug}`)).pages, expected, slug);
   }
-  assert.deepEqual(await readSidebar('/no-such-page', 404), expected);
+  assert.deepEqual((await readSidebar('/no-such-page', 404)).pages, expected);
+});
+
+it('shows the external links of snapshots/en/sidebar.json in the review site sidebar', async (t) => {
+  const readSidebar = await loadSidebarReader(deployOutsideRepository(t));
+  const expected = snapshotExternalLinks();
+
+  const { externalLinks } = await readSidebar('/docs/overview/testim-overview');
+  assert.deepEqual(externalLinks, expected);
+  assert.deepEqual((await readSidebar('/no-such-page', 404)).externalLinks, expected);
 });
 
 it('reorders the review site sidebar when the list changes', async (t) => {
@@ -113,5 +137,5 @@ it('reorders the review site sidebar when the list changes', async (t) => {
   replaceEmbeddedList(deployedDir, list, reordered);
 
   const readSidebar = await loadSidebarReader(deployedDir);
-  assert.deepEqual(await readSidebar('/docs/overview/testim-overview'), expected);
+  assert.deepEqual((await readSidebar('/docs/overview/testim-overview')).pages, expected);
 });
