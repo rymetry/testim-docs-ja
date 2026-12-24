@@ -8,7 +8,8 @@ from decimal import Decimal
 __all__ = ["code_words", "number_counts"]
 
 _LIST_NUMBER = re.compile(r"^\d+\.\s")
-_NOT_A_NUMBER = re.compile(r"https?://[!-~]+|3rd party")
+_ASCII_URL = re.compile(r"https?://[!-~]+")
+_THIRD_PARTY = re.compile(r"3rd party")
 _GROUPED_DIGITS = re.compile(r"(?<![\d,])\d{1,3}(?:,\d{3})+(?!,?\d)")
 _SCALES = {"million": 1_000_000, "万": 10_000}
 _NUMBER = re.compile(rf"(\d+(?:\.\d+)?)\s*({'|'.join(_SCALES)})|\d+(?:\.\d+)*")
@@ -29,7 +30,7 @@ def _number(found: re.Match[str]) -> str:
 def number_counts(text: str) -> Counter[str]:
     """segment の ``textNorm`` に現れる数値と回数。行頭の ``N.`` はリスト番号なので含めない。"""
     text = _LIST_NUMBER.sub("", html.unescape(text))
-    text = _NOT_A_NUMBER.sub("", text)
+    text = _THIRD_PARTY.sub("", _ASCII_URL.sub("", text))
     text = _GROUPED_DIGITS.sub(lambda m: m[0].replace(",", ""), text)
     return Counter(map(_number, _NUMBER.finditer(text)))
 
