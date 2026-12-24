@@ -46,7 +46,7 @@ def _make_section(
     return {
         "index": index,
         "sectionPath": section_path,
-        "headingText": section_path.lower(),
+        "heading": None,
         "body": body or [],
     }
 

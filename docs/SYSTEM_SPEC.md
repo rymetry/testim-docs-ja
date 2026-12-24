@@ -91,16 +91,19 @@ Section-anchored exact diff engine。EN snapshot (HTML) と JA Markdown を cano
 
 **structure comparator の block kind**: `paragraph` / `ordered-list` / `unordered-list` / `callout-body` / `table` / `details-summary` の 6 種 (凍結)。
 
-**issue type (5+1)**:
+**issue type (6+1)**:
 
-| type                   | 説明                                                    |
-| ---------------------- | ------------------------------------------------------- |
-| `segment-missing`      | EN に存在するが JA に無い                               |
-| `segment-extra`        | JA に存在するが EN に無い                               |
-| `segment-untranslated` | JA に英語が残留                                         |
-| `segment-token-gap`    | invariant token の不一致                                |
-| `segment-shifted`      | section body swap (symmetric destination evidence 必須) |
-| `segment-inconclusive` | 自動判定の限界ケース (advisory)                         |
+| type                          | 説明                                                         |
+| ----------------------------- | ------------------------------------------------------------ |
+| `segment-missing`             | EN に存在するが JA に無い                                    |
+| `segment-extra`               | JA に存在するが EN に無い                                    |
+| `segment-untranslated`        | JA に英語が残留                                              |
+| `segment-token-gap`           | EN の invariant token または数値が JA に欠けている           |
+| `segment-shifted`             | section body swap (symmetric destination evidence 必須)      |
+| `code-block-content-mismatch` | 同じ順番のコードブロックで、語または記号が EN と JA で異なる |
+| `segment-inconclusive`        | 自動判定の限界ケース (advisory)                              |
+
+数値とコードブロックの比較方法と、この検査が見ない範囲は [PARITY_GUIDE.md](./PARITY_GUIDE.md#数値とコードブロックの比較) を参照。
 
 **補助検出**: `section-structure-mismatch` / `segment-order-mismatch` (structure comparator, 3 段階 fall-through)。step / bullet / paragraph / code-block / heading / table の count 系 signal は `html_structure.compare_html_structure` が EN / JA の DOM を直接比較して出す (数え方は同モジュールの docstring が正)。
 

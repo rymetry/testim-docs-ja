@@ -467,6 +467,58 @@
       "linkedDefect": "docs/UPSTREAM_DEFECTS.md#UD-029",
       "addedAt": "2026-11-16",
       "reviewAfter": "2027-05-16"
+    },
+    {
+      "id": "UD-030-encrypted-credentials-broken-package-name",
+      "slugs": [
+        "administration/encrypted-credentials"
+      ],
+      "defectClass": "typo",
+      "find": "npm i -g @Testim notification/testim-cli",
+      "replace": "npm i -g @testim/testim-cli",
+      "rationale": "Upstream typo in the CLI example: the package name `@testim/testim-cli` was damaged to `@Testim notification/testim-cli`, which npm cannot install. JA has the correct name, so without the patch the code comparison reports `code-block-content-mismatch`.",
+      "linkedDefect": "docs/UPSTREAM_DEFECTS.md#UD-030",
+      "addedAt": "2026-12-24",
+      "reviewAfter": "2027-06-24"
+    },
+    {
+      "id": "UD-031-local-mobile-test-step-6-heading",
+      "slugs": [
+        "recording-tests/recording-a-mobile-test/recording-a-local-mobile-test"
+      ],
+      "defectClass": "typo",
+      "find": "</a>Step 6 - Add additional steps and edit the properties</h1>",
+      "replace": "</a>Step 5 - Add additional steps and edit the properties</h1>",
+      "rationale": "Upstream numbering error: the page has headings Step 1 to Step 4 and then Step 6. There is no Step 5. JA numbers the section Step 5, so without the patch the number 6 is missing from the JA heading (segment-token-gap).",
+      "linkedDefect": "docs/UPSTREAM_DEFECTS.md#UD-031",
+      "addedAt": "2026-12-24",
+      "reviewAfter": "2027-06-24"
+    },
+    {
+      "id": "UD-032-sfdc-convertlead-stray-number",
+      "slugs": [
+        "salesforce-testing/salesforce-steps/sfdc-step-convertleadtoopportunity"
+      ],
+      "defectClass": "typo",
+      "find": "Find and display a specific Salesforce record during test execution</a>1..</p>",
+      "replace": "Find and display a specific Salesforce record during test execution</a>.</p>",
+      "rationale": "Upstream typo: a stray `1.` stands between the link and the full stop of the callout. The other Salesforce step pages end the same sentence with `</a>.</p>`. JA has no number there, so without the patch the number 1 is missing from the JA callout (segment-token-gap).",
+      "linkedDefect": "docs/UPSTREAM_DEFECTS.md#UD-032",
+      "addedAt": "2026-12-24",
+      "reviewAfter": "2027-06-24"
+    },
+    {
+      "id": "UD-033-parameters-for-groups-steps-4-5",
+      "slugs": [
+        "advanced-editing/parameters/parameters-for-groups"
+      ],
+      "defectClass": "madcap-artifact",
+      "find": "<p>Repeat <strong>steps 4-5</strong> to add additional parameters.</p>",
+      "replace": "<p>Repeat <strong>step 4</strong> to add additional parameters.</p>",
+      "rationale": "Upstream MadCap artifact, same cause as UD-010: the original step 5 (`Enter a value in the field below...`) was taken out of the list and is now a plain paragraph, so the item that says `Repeat steps 4-5` is itself step 5. JA keeps that paragraph inside step 4 and says to repeat step 4, so without the patch the number 5 is missing from the JA item (segment-token-gap).",
+      "linkedDefect": "docs/UPSTREAM_DEFECTS.md#UD-033",
+      "addedAt": "2026-12-24",
+      "reviewAfter": "2027-06-24"
     }
   ]
 }
