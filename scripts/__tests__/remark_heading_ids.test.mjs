@@ -91,9 +91,12 @@ const SITE_MARKDOWN_OPTIONS = {
   remarkPlugins: [remarkGfm, remarkDirective, remarkHeadingIds],
 };
 
+function readPage(slug) {
+  return readFileSync(new URL(`../../src/content/docs/${slug}.md`, import.meta.url), 'utf8');
+}
+
 function readPageBody(slug) {
-  const file = new URL(`../../src/content/docs/${slug}.md`, import.meta.url);
-  return readFileSync(file, 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '');
+  return readPage(slug).replace(/^---\n[\s\S]*?\n---\n/, '');
 }
 
 describe('heading ids shared with lint:docs', () => {
@@ -111,7 +114,7 @@ describe('heading ids shared with lint:docs', () => {
   }
 });
 
-// 見出しの文言を変えたときに `{#...}` で固定した、公開済みの ID と今の文言の一覧。
+// 見出しの文言を変えたときに `{#...}` で固定した、公開済みの ID と今の文言の一覧。ページ内の順に並べる。
 // ID は英語原文のアンカーと違うことがある (例: `parameters---packages-...`)。
 // ID の取り違えも、英語のまま残す機能名の抜けも、lint:docs と check:parity では見つからない。
 describe('published headings', () => {
@@ -122,7 +125,29 @@ describe('published headings', () => {
     it(page, async () => {
       const { headings } = await render(readPageBody(page), SITE_MARKDOWN_OPTIONS);
       const pinned = headings.filter(({ slug }) => Object.hasOwn(published, slug));
-      assert.deepEqual(Object.fromEntries(pinned.map(({ slug, text }) => [slug, text])), published);
+      assert.deepEqual(
+        pinned.map(({ slug, text }) => [slug, text]),
+        Object.entries(published)
+      );
+    });
+  }
+});
+
+// よく似た連携ページのタイトルを写して、製品名を直し忘れる間違いを止める。
+describe('translated page titles in grid-management', () => {
+  const titles = {
+    'integrations/grid-management': 'グリッド管理',
+    'integrations/grid-management/browserstack-integration': 'BrowserStack 統合',
+    'integrations/grid-management/custom-capabilities': 'テストの Custom capabilities',
+    'integrations/grid-management/headspin-integration': 'HeadSpin 統合',
+    'integrations/grid-management/lambdatest-integration': 'LambdaTest 統合',
+    'integrations/grid-management/saucelabs-browserstack-options':
+      'SauceLabs と BrowserStack の CLI 用テスト capabilities',
+    'integrations/grid-management/saucelabs-integration': 'SauceLabs 統合',
+  };
+  for (const [page, title] of Object.entries(titles)) {
+    it(page, () => {
+      assert.equal(/^title: (.+)$/m.exec(readPage(page))?.[1], title);
     });
   }
 });
@@ -151,10 +176,10 @@ describe('failure and warning names in why-did-my-test-fail', async () => {
 
   it('shows the English name exactly as the English page writes it', () => {
     const snapshot = new URL(`../../snapshots/en/content/${page}.html`, import.meta.url);
-    const source = readFileSync(snapshot, 'utf8').matchAll(/<h3><a [^>]*><\/a>(.+?)<\/h3>/g);
+    const source = readFileSync(snapshot, 'utf8').matchAll(/<h3\b[^>]*>(.+?)<\/h3>/gs);
     assert.deepEqual(
       named.map(({ number, english }) => `${number}. ${english}`),
-      Array.from(source, ([, heading]) => heading)
+      Array.from(source, ([, heading]) => heading.replace(/<[^>]+>/g, '').trim())
     );
   });
 });
