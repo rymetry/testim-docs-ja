@@ -83,7 +83,8 @@ v expect "/件中 20件を表示$/.test(document.querySelector('[role=dialog] [a
 v proof search results
 ```
 
-- **日本語で探す。** 見出しの途中にある単語で見つかり、文で探しても一致した単語だけが強調される。
+- **日本語で探す。** 見出しの途中にある単語で見つかる。入力した文字列をそのまま含む箇所は助詞も
+  含めて 1 つに、それ以外は一致した単語だけが強調される。
 
 ```bash
 v pw fill "getByRole('combobox', { name: '検索クエリ' })" "使い方"
