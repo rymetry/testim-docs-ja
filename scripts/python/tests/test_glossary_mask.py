@@ -62,7 +62,10 @@ class TestMaskSegmentText:
     def test_masks_term_written_in_another_case(self):
         out = mask_segment_text("TESTIMとtestim")
         assert out["maskedText"] == "__GLOSSARY__と__GLOSSARY__"
-        assert [m["entry"] for m in out["masks"]] == ["Testim", "Testim"]
+        assert out["masks"] == [
+            {"source": "glossary", "entry": "Testim", "span": {"start": 0, "end": 6}},
+            {"source": "glossary", "entry": "Testim", "span": {"start": 7, "end": 13}},
+        ]
 
     def test_equal_length_tie_preserves_insertion_order(self):
         """同長タイが insertion order を保持することを保証する (codex Round 4 指摘)。
