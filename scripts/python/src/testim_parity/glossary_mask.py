@@ -172,9 +172,9 @@ _INVARIANT_PLACEHOLDER = "__INVARIANT__"
 
 
 def _get_sorted_glossary_regexes() -> list[tuple[str, str, re.Pattern[str]]]:
-    """``mask_segment_text`` 用の sorted (term, folded term, compiled regex) リスト (cache 付き)。
+    """``mask_segment_text`` 用の sorted リスト (cache 付き)。
 
-    ``(term, folded_term, compiled_regex)`` の組を insertion-stable に長さ降順で並べる
+    insertion-stable に長さ降順で並べる
     (``sorted(..., key=len, reverse=True)``)。mask record の順序契約は
     ``glossary`` list の挿入順 → stable 長さ降順 sort により mjs と byte 一致
     する前提で、cache 化しても ``re.compile`` の flag / pattern は一切変えない
@@ -216,10 +216,8 @@ def mask_segment_text(text: str) -> dict[str, Any]:
 
     masked = text
     # ``_get_sorted_glossary_regexes()`` は sort + compile を session 1 回に
-    # amortize する cache。同順序・同 flag のペアが返るため観測出力は変わらない
+    # amortize する cache。同順序・同 flag の組が返るため観測出力は変わらない
     # (PR #386 round 3 の python-fast 高速化)。
-    # 全 term の regex を実行すると遅いので、masked に含まれない term を先に除く。
-    # ``casefold()`` は 1 文字ずつ変換するため、regex が match する term は必ず残る。
     folded = masked.casefold()
     for term, folded_term, pattern in _get_sorted_glossary_regexes():
         if folded_term not in folded:
