@@ -238,10 +238,12 @@ class TestUntranslatedHeading:
             "Salesforce APEX Action Example",
             "**Adding** a [grid](/docs/integrations/grid-management)",
             "[Adding a grid](/docs/integrations/grid-management)",
+            "[Web](https://example.com/web) and [Mobile](https://example.com/mobile)",
             "Adding a grid {#grid-の追加}",
             "Adding a grid（Web・Mobile）",
             "Adding a grid ー Web",
             "Using `testim.config`",
+            "`--label` or `-l`",
             "Adding a `CLI` step",  # コードを除いた Adding a step は登録名
             "Adding a grid ##",
         ],
