@@ -125,11 +125,32 @@ describe('日本語の検索', () => {
     assert.deepEqual(titles(docs, '並列実行'), ['複数ブラウザ', '並列に実行']);
   });
 
-  it('短い単語は、1 文字違いの別の単語に一致させない', () => {
-    const docs = [heading('リスト'), heading('テスト'), heading('ブラウザ')];
+  it('入力の途中でも、入力した文字を含む見出しを短い順に先に出す', () => {
+    const docs = [
+      page('ログイン処理のベストプラクティス'),
+      heading('結果ラベルを追加する'),
+      page('ラベル'),
+    ];
 
-    assert.deepEqual(titles(docs, 'テスト'), ['テスト']);
-    assert.deepEqual(titles(docs, 'ブラウザー'), ['ブラウザ']);
+    assert.deepEqual(titles(docs, 'ラベ'), [
+      'ラベル',
+      '結果ラベルを追加する',
+      'ログイン処理のベストプラクティス',
+    ]);
+  });
+
+  it('1 文字違いの別の単語には一致させない', () => {
+    const docs = [heading('テストの記録'), heading('テキストの検証'), heading('ステップの追加')];
+
+    assert.deepEqual(titles(docs, 'テスト'), ['テストの記録']);
+    assert.deepEqual(titles(docs, 'テキスト'), ['テキストの検証']);
+  });
+
+  it('ほかに見つからなければ、1 文字違いの単語を含む項目を出す', () => {
+    const docs = [heading('ブラウザの設定'), heading('リスト')];
+
+    assert.deepEqual(titles(docs, 'ブラウザー'), ['ブラウザの設定']);
+    assert.deepEqual(titles(docs, 'テスト'), []);
   });
 });
 
@@ -173,6 +194,16 @@ describe('カテゴリの絞り込み', () => {
       'ナビゲーションステップでベース URL をオーバーライドする',
     ]);
   });
+
+  it('選んだカテゴリにすべての単語を含む項目がなければ、そのカテゴリから一部を含む項目を出す', () => {
+    const docs = [
+      heading('並列実行の設定', { category: 'ガイド' }),
+      heading('環境の設定', { category: '設定' }),
+      heading('並列実行', { category: 'ガイド' }),
+    ];
+
+    assert.deepEqual(titles(docs, '並列実行の設定', { category: '設定' }), ['環境の設定']);
+  });
 });
 
 describe('Intl.Segmenter がないブラウザ', () => {
@@ -209,6 +240,13 @@ describe('一致した語の強調', () => {
     assert.equal(
       highlight('ステップ 5: テストを保存する', 'テストの保存'),
       'ステップ 5: [テスト]を[保存]する'
+    );
+  });
+
+  it('長音で区切られた単語も、長音まで強調する', () => {
+    assert.equal(
+      highlight('フィルタービューの保存', 'フィルタービューの保存'),
+      '[フィルタービュー]の[保存]'
     );
   });
 

@@ -14,8 +14,8 @@ export type IndexedSearchDocument = Omit<SearchDocument, 'keywords'> & {
   keywords: string;
 };
 
-export type SearchResult = Omit<SearchDocument, 'keywords'> & {
-  score: number;
+export type SearchResult = SearchDocument & {
+  /** 一致した語。索引と同じく小文字。 */
   terms: string[];
 };
 

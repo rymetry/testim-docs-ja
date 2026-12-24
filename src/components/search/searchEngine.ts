@@ -15,19 +15,26 @@ const LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;
 const FUZZINESS = 0.2;
 /** これより短い日本語は、1 文字違うと「テスト」と「リスト」のように別の単語になる。 */
 const MIN_FUZZY_JAPANESE_LENGTH = 4;
-/** 検索語をそのまま含む見出しが、単語の一部だけを多く含むページより上に来る倍率。 */
-const PHRASE_BOOST = 3;
 
 const defaultSegmenter: WordSegmenter | null =
   typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
 
 /** 空白と記号で区切ったまとまりごとに、含まれる単語を返す。日本語を含まないまとまりは 1 語とする。 */
 function splitWords(text: string, segmenter: WordSegmenter | null): Word[][] {
-  return [...text.matchAll(CHUNK)].map(({ 0: chunk, index }) => {
-    if (!segmenter || !JAPANESE.test(chunk)) return [{ text: chunk, start: index }];
-    return [...segmenter.segment(chunk)]
-      .filter(({ segment }) => LETTER_OR_NUMBER.test(segment))
-      .map((word) => ({ text: word.segment, start: index + word.index }));
+  return [...text.matchAll(CHUNK)].map(({ 0: chunk, index: chunkStart }) => {
+    if (!segmenter || !JAPANESE.test(chunk)) return [{ text: chunk, start: chunkStart }];
+
+    const words: Word[] = [];
+    for (const { segment, index } of segmenter.segment(chunk)) {
+      const previous = words.at(-1);
+      if (previous && segment.startsWith('ー')) {
+        // 「ビュ|ー」のように長音の前で区切られることがある。
+        previous.text += segment;
+      } else if (LETTER_OR_NUMBER.test(segment)) {
+        words.push({ text: segment, start: chunkStart + index });
+      }
+    }
+    return words;
   });
 }
 
@@ -58,64 +65,82 @@ export function createSearchEngine(
   });
   miniSearch.addAll(docs.map((doc) => ({ ...doc, keywords: doc.keywords.join(' ') })));
 
-  const entries = docs.map((doc) => ({
-    doc,
-    title: normalizePhrase(doc.title),
-    description: normalizePhrase(doc.description),
-    keywords: doc.keywords.map(normalizePhrase),
-  }));
-  const docsById = new Map(docs.map((doc) => [doc.id, doc]));
+  const entries = new Map(
+    docs.map((doc) => [
+      doc.id,
+      {
+        doc,
+        title: normalizePhrase(doc.title),
+        description: normalizePhrase(doc.description),
+        keywords: doc.keywords.map(normalizePhrase),
+      },
+    ])
+  );
+
+  const searchWords = (
+    chunks: string[][],
+    { combineWith, fuzzyJapanese }: { combineWith: 'AND' | 'OR'; fuzzyJapanese: boolean }
+  ): SearchResult[] =>
+    miniSearch
+      .search(
+        {
+          combineWith: 'OR',
+          queries: chunks.map((words) => ({ combineWith, queries: words })),
+        },
+        {
+          tokenize: (word) => [word],
+          prefix: true,
+          fuzzy: (word) => {
+            if (!JAPANESE.test(word)) return FUZZINESS;
+            return fuzzyJapanese && word.length >= MIN_FUZZY_JAPANESE_LENGTH && FUZZINESS;
+          },
+          boost: { title: 3, description: 2, keywords: 2 },
+        }
+      )
+      .flatMap(({ id, terms }) => {
+        const entry = entries.get(id);
+        return entry ? [{ ...entry.doc, terms }] : [];
+      });
+
+  /** 単語の区切りは前後の文字で変わるので、単語で見つからない日本語を文字列の一致で補う。短い見出しから並べる。 */
+  const searchPhrase = (phrase: string): SearchResult[] =>
+    JAPANESE.test(phrase)
+      ? [...entries.values()]
+          .filter(({ title, description, keywords }) =>
+            [title, description, ...keywords].some((text) => text.includes(phrase))
+          )
+          .map(({ doc }) => ({ ...doc, terms: [phrase] }))
+          .sort((left, right) => left.title.length - right.title.length)
+      : [];
+
+  /** 検索語が見出しに含まれるかキーワードと同じ項目を、単語の一部だけを多く含む項目より先に並べる。 */
+  const putPhraseFirst = (results: SearchResult[], phrase: string): SearchResult[] => {
+    const hasPhrase = ({ id }: SearchResult) => {
+      const entry = entries.get(id);
+      return entry?.title.includes(phrase) || entry?.keywords.includes(phrase);
+    };
+    return [...results.filter(hasPhrase), ...results.filter((result) => !hasPhrase(result))];
+  };
 
   const search = (query: string, category: string | null): SearchResult[] => {
     const phrase = normalizePhrase(query);
     if (!phrase) return [];
 
-    const isInCategory = (doc: SearchDocument) => !category || doc.category === category;
-    const boostedIds = new Set(
-      entries
-        .filter(({ title, keywords }) => title.includes(phrase) || keywords.includes(phrase))
-        .map(({ doc }) => doc.id)
-    );
-    const searchWords = (chunks: string[][], combineWith: 'AND' | 'OR'): SearchResult[] =>
-      miniSearch
-        .search(
-          {
-            combineWith: 'OR',
-            queries: chunks.map((words) => ({ combineWith, queries: words })),
-          },
-          {
-            tokenize: (word) => [word],
-            prefix: true,
-            fuzzy: (word) =>
-              JAPANESE.test(word) && word.length < MIN_FUZZY_JAPANESE_LENGTH ? false : FUZZINESS,
-            boost: { title: 3, description: 2, keywords: 2 },
-            boostDocument: (id) => (boostedIds.has(id) ? PHRASE_BOOST : 1),
-          }
-        )
-        .flatMap(({ id, score, terms }) => {
-          const doc = docsById.get(id);
-          return doc && isInCategory(doc) ? [{ ...doc, score, terms }] : [];
-        });
+    const inCategory = (results: SearchResult[]) =>
+      category ? results.filter((result) => result.category === category) : results;
 
     const words = splitWords(query, segmenter).map((chunk) => chunk.map(({ text }) => text));
     const contentWords = selectContentWords(words);
-    const wordResults = searchWords(contentWords.length > 0 ? contentWords : words, 'AND');
-
-    // 単語の区切りは前後の文字で変わるので、単語で見つからない項目を文字列の一致で補う。
+    const wordResults = searchWords(contentWords.length > 0 ? contentWords : words, {
+      combineWith: 'AND',
+      fuzzyJapanese: false,
+    });
     const foundIds = new Set(wordResults.map(({ id }) => id));
-    const phraseResults = JAPANESE.test(phrase)
-      ? entries
-          .filter(
-            ({ doc, title, description, keywords }) =>
-              isInCategory(doc) &&
-              !foundIds.has(doc.id) &&
-              [title, description, ...keywords].some((text) => text.includes(phrase))
-          )
-          .map(({ doc }) => ({ ...doc, score: 0, terms: [phrase] }))
-      : [];
+    const phraseResults = searchPhrase(phrase).filter(({ id }) => !foundIds.has(id));
 
-    const results = [...wordResults, ...phraseResults];
-    return results.length > 0 ? results : searchWords(contentWords, 'OR');
+    const results = inCategory([...wordResults, ...phraseResults]);
+    if (results.length > 0) return putPhraseFirst(results, phrase);
+    return inCategory(searchWords(contentWords, { combineWith: 'OR', fuzzyJapanese: true }));
   };
 
   return { search };
