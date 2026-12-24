@@ -106,7 +106,7 @@ describe('heading ids shared with lint:docs', () => {
   }
 });
 
-// 見出しの文言を変えたときに `{#...}` で固定した、公開済みの id の一覧。
+// 見出しの文言を変えたときに `{#...}` で固定した、公開済みの id の一覧。ページ内の順に並べる。
 // 英語原文のアンカーとは違うことがある (例: `parameters---packages-...`)。
 // 取り違えてもページ内にリンクがなければ lint:docs では見つからないので、ここで止める。
 describe('published heading ids', () => {
@@ -118,11 +118,9 @@ describe('published heading ids', () => {
       const file = new URL(`../../src/content/docs/${slug}.md`, import.meta.url);
       const body = readFileSync(file, 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '');
       const { headings } = await render(body, SITE_MARKDOWN_OPTIONS);
-      const rendered = new Set(headings.map((heading) => heading.slug));
       assert.deepEqual(
-        ids.filter((id) => !rendered.has(id)),
-        [],
-        '公開済みの見出し ID がなくなりました'
+        headings.map((heading) => heading.slug).filter((id) => ids.includes(id)),
+        ids
       );
     });
   }
