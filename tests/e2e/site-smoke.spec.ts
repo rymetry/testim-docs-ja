@@ -162,9 +162,21 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
 }
 
-/** WCAG 2 のコントラスト比。背景は、要素自身か最も近い祖先の塗りつぶしから取る。 */
-async function contrastWithBackground(locator: Locator) {
-  return locator.evaluate((element) => {
+/** WCAG AA の下限。`large` は 24px 以上か、太字で 18.66px 以上の文字。 */
+const minimumContrast = { text: 4.5, large: 3, icon: 3 };
+
+/** WCAG 2 のコントラスト比を確かめる。背景は、要素自身か最も近い祖先の塗りつぶしから取る。 */
+async function expectReadable(
+  locator: Locator,
+  kind: keyof typeof minimumContrast,
+  pseudoElement?: string
+) {
+  const contrast = await locator.evaluate(async (element, pseudo) => {
+    const transitions = document
+      .getAnimations()
+      .filter((animation) => animation instanceof CSSTransition);
+    await Promise.allSettled(transitions.map((transition) => transition.finished));
+
     const context = document.createElement('canvas').getContext('2d', {
       willReadFrequently: true,
     })!;
@@ -187,11 +199,12 @@ async function contrastWithBackground(locator: Locator) {
       filled = filled.parentElement;
     }
     const [darker, lighter] = [
-      luminance(getComputedStyle(element).color),
+      luminance(getComputedStyle(element, pseudo).color),
       luminance(getComputedStyle(filled).backgroundColor),
     ].sort((a, b) => a - b);
     return (lighter + 0.05) / (darker + 0.05);
-  });
+  }, pseudoElement);
+  expect(contrast, `${locator} のコントラスト比`).toBeGreaterThanOrEqual(minimumContrast[kind]);
 }
 
 function acknowledgeExpectedDocument404(page: Page) {
@@ -264,7 +277,7 @@ test('トップページから代表ドキュメントへ遷移できる', async
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
 
-test('トップページのボタンとフッターのリンクが背景と見分けられる', async ({ page }) => {
+test('トップページのボタンとアイコンが背景と見分けられる', async ({ page }) => {
   await page.goto('/');
 
   const button = page.getByRole('link', { name: 'ドキュメントを読む' });
@@ -273,21 +286,52 @@ test('トップページのボタンとフッターのリンクが背景と見�
   const restingBackground = await buttonBackground();
   await button.hover();
   await expect.poll(buttonBackground).not.toBe(restingBackground);
-  await button.evaluate((element) =>
-    Promise.all(element.getAnimations().map((animation) => animation.finished))
-  );
-  expect(await contrastWithBackground(button), 'ホバー中のボタンの文字').toBeGreaterThanOrEqual(
-    4.5
-  );
+  await expectReadable(button, 'text');
 
+  const externalLinkIcons = page.locator('main h2 + svg');
+  await expect(externalLinkIcons).toHaveCount(2);
   const footerIcons = page.locator('footer a[aria-label]');
   await expect(footerIcons).toHaveCount(3);
-  for (const icon of await footerIcons.all()) {
-    expect(
-      await contrastWithBackground(icon),
-      (await icon.getAttribute('aria-label')) ?? ''
-    ).toBeGreaterThanOrEqual(3);
+  for (const icon of [...(await externalLinkIcons.all()), ...(await footerIcons.all())]) {
+    await expectReadable(icon, 'icon');
   }
+});
+
+test('ドキュメントページの目次の見出しとカテゴリ選択の矢印が背景と見分けられる', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/docs/administration/api-access');
+  await expectReadable(page.getByRole('heading', { name: '目次' }), 'text');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectReadable(page.locator('select + svg'), 'icon');
+});
+
+test('検索ダイアログの文字が背景と見分けられる', async ({ page }) => {
+  await page.goto('/docs/overview/testim-overview');
+  await page.getByRole('button', { name: '検索' }).click();
+
+  const searchInput = page.getByRole('combobox', { name: '検索クエリ' });
+  await expectReadable(searchInput, 'text', '::placeholder');
+  await expectReadable(page.locator('svg:has(+ [role="combobox"])'), 'icon');
+  await expectReadable(page.getByRole('button', { name: 'すべて', pressed: true }), 'text');
+
+  await searchInput.fill('設定');
+  await expectReadable(page.getByText(/件の結果$|件を表示$/), 'text');
+  const headingResult = page.getByRole('option').filter({ hasText: '#' }).first();
+  await headingResult.hover();
+  await expect(headingResult).toHaveAttribute('aria-selected', 'true');
+  await expectReadable(headingResult.locator('span').first(), 'text');
+  await expectReadable(headingResult.getByText('#', { exact: true }), 'text');
+
+  const category = page
+    .getByRole('group', { name: 'カテゴリフィルター' })
+    .getByRole('button')
+    .nth(1);
+  await category.click();
+  await expect(category).toHaveAttribute('aria-pressed', 'true');
+  await expectReadable(category, 'text');
 });
 
 test('デスクトップのサイドバーからドキュメントへ遷移できる', async ({ page }) => {
@@ -542,7 +586,9 @@ test('404ページが期待どおり表示される', async ({ page }) => {
   const response = await page.goto('/this-page-does-not-exist');
 
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1, name: '404' })).toBeVisible();
+  const statusCode = page.getByRole('heading', { level: 1, name: '404' });
+  await expect(statusCode).toBeVisible();
+  await expectReadable(statusCode, 'large');
   await expect(
     page.getByRole('heading', { level: 2, name: 'ページが見つかりません' })
   ).toBeVisible();

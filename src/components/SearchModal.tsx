@@ -92,7 +92,7 @@ export default function SearchModal() {
       >
         <div className="flex flex-col gap-4 border-b-2 border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
           <svg
-            className="h-6 w-6 text-slate-400"
+            className="h-6 w-6 text-slate-500"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -112,7 +112,7 @@ export default function SearchModal() {
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleInputKeyDown}
             placeholder="キーワードを入力してドキュメントを検索..."
-            className="flex-1 border-none bg-transparent text-base text-slate-900 placeholder-slate-400 outline-none sm:py-5 sm:text-lg"
+            className="flex-1 border-none bg-transparent text-base text-slate-900 placeholder-slate-500 outline-none sm:py-5 sm:text-lg"
             role="combobox"
             aria-label="検索クエリ"
             aria-autocomplete="list"
@@ -142,7 +142,7 @@ export default function SearchModal() {
               aria-pressed={selectedCategory === null}
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
                 selectedCategory === null
-                  ? 'bg-blue-500 text-white'
+                  ? 'bg-blue-600 text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -155,7 +155,7 @@ export default function SearchModal() {
                 aria-pressed={selectedCategory === category}
                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
                   selectedCategory === category
-                    ? 'bg-blue-500 text-white'
+                    ? 'bg-blue-600 text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
