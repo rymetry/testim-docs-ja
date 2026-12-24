@@ -15,7 +15,7 @@ export type IndexedSearchDocument = Omit<SearchDocument, 'keywords'> & {
 };
 
 export type SearchResult = SearchDocument & {
-  /** 一致した単語と文字列。小文字で、空白と記号の有無は元の文字列と違うことがある。 */
+  /** 一致した単語と、日本語を含む検索語。`splitByMatch` に渡して一致した箇所を求める。 */
   terms: string[];
 };
 

@@ -1,81 +1,128 @@
-/** サイト内検索の索引作成、検索、一致箇所の判定。日本語は `Intl.Segmenter` で単語に分ける。 */
+/** サイト内検索の索引作成、検索、一致箇所の判定。英数字の単語は MiniSearch、日本語の単語は文字列の一致で探す。 */
 import MiniSearch from 'minisearch';
-import type { IndexedSearchDocument, SearchDocument, SearchEngine, SearchResult } from './types';
+import type { IndexedSearchDocument, SearchDocument, SearchEngine } from './types';
 
 type WordSegmenter = Pick<Intl.Segmenter, 'segment'>;
-type Word = { text: string; start: number };
+/** 項目の id と、その項目に一致した単語の数、関連度、強調する語。 */
+type Matches = Map<string, { wordCount: number; score: number; terms: string[] }>;
 
+const KATAKANA = '\\p{Script=Katakana}ー';
+const JAPANESE_LETTERS = `${KATAKANA}\\p{Script=Hiragana}\\p{Script=Han}`;
 const SEPARATORS = '\\n\\r\\p{Z}\\p{P}';
-const CHUNK = new RegExp(`[^${SEPARATORS}]+`, 'gu');
-const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー]/u;
-const HIRAGANA_ONLY = /^[\p{Script=Hiragana}ー]+$/u;
-const JAPANESE_BEFORE_SPACE = new RegExp(`(${JAPANESE.source}) `, 'gu');
-const JAPANESE_AFTER_SPACE = new RegExp(` (${JAPANESE.source})`, 'gu');
-const LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;
 
-const FUZZINESS = 0.2;
-/** これより短い日本語は、1 文字違うと「テスト」と「リスト」のように別の単語になる。 */
-const MIN_FUZZY_JAPANESE_LENGTH = 4;
+const JAPANESE = new RegExp(`[${JAPANESE_LETTERS}]`, 'u');
+const STARTS_WITH_KATAKANA = new RegExp(`^[${KATAKANA}]`, 'u');
+const HIRAGANA_ONLY = /^[\p{Script=Hiragana}ー]+$/u;
+/** これより短いカタカナ語は、1 文字違うと「ステップ」と「スキップ」のように別の単語になる。 */
+const LONG_KATAKANA_WORD = new RegExp(`^[${KATAKANA}]{5,}$`, 'u');
+const COMPOUND = new RegExp(`^(?:[${KATAKANA}]{4,}|\\p{Script=Han}{4,})$`, 'u');
+/** 空白と記号で区切ったまとまり。 */
+const CHUNK = new RegExp(`[^${SEPARATORS}]+`, 'gu');
+/** 文字の種類で区切った単語。「自動」が「動かない」に一致しないように、漢字 1 文字は送り仮名の 1 文字目まで含める。 */
+const WORD = new RegExp(
+  [
+    `[${KATAKANA}]+`,
+    '\\p{Script=Han}{2,}',
+    '\\p{Script=Han}(?:(?![をのがはにでとへもや])\\p{Script=Hiragana})?',
+    '\\p{Script=Hiragana}[\\p{Script=Hiragana}ー]*',
+    `[^${JAPANESE_LETTERS}${SEPARATORS}]+`,
+  ].join('|'),
+  'gu'
+);
+
+const BOOST = { title: 3, description: 2, keywords: 2 };
 
 const defaultSegmenter: WordSegmenter | null =
   typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
 
-/** 空白と記号で区切ったまとまりごとに、含まれる単語を返す。日本語を含まないまとまりは 1 語とする。 */
-function splitWords(text: string, segmenter: WordSegmenter | null): Word[][] {
-  return [...text.matchAll(CHUNK)].map(({ 0: chunk, index: chunkStart }) => {
-    if (!segmenter || !JAPANESE.test(chunk)) return [{ text: chunk, start: chunkStart }];
-
-    const words: Word[] = [];
-    for (const { segment, index } of segmenter.segment(chunk)) {
-      const previous = words.at(-1);
-      if (previous && segment.startsWith('ー')) {
-        // 「ビュ|ー」のように長音の前で区切られることがある。
-        previous.text += segment;
-      } else if (LETTER_OR_NUMBER.test(segment)) {
-        words.push({ text: segment, start: chunkStart + index });
-      }
-    }
-    return words;
-  });
+/**
+ * 「結果表示」のような複合語を分ける。漢字の 1 文字の断片は接頭辞か接尾辞なので除く。
+ * カタカナの短い断片は「プラグイン」の「イン」のように意味を持たないことが多いので、出たときは分けない。
+ */
+function splitCompound(word: string, segmenter: WordSegmenter | null): string[] {
+  if (!segmenter || !COMPOUND.test(word)) return [word];
+  const parts = [...segmenter.segment(word)].map(({ segment }) => segment);
+  if (!STARTS_WITH_KATAKANA.test(word)) return parts.filter(({ length }) => length >= 2);
+  return parts.every(({ length }) => length >= 3) ? parts : [word];
 }
 
-/** 記号、大文字と小文字、日本語の前後の空白の違いをなくす。 */
-function normalizePhrase(text: string): string {
-  return (text.match(CHUNK) ?? [])
-    .join(' ')
-    .toLowerCase()
-    .replace(JAPANESE_BEFORE_SPACE, '$1')
-    .replace(JAPANESE_AFTER_SPACE, '$1');
-}
-
-/** `normalizePhrase` が消す空白と記号を挟んでいても、元の文字列の一致箇所を見つける。 */
-function toPhrasePattern(phrase: string): RegExp {
-  const characters = [...phrase];
-  const source = characters.map((character, index) => {
-    if (character === ' ') return `[${SEPARATORS}]+`;
-    const literal = character.replace(/[.*+?^${}()|[\]\\]/, '\\$&');
-    const next = characters.at(index + 1);
-    const isBesideJapanese = JAPANESE.test(character) || (next && JAPANESE.test(next));
-    return next && isBesideJapanese ? `${literal}[${SEPARATORS}]*` : literal;
-  });
-  return new RegExp(source.join(''), 'giu');
-}
-
-/** ひらがなだけの語は助詞や活用語尾とみなし、単語での検索に使わない。 */
-function selectContentWords(chunks: string[][]): string[][] {
-  return chunks
-    .map((words) => words.filter((word) => !HIRAGANA_ONLY.test(word)))
+/** まとまりごとの単語を返す。ひらがなだけの語は助詞や活用語尾とみなして除く。 */
+function selectContentWords(query: string, segmenter: WordSegmenter | null): string[][] {
+  return (query.match(CHUNK) ?? [])
+    .map((chunk) =>
+      (chunk.match(WORD) ?? [])
+        .filter((word) => !HIRAGANA_ONLY.test(word))
+        .flatMap((word) => splitCompound(word, segmenter))
+    )
     .filter((words) => words.length > 0);
 }
 
-/** 両方にある項目は 1 つにまとめ、どちらで一致した箇所も強調できるようにする。 */
-function mergeResults(first: SearchResult[], second: SearchResult[]): SearchResult[] {
-  const merged = new Map(first.map((result) => [result.id, result]));
-  for (const result of second) {
-    const terms = merged.get(result.id)?.terms ?? [];
-    merged.set(result.id, { ...result, terms: [...terms, ...result.terms] });
+/** text に一致する正規表現を作る。日本語の前後の空白、語末の長音（短い語は除く）、記号の違いは無視する。 */
+function toPattern(text: string): string {
+  const patterns = (text.match(CHUNK) ?? []).map((chunk) => {
+    const characters = [...(chunk.length > 3 ? chunk.replace(/ー$/u, '') : chunk)];
+    const pattern = characters.map((character, index) => {
+      const literal = character.replace(/[.*+?^${}()|[\]\\]/, '\\$&');
+      const next = characters.at(index + 1);
+      return next && JAPANESE.test(character + next) ? `${literal}\\p{Z}*` : literal;
+    });
+    return pattern.join('') + (/\p{Script=Katakana}ー?$/u.test(chunk) ? 'ー?' : '');
+  });
+  return patterns.join(`[${SEPARATORS}]*`);
+}
+
+/** カタカナ語と英数字の単語は、途中からではなく先頭から一致する箇所だけを対象にする。 */
+function toWordStart(query: string): string {
+  const text = query.match(CHUNK)?.[0] ?? '';
+  if (STARTS_WITH_KATAKANA.test(text)) return `(?:^|[^${KATAKANA}])`;
+  return JAPANESE.test(text.charAt(0)) ? '' : `(?:^|[${SEPARATORS}${JAPANESE_LETTERS}])`;
+}
+
+/** 検索語と同じ題名は 0、題名に含むか同じキーワードがあれば 1、説明文かキーワードに含めば 2、その他は 3。 */
+function createPhraseRank(query: string): (doc: SearchDocument) => number {
+  const pattern = toPattern(query);
+  const equal = new RegExp(`^[${SEPARATORS}]*${pattern}[${SEPARATORS}]*$`, 'iu');
+  const included = new RegExp(`${toWordStart(query)}${pattern}`, 'iu');
+
+  return ({ title, description, keywords }) => {
+    if (equal.test(title)) return 0;
+    if (included.test(title) || keywords.some((keyword) => equal.test(keyword))) return 1;
+    return [description, ...keywords].some((text) => included.test(text)) ? 2 : 3;
+  };
+}
+
+function mergeMatches(matchesOfWords: Matches[]): Matches {
+  const merged: Matches = new Map();
+  for (const [id, match] of matchesOfWords.flatMap((matches) => [...matches])) {
+    const previous = merged.get(id) ?? { wordCount: 0, score: 0, terms: [] };
+    merged.set(id, {
+      wordCount: previous.wordCount + match.wordCount,
+      score: previous.score + match.score,
+      terms: [...previous.terms, ...match.terms],
+    });
   }
-  return [...merged.values()];
+  return merged;
+}
+
+/** 多くの項目に現れる単語ほど点を低くし、短い文字列の一致ほど点を高くする。 */
+function matchJapaneseWord(word: string, docs: SearchDocument[]): Matches {
+  const pattern = new RegExp(toPattern(word), 'iu');
+  const scoreText = (text: string) => (pattern.test(text) ? 0.5 + word.length / text.length : 0);
+
+  const scores = docs
+    .map(({ id, title, description, keywords }) => ({
+      id,
+      score:
+        BOOST.title * scoreText(title) +
+        BOOST.description * scoreText(description) +
+        BOOST.keywords * Math.max(0, ...keywords.map(scoreText)),
+    }))
+    .filter(({ score }) => score > 0);
+  const rarity = Math.log(1 + docs.length / (scores.length + 1));
+
+  return new Map(
+    scores.map(({ id, score }) => [id, { wordCount: 1, score: score * rarity, terms: [word] }])
+  );
 }
 
 export function createSearchEngine(
@@ -85,105 +132,72 @@ export function createSearchEngine(
   const miniSearch = new MiniSearch<IndexedSearchDocument>({
     fields: ['title', 'description', 'keywords'],
     tokenize: (text) =>
-      splitWords(text, segmenter).flatMap((words) => words.map(({ text }) => text)),
+      (text.match(WORD) ?? []).filter(
+        (word) => !JAPANESE.test(word) || STARTS_WITH_KATAKANA.test(word)
+      ),
   });
   miniSearch.addAll(docs.map((doc) => ({ ...doc, keywords: doc.keywords.join(' ') })));
 
-  const entries = new Map(
-    docs.map((doc) => [
-      doc.id,
-      {
-        doc,
-        title: normalizePhrase(doc.title),
-        description: normalizePhrase(doc.description),
-        keywords: doc.keywords.map(normalizePhrase),
-      },
-    ])
-  );
+  /** 単語の先頭か、つづりの近い単語に一致した項目を返す。 */
+  const matchIndexedWord = (word: string): Matches =>
+    new Map(
+      miniSearch
+        .search(word, { prefix: true, fuzzy: 0.2, boost: BOOST })
+        .map(({ id, score, terms }) => [id, { wordCount: 1, score, terms }])
+    );
 
-  const searchWords = (
-    chunks: string[][],
-    { combineWith, fuzzyJapanese }: { combineWith: 'AND' | 'OR'; fuzzyJapanese: boolean }
-  ): SearchResult[] =>
-    miniSearch
-      .search(
-        {
-          combineWith: 'OR',
-          queries: chunks.map((words) => ({ combineWith, queries: words })),
-        },
-        {
-          tokenize: (word) => [word],
-          prefix: true,
-          fuzzy: (word) => {
-            if (!JAPANESE.test(word)) return FUZZINESS;
-            return fuzzyJapanese && word.length >= MIN_FUZZY_JAPANESE_LENGTH && FUZZINESS;
-          },
-          boost: { title: 3, description: 2, keywords: 2 },
-        }
-      )
-      .flatMap(({ id, terms }) => {
-        const entry = entries.get(id);
-        return entry ? [{ ...entry.doc, terms }] : [];
-      });
+  const search: SearchEngine['search'] = (query, category) => {
+    const candidates = docs.filter((doc) => !category || doc.category === category);
 
-  /** 単語の区切りは前後の文字で変わるので、単語で見つからない日本語を文字列の一致で補う。短い見出しから並べる。 */
-  const searchPhrase = (phrase: string): SearchResult[] =>
-    JAPANESE.test(phrase)
-      ? [...entries.values()]
-          .filter(({ title, description, keywords }) =>
-            [title, description, ...keywords].some((text) => text.includes(phrase))
-          )
-          .map(({ doc }) => ({ ...doc, terms: [phrase] }))
-          .sort((left, right) => left.title.length - right.title.length)
-      : [];
-
-  /** 検索語と同じ題名、検索語を題名に含むかキーワードに持つ項目、その他の順に並べる。 */
-  const sortByPhrase = (results: SearchResult[], phrase: string): SearchResult[] => {
-    const rank = ({ id }: SearchResult) => {
-      const entry = entries.get(id);
-      if (entry?.title === phrase) return 0;
-      return entry?.title.includes(phrase) || entry?.keywords.includes(phrase) ? 1 : 2;
+    const matchWord = (word: string): Matches => {
+      if (!JAPANESE.test(word)) return matchIndexedWord(word);
+      const matches = matchJapaneseWord(word, candidates);
+      const isTypo = matches.size === 0 && LONG_KATAKANA_WORD.test(word);
+      return isTypo ? matchIndexedWord(word) : matches;
     };
-    return [...results].sort((left, right) => rank(left) - rank(right));
-  };
 
-  const search = (query: string, category: string | null): SearchResult[] => {
-    const phrase = normalizePhrase(query);
-    if (!phrase) return [];
+    /** すべての単語を含む項目がなければ、一部の単語を含む項目を返す。 */
+    const matchWords = (words: string[]): Matches => {
+      const matches = mergeMatches(words.map(matchWord));
+      const complete = [...matches].filter(([, { wordCount }]) => wordCount === words.length);
+      return complete.length > 0 ? new Map(complete) : matches;
+    };
 
-    const inCategory = (results: SearchResult[]) =>
-      category ? results.filter((result) => result.category === category) : results;
+    const contentWords = selectContentWords(query, segmenter);
+    const matches = mergeMatches(
+      (contentWords.length > 0 ? contentWords : [[query]]).map(matchWords)
+    );
+    const rank = createPhraseRank(query);
+    const queryTerms = JAPANESE.test(query) ? [query] : [];
 
-    const words = splitWords(query, segmenter).map((chunk) => chunk.map(({ text }) => text));
-    const contentWords = selectContentWords(words);
-    const wordResults = searchWords(contentWords, { combineWith: 'AND', fuzzyJapanese: false });
-    const results = inCategory(mergeResults(wordResults, searchPhrase(phrase)));
-    if (results.length > 0) return sortByPhrase(results, phrase);
-    return inCategory(searchWords(contentWords, { combineWith: 'OR', fuzzyJapanese: true }));
+    return candidates
+      .flatMap((doc) => {
+        const match = matches.get(doc.id);
+        return match ? [{ doc, match, rank: rank(doc) }] : [];
+      })
+      .sort(
+        (left, right) =>
+          left.rank - right.rank ||
+          right.match.wordCount - left.match.wordCount ||
+          right.match.score - left.match.score
+      )
+      .map(({ doc, match }) => ({ ...doc, terms: [...match.terms, ...queryTerms] }));
   };
 
   return { search };
 }
 
 /** 検索で一致した語（`SearchResult['terms']`）の箇所で text を分ける。隣り合う箇所は 1 つにまとめる。 */
-export function splitByMatch(
-  text: string,
-  terms: string[],
-  segmenter: WordSegmenter | null = defaultSegmenter
-): { text: string; isMatch: boolean }[] {
+export function splitByMatch(text: string, terms: string[]): { text: string; isMatch: boolean }[] {
   const matched = new Array<boolean>(text.length).fill(false);
+  const mark = ({ 0: match, index }: RegExpExecArray) =>
+    matched.fill(true, index, index + match.length);
 
-  for (const word of splitWords(text, segmenter).flat()) {
-    if (terms.includes(word.text.toLowerCase())) {
-      matched.fill(true, word.start, word.start + word.text.length);
-    }
+  for (const word of text.matchAll(WORD)) {
+    if (terms.includes(word[0].toLowerCase())) mark(word);
   }
-
-  // 1 文字の語は無関係な箇所にも多く現れるので、単語として一致した箇所だけを強調する。
-  for (const term of terms.filter(({ length }) => length >= 2)) {
-    for (const { 0: match, index } of text.matchAll(toPhrasePattern(term))) {
-      matched.fill(true, index, index + match.length);
-    }
+  for (const term of terms.filter((term) => JAPANESE.test(term))) {
+    for (const match of text.matchAll(new RegExp(toPattern(term), 'giu'))) mark(match);
   }
 
   const parts: { text: string; isMatch: boolean }[] = [];
