@@ -99,7 +99,7 @@ API 検証ステップで応答を検証します。ヘッダー／ボディ／�
 
 ![API テストのスクリーンショット](/images/advanced-features/api-testing/9c95b25-assertions.png)
 
-12. Assertion では表現しきれない複雑な検証や追加処理（失敗時にカスタムエラーメッセージを投げるなど）を行いたい場合は、**Run additional code on request results** をオンにします。ここではレスポンス結果を受け取って任意の JavaScript コードを実行できます。パラメーターも利用可能で、詳しくは後述の Using Parameters を参照してください。
+12. Assertion では表現しきれない複雑な検証や追加処理（失敗時にカスタムエラーメッセージを投げるなど）を行いたい場合は、**Run additional code on request results** をオンにします。ここではレスポンス結果を受け取って任意の JavaScript コードを実行できます。パラメーターも利用可能で、詳しくは後述の「パラメーターの使用」を参照してください。
 
 ![API テストのスクリーンショット](/images/advanced-features/api-testing/a99b5db-run_additional_code.png)
 
@@ -116,7 +116,7 @@ API 検証ステップで応答を検証します。ヘッダー／ボディ／�
 15. **Allow API request retry** では、リクエストが失敗した場合に再送を行うかどうかを制御します。
 16. チェックを付ける – リクエスト自体が失敗したとき（エラーステータスコードのとき）のみ再送を行います。
 17. チェックを外す – ステータスコードがエラーであっても再送は行わず、検証と追加コードの実行に進みます。例えば「エラーコードであること」を Assertion で期待している場合などに有用です。
-18. **Params** フィールドでは、後述の [送信する HTTP リクエストでのパラメーター利用](/docs/advanced-editing/api-testing#using-parameters-in-the-sent-http-request) で利用するパラメーターを定義します。
+18. **Params** フィールドでは、後述の [送信する HTTP リクエストでのパラメーター利用](/docs/advanced-editing/api-testing#using-parameters-in-the-sent-http-request) で使うパラメーターを定義します。
 
 :::note
 テストをブラウザ経由で実行していて、直前のステップでページの読み込みが完了していない場合、このステップは失敗することがあります。前のステップでページロードが発生する場合は、API ステップの前に [wait for](/docs/advanced-editing/wait-for) ステップを追加し、ページの読み込み完了を確認してください。

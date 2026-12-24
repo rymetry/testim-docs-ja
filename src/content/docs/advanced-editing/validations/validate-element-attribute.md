@@ -60,7 +60,7 @@ keywords:
 
 ![検証](/images/validations/validate-element-attribute/6a2c9cd-elementattvalidation.png)
 
-8. **Attribute name** に検証したい属性名を入力します（例: `checkable`、`checked`、`className`、`clickable`）。指定できる属性は [利用可能な属性一覧](/docs/advanced-editing/validations/validate-element-attribute#利用可能な属性一覧) を参照してください。
+8. **Attribute name** に検証したい属性名を入力します（例: `checkable`、`checked`、`className`、`clickable`）。指定できる属性については [利用可能な属性一覧](/docs/advanced-editing/validations/validate-element-attribute#利用可能な属性一覧) を参照してください。
 9. **Expected value** に期待値を入力します（例: `true`）。
 
 :::note

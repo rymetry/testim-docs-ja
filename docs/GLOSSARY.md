@@ -2693,7 +2693,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | test configuration | プロジェクト設定セクション（小文字） |
 | Test Configuration | テスト設定画面 |
 | Test Configuration | プロジェクト設定セクション |
-| Test Configuration Hooks Run Parameters | Test Configuration Hooks パラメーター |
 | Test Configuration Properties | Test Configuration プロパティパネル |
 | Test Data | テストデータ機能（再掲） |
 | Test Data property | Test Data プロパティ |
