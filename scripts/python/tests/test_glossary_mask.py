@@ -297,6 +297,7 @@ class TestClassifySegment:
             "One option—Body (JSON)—remains.",
             "One option—テスト構成—remains.",
             "One option—.docx—remains.",
+            "Navigate to Runs > Configuration List.",
         ],
     )
     def test_untranslated_words_next_to_term_are_reported(self, text):
