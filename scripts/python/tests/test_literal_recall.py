@@ -1,4 +1,4 @@
-"""全ページの数値を 1 つずつ書き換え、検査が見逃すものを数える (issue #488)。"""
+"""全ページのコードと数値を 1 か所ずつ書き換え、検査が見逃すものを数える (issue #488)。"""
 
 from __future__ import annotations
 
@@ -7,8 +7,10 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from bs4 import BeautifulSoup
 
 from testim_parity.align import align_segments
+from testim_parity.html_structure import compare_html_structure
 from testim_parity.ja_render import render_ja_markdown
 from testim_parity.literals import number_counts
 from testim_parity.preprocess_en import preprocess_en_html
@@ -90,3 +92,34 @@ def test_changed_number_is_missed_only_where_japanese_repeats_it() -> None:
         ]
     assert changed > 400
     assert missed == repeated
+
+
+def _with_one_word_mistyped(code: str) -> str:
+    """``//`` コメントのない最初の行で、英単語の隣り合う 2 文字を入れ替える。"""
+    start = 0
+    for line in code.splitlines(keepends=True):
+        word = re.search(r"(?!([A-Za-z])\1)[A-Za-z]{2}", line)
+        if word and not re.search(r"(^|\s)//", line):
+            at = start + word.start()
+            return f"{code[:at]}{code[at + 1]}{code[at]}{code[at + 2 :]}"
+        start += len(line)
+    raise AssertionError(f"no word to mistype in {code}")
+
+
+def test_mistyped_word_is_caught_in_every_code_block() -> None:
+    mistyped = 0
+    for slug, en_html, ja_html in _pages():
+        soup = BeautifulSoup(ja_html, "lxml")
+        blocks = [pre for pre in soup.find_all("pre") if pre.find_parent("table") is None]
+        if not blocks:
+            continue
+        for pre in blocks:
+            pre.string = _with_one_word_mistyped(pre.get_text())
+        mistyped += len(blocks)
+        reported = [
+            issue["detail"].split(":")[0]
+            for issue in compare_html_structure(en_html, str(soup), slug=slug)
+            if issue["type"] == "code-block-content-mismatch"
+        ]
+        assert reported == [f"コードブロック #{n}" for n in range(1, len(blocks) + 1)], slug
+    assert mistyped > 180

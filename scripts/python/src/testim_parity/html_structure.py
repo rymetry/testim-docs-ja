@@ -1,8 +1,9 @@
 """EN (patched) HTML と JA rendered HTML の DOM 構造比較。
 
 ``checks.compare_snapshot_structure`` (turndown markdown + 行 regex) の置き換え。
-issue type / severity / detail wording は同一契約で、``code-block-count-mismatch``
-だけが追加。JA 側は ``ja_render.render_ja_markdown`` の出力を受け取る。
+issue type / severity / detail wording は同一契約で、``code-block-count-mismatch`` と
+``code-block-content-mismatch`` だけが追加。JA 側は ``ja_render.render_ja_markdown`` の出力を
+受け取る。
 
 数え方 (両側同一):
 
@@ -18,7 +19,8 @@ issue type / severity / detail wording は同一契約で、``code-block-count-m
   同じ位置にあれば段落とする: ``.MCDropDownHead`` 1 つ、および block container
   直下で block 要素に区切られた bare text の run 1 つ (どちらも segment 抽出では
   paragraph になる)。
-- コードブロック: ``table`` の外にある ``<pre>``。
+- コードブロック: ``table`` の外にある ``<pre>``。総数が両側で等しいときは、同じ順番の
+  ブロック同士で中身も比較する (``literals.code_words``)。``<br>`` は改行として読む。
 - table: ``extract_html_tables`` + 既存の cell 比較。cell 内の
   ``span.FileOrFilePath`` は ``<code>`` と同じく token 化し、``<br>`` と block
   境界には空白を入れて隣接テキストの融合を防ぐ。
@@ -37,12 +39,14 @@ from __future__ import annotations
 
 import html
 import re
+from itertools import zip_longest
 from typing import Any
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 
 from .checks import _apply_artifacts, _compare_section_counts, _compare_tables, _with_severity
 from .extract import extract_html_tables
+from .literals import code_words
 from .segments_en import CALLOUT_NORMALIZATION_SLUGS, _clean_soup, _is_callout_div
 
 __all__ = ["compare_html_structure"]
@@ -76,6 +80,8 @@ def _parse(source: str, slug: str | None, allow: frozenset[str] | None) -> tuple
         for block in cell.find_all(_CELL_BLOCK_TAGS):
             block.insert_before(" ")
             block.insert_after(" ")
+    for br in root.select("pre br"):
+        br.replace_with("\n")
     tables = extract_html_tables(str(root))
     for table in tables:
         table["rows"] = [[html.unescape(cell) for cell in row] for row in table["rows"]]
@@ -292,6 +298,36 @@ def _count_issues(
     return issues
 
 
+def _code_content_issues(en_root: Tag, ja_root: Tag) -> list[dict[str, Any]]:
+    en_blocks, ja_blocks = (
+        [
+            code_words(pre.get_text())
+            for pre in root.find_all("pre")
+            if not _inside(pre, _TABLE, False)
+        ]
+        for root in (en_root, ja_root)
+    )
+    if len(en_blocks) != len(ja_blocks):
+        return []
+    issues: list[dict[str, Any]] = []
+    for number, (en, ja) in enumerate(zip(en_blocks, ja_blocks, strict=True), 1):
+        if en == ja:
+            continue
+        first = next(i for i, (a, b) in enumerate(zip_longest(en, ja)) if a != b)
+        en_part, ja_part = (" ".join(words[first : first + 3]) for words in (en, ja))
+        issues.append(
+            _with_severity(
+                {
+                    "type": "code-block-content-mismatch",
+                    "detail": (
+                        f'コードブロック #{number}: 最初の不一致 EN="{en_part}", JA="{ja_part}"'
+                    ),
+                }
+            )
+        )
+    return issues
+
+
 def compare_html_structure(en_html: str, ja_html: str, *, slug: str) -> list[dict[str, Any]]:
     """EN / JA HTML の shape / count 比較。EN artifact があれば全 issue に ``artifacts``。"""
     en_root, en_tables = _parse(en_html, slug, CALLOUT_NORMALIZATION_SLUGS)
@@ -302,4 +338,5 @@ def compare_html_structure(en_html: str, ja_html: str, *, slug: str) -> list[dic
     issues.extend(_compare_tables(en_tables, ja_tables))
     issues.extend(_heading_issues(en_headings, ja_headings))
     issues.extend(_count_issues(_counts(en_root, en_headings), _counts(ja_root, ja_headings)))
+    issues.extend(_code_content_issues(en_root, ja_root))
     return _apply_artifacts(issues, _artifacts(en_root))

@@ -11,6 +11,7 @@ import pytest
 from testim_parity.detection.check_source_parity import check_source_parity
 from testim_parity.project import ROOT_DIR
 
+_CLI = "running-tests/the-command-line-cli"
 _PROJECTS = "cli/manage-projects-from-the-cli"
 
 
@@ -27,7 +28,7 @@ def _gate(root: Path, slug: str, wrong: tuple[str, str] | None) -> int:
     return check_source_parity(root_dir=root, slug=slug, stdout=io.StringIO(), stderr=io.StringIO())
 
 
-@pytest.mark.parametrize("slug", [_PROJECTS])
+@pytest.mark.parametrize("slug", [_CLI, _PROJECTS])
 def test_unmodified_page_passes(tmp_path: Path, slug: str) -> None:
     assert _gate(tmp_path, slug, None) == 0
 
@@ -35,6 +36,9 @@ def test_unmodified_page_passes(tmp_path: Path, slug: str) -> None:
 @pytest.mark.parametrize(
     ("slug", "right", "wrong"),
     [
+        pytest.param(
+            _CLI, 'testim --label "<YOUR LABEL>"', 'testim --lable "<YOUR LABEL>"', id="--lable"
+        ),
         pytest.param(_PROJECTS, "コマンドは 429 エラー", "コマンドは 492 エラー", id="429-to-492"),
         pytest.param(_PROJECTS, "500 を超える", "300 を超える", id="500-to-300"),
     ],
