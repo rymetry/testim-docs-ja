@@ -240,10 +240,14 @@ test('デスクトップのサイドバーの外部リンクが英語サイト�
     policyLink.nextPage,
   ]);
 
+  const link = navigation.getByRole('link', {
+    name: `${policyLink.title} （外部サイト）`,
+    exact: true,
+  });
+  await expect(link.locator('svg')).toBeVisible();
+
   const opened = page.waitForEvent('popup');
-  await navigation
-    .getByRole('link', { name: `${policyLink.title} （外部サイト）`, exact: true })
-    .click();
+  await link.click();
   await expect(await opened).toHaveURL(policyLink.url);
   await expect(page).toHaveURL(/\/docs\/overview\/testim-overview\/?$/);
 });
