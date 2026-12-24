@@ -16,11 +16,29 @@ from testim_parity.literals import code_words, number_counts
         ),
         pytest.param("information: &#x9;• status", "情報: status", id="double-escaped entity"),
         pytest.param("3rd party apps", "サードパーティアプリ", id="3rd party"),
+        pytest.param("up to 1,500,000 runs", "最大 1500000 回", id="thousands separator"),
         pytest.param("exceeds 16 million addresses", "1600 万アドレスを超える", id="million"),
+        pytest.param("exceeds 16 million addresses", "16000000 アドレスを超える", id="digits"),
+        pytest.param("1.5 million users", "150 万ユーザー", id="decimal million"),
     ],
 )
 def test_spellings_that_differ_without_a_number_difference(en: str, ja: str) -> None:
     assert number_counts(en) == number_counts(ja)
+
+
+@pytest.mark.parametrize(
+    ("en", "ja"),
+    [
+        pytest.param("up to 500 runs", "最大 1,500 回", id="added thousands"),
+        pytest.param("exceeds 16 million addresses", "1600 アドレスを超える", id="lost scale"),
+    ],
+)
+def test_wrong_number_is_missing(en: str, ja: str) -> None:
+    assert number_counts(en) - number_counts(ja)
+
+
+def test_comma_separated_list_is_not_one_number() -> None:
+    assert number_counts("tests 1,2,300") == {"1": 1, "2": 1, "300": 1}
 
 
 def test_counts_each_occurrence() -> None:

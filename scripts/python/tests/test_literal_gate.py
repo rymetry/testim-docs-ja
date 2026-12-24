@@ -11,6 +11,7 @@ from testim_parity.project import ROOT_DIR
 
 _CLI = "running-tests/the-command-line-cli"
 _PROJECTS = "cli/manage-projects-from-the-cli"
+_SALESFORCE = "salesforce-testing/troubleshoot"
 
 
 def _gate(root: Path, slug: str, wrong: tuple[str, str] | None) -> int:
@@ -26,7 +27,7 @@ def _gate(root: Path, slug: str, wrong: tuple[str, str] | None) -> int:
     return check_source_parity(root_dir=root, slug=slug, stdout=io.StringIO(), stderr=io.StringIO())
 
 
-@pytest.mark.parametrize("slug", [_CLI, _PROJECTS])
+@pytest.mark.parametrize("slug", [_CLI, _PROJECTS, _SALESFORCE])
 def test_unmodified_page_passes(tmp_path: Path, slug: str) -> None:
     assert _gate(tmp_path, slug, None) == 0
 
@@ -39,6 +40,10 @@ def test_unmodified_page_passes(tmp_path: Path, slug: str) -> None:
         ),
         pytest.param(_PROJECTS, "コマンドは 429 エラー", "コマンドは 492 エラー", id="429-to-492"),
         pytest.param(_PROJECTS, "500 を超える", "300 を超える", id="500-to-300"),
+        pytest.param(_PROJECTS, "500 を超える", "1,500 を超える", id="500-to-1,500"),
+        pytest.param(
+            _SALESFORCE, "1600 万アドレスを超えている", "1600 アドレスを超えている", id="lost-scale"
+        ),
     ],
 )
 def test_wrong_literal_fails(tmp_path: Path, slug: str, right: str, wrong: str) -> None:

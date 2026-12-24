@@ -43,7 +43,7 @@ def _pages() -> Iterator[tuple[str, str, str]]:
 
 def _with_one_number_changed(ja_text: str, number: str) -> str:
     before = number_counts(ja_text)
-    for found in re.finditer(re.escape(number), ja_text):
+    for found in re.finditer(r"\d+", ja_text):
         changed = f"{ja_text[: found.end()]}7{ja_text[found.end() :]}"
         if number_counts(changed)[number] == before[number] - 1:
             return changed

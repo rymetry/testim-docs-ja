@@ -3,13 +3,15 @@ from __future__ import annotations
 import html
 import re
 from collections import Counter
+from decimal import Decimal
 
 __all__ = ["code_words", "number_counts"]
 
 _LIST_NUMBER = re.compile(r"^\d+\.\s")
 _NOT_A_NUMBER = re.compile(r"https?://[!-~]+|3rd party")
-_MILLIONS = re.compile(r"(\d+) million")
-_NUMBER = re.compile(r"\d+(?:\.\d+)*")
+_GROUPED_DIGITS = re.compile(r"(?<![\d,])\d{1,3}(?:,\d{3})+(?!,?\d)")
+_SCALES = {"million": 1_000_000, "万": 10_000}
+_NUMBER = re.compile(rf"(\d+(?:\.\d+)?)\s*({'|'.join(_SCALES)})|\d+(?:\.\d+)*")
 
 # 英語原文では、行末の ``\`` がこの文字列に化けている。
 _EN_LINE_CONTINUATION = "§§§LINEBREAK§§§"
@@ -18,12 +20,17 @@ _TRAILING_COMMA = re.compile(r",(?=\s*[\])}])")
 _CODE_WORD = re.compile(r"""[\w@$%.-]+|[^\s"'“”;()]""")
 
 
+def _number(found: re.Match[str]) -> str:
+    digits, scale = found.groups()
+    return f"{(Decimal(digits) * _SCALES[scale]).normalize():f}" if scale else found[0]
+
+
 def number_counts(text: str) -> Counter[str]:
     """segment の ``textNorm`` に現れる数値と回数。行頭の ``N.`` はリスト番号なので含めない。"""
     text = _LIST_NUMBER.sub("", html.unescape(text))
     text = _NOT_A_NUMBER.sub("", text)
-    text = _MILLIONS.sub(lambda m: str(int(m[1]) * 100), text)
-    return Counter(_NUMBER.findall(text))
+    text = _GROUPED_DIGITS.sub(lambda m: m[0].replace(",", ""), text)
+    return Counter(map(_number, _NUMBER.finditer(text)))
 
 
 def code_words(code: str) -> list[str]:
