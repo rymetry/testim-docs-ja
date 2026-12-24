@@ -233,12 +233,13 @@ class TestUntranslatedHeading:
             "Test Configuration Hooks Run Parameters",
             "Coded email validation examples",
             "Salesforce APEX Action Example",
-            "Running Tests (Web)",
             "**Adding** a [grid](/docs/integrations/grid-management)",
             "[Adding a grid](/docs/integrations/grid-management)",
             "Adding a grid {#grid-の追加}",
             "Adding a grid（Web・Mobile）",
+            "Adding a grid ー Web",
             "Using `testim.config`",
+            "Adding a `CLI` step",  # コードを除いた Adding a step は登録名
             "Adding a grid ##",
         ],
     )
@@ -260,6 +261,9 @@ class TestUntranslatedHeading:
         [
             "Grid の追加 {#adding-a-grid}",
             "要素が表示されていない（Element not visible）",
+            "Testim の Grid",
+            "Network Requests パラメーター",
+            "Grid 設定",
             "Secrets Manager",
             "**Secrets Manager** {#open-the-page}",
             "[Secrets Manager](https://example.com/open/the/page)",

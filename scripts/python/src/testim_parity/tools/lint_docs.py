@@ -521,8 +521,9 @@ def check_untranslated_headings(body: str, body_start: int, reporter: _Reporter)
     """英語のままの見出しを報告する。名前だけの見出しは、用語集に登録して通す。"""
     for index, heading in _heading_lines(body):
         text = _LINK_LABEL_RE.sub(r"\1", _EXPLICIT_HEADING_ID_RE.sub("", heading))
-        shown = " ".join(_INLINE_CODE_RE.sub("", text).replace("*", "").split())
-        words = _unregistered_english_words(shown)
+        # コードの位置に「`」を残す。消すと前後の語がつながり、別の登録名に一致する
+        without_code = _INLINE_CODE_RE.sub("`", text)
+        words = _unregistered_english_words(" ".join(without_code.replace("*", "").split()))
         if words:
             reporter.err(
                 "heading-untranslated",
