@@ -153,6 +153,12 @@ class TestMaskSegmentText:
                 "値は Body (JSON) です", "値は __GLOSSARY__ です", "Body (JSON)", id="symbol-last"
             ),
             pytest.param(
+                "値はBody (JSON)です",
+                "値は__GLOSSARY__です",
+                "Body (JSON)",
+                id="between-japanese",
+            ),
+            pytest.param(
                 "Run config.を開く", "__GLOSSARY__を開く", "Run config.", id="symbol-then-japanese"
             ),
             pytest.param("PRO機能 を使う", "__GLOSSARY__ を使う", "PRO機能", id="japanese-last"),
