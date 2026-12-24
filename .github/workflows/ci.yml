@@ -173,7 +173,7 @@ jobs:
         working-directory: scripts/python
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        # 画像 (約 550 MB) を使う検査は lint だけなので取得しない。
+        # Python のテストと parity は画像 (約 550 MB) を使わない。
         with: &without_images
           sparse-checkout: |
             /*

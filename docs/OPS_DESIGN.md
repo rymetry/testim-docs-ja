@@ -252,6 +252,8 @@ sticky PR comment (`.github/workflows/ci.yml` の "Sticky PR comment — upstrea
 
 - [`ci.yml`](../.github/workflows/ci.yml) の `build-ssr` は、レビュー用サイトを認証付きでビルドし、`npm run test:ssr` でサイドバーの並び順と外部リンクを確かめる。
   手元では `BASIC_AUTH_ENABLED=true npm run build && npm run test:ssr` で再現できる
+- 同じ `ci.yml` の `e2e` は、`npm run build` から型チェックを除いた `npm run build:site` でサイトを作る。型チェックは `build` と `build-ssr` が行う
+- `python-fast`、`python-corpus`、`parity` は `public/images` を取得しない。画像を使う検査をこれらのジョブに足すときは、`ci.yml` の `without_images` を外す
 - [`scheduled-actionable.yml`](../.github/workflows/scheduled-actionable.yml) では `docs:sync-sidebar`、`check:snapshots`、`check:parity`、`check:summary` を実行し、
   `schedule` 実行時のみ 4 family (`source-sync-health` / `snapshot-diff` /
   `parity-regression` / `parity-followup`) の issue を sync する
