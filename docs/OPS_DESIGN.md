@@ -246,7 +246,7 @@ sticky PR comment (`.github/workflows/ci.yml` の "Sticky PR comment — upstrea
 
 ## CI の役割
 
-- [`ci.yml`](../.github/workflows/ci.yml) の `build-ssr` は、レビュー用サイトを認証付きでビルドし、`npm run test:ssr` でサイドバーの並び順を確かめる。
+- [`ci.yml`](../.github/workflows/ci.yml) の `build-ssr` は、レビュー用サイトを認証付きでビルドし、`npm run test:ssr` でサイドバーの並び順と外部リンクを確かめる。
   手元では `BASIC_AUTH_ENABLED=true npm run build && npm run test:ssr` で再現できる
 - [`scheduled-actionable.yml`](../.github/workflows/scheduled-actionable.yml) では `docs:sync-sidebar`、`check:snapshots`、`check:parity`、`check:summary` を実行し、
   `schedule` 実行時のみ 4 family (`source-sync-health` / `snapshot-diff` /

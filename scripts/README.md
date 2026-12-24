@@ -65,7 +65,7 @@ npm run check:snapshots:fetch -- --slug=overview/testim-overview  # 単一ペー
 npm run check:snapshots:fetch -- --dry-run               # フェッチ経路検証のみ（ファイルは書き込まない）
 ```
 
-**出力**: `snapshot-diff-status.json`。変更は `page-changed`（内容変更）、`page-added`（新規）、`page-removed`（404化）に分類され、差分行は `heading` / `image` / `code` / `callout` / `content` に自動分類される。
+**出力**: `snapshot-diff-status.json`。変更は `page-changed`（内容変更）、`page-added`（新規）、`page-removed`（404化）に分類され、差分行は `heading` / `image` / `code` / `callout` / `content` に自動分類される。`sidebar` には、サイドバーのページと外部リンクの増減（`addedPages` / `removedPages` / `addedExternalLinks` / `removedExternalLinks`）が入る。
 
 `check:snapshots` は fetch と diff を非短絡で実行する。fetch が部分失敗しても
 取得済みページの diff と `snapshot-diff-status.json` を生成し、fetch 側の
@@ -823,6 +823,7 @@ BASIC_AUTH_ENABLED=true npm run build && npm run test:ssr  # 認証付きビル�
 | `match_trailing_slash_in_redirects.test.mjs` | `src/lib/match-trailing-slash-in-redirects.mjs` (末尾スラッシュ付きの旧 URL の転送) |
 | `noto_sans_jp_vendor_assets.test.mjs`        | `public/fonts/noto-sans-jp/` (同梱フォントの出所と整合性)                           |
 | `remark_heading_ids.test.mjs`                | `src/lib/remark-heading-ids.mjs` (見出し ID の生成)                                 |
+| `sidebar_external_links.test.mjs`            | `src/lib/sidebar-external-links.ts` (サイドバーの外部リンクの位置)                  |
 | `sidebar_ordering.test.mjs`                  | `src/lib/sidebar-ordering.ts` (並び順の一覧の解析と、各ページの `order` の順序)     |
 | `sync_detection_issues.test.mjs`             | `.github/scripts/sync-detection-issues.cjs` (Issue 同期。Phase 6.1 で扱う)          |
 | `verify_skill_rules.test.mjs`                | `.claude/skills/verify-testim-docs-ja/scripts/rules.mjs` (画面確認スキルの判定規則) |
