@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -49,6 +50,32 @@ class TestAssertSafeRefspecPath:
 # ---------------------------------------------------------------------------
 
 
+_POLICY = {
+    "section": "Overview",
+    "title": "Tricentis AI policies",
+    "url": "https://security.tricentis.com/",
+}
+
+
+def _sidebar_with_links(links: list[dict[str, str]]) -> dict[str, Any]:
+    pages: dict[str, list[dict[str, str | None]]] = {
+        "Overview": [
+            {
+                "slug": "overview/a",
+                "url": "https://docs.tricentis.com/testim/content/overview/a.htm",
+                "title": "A",
+            }
+        ],
+        "Security": [],
+    }
+    for link in links:
+        pages[link["section"]].append({"slug": None, "url": link["url"], "title": link["title"]})
+    return {
+        "baseUrl": "https://docs.tricentis.com/testim",
+        "sections": [{"title": title, "pages": entries} for title, entries in pages.items()],
+    }
+
+
 class TestDiffSidebar:
     def test_sidebar_path_missing_returns_unchanged(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -56,7 +83,7 @@ class TestDiffSidebar:
         """sidebar.json が無ければ unchanged を返す (初期化された snapshot 相当)。"""
         monkeypatch.setattr(snapshot_diff, "_SIDEBAR_PATH", tmp_path / "no-sidebar.json")
         result = snapshot_diff._diff_sidebar()
-        assert result == {"changed": False, "addedPages": [], "removedPages": []}
+        assert result["changed"] is False
 
     def test_sidebar_all_added_when_no_head(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -133,6 +160,79 @@ class TestDiffSidebar:
         assert result["changed"] is True
         assert "overview/new-page" in result["addedPages"]
         assert "overview/removed" in result["removedPages"]
+
+    @pytest.mark.parametrize(
+        ("head", "current", "added", "removed"),
+        [
+            pytest.param([], [_POLICY], [_POLICY], [], id="added"),
+            pytest.param([_POLICY], [], [], [_POLICY], id="removed"),
+            pytest.param(
+                [_POLICY],
+                [{**_POLICY, "title": "AI policies"}],
+                [{**_POLICY, "title": "AI policies"}],
+                [_POLICY],
+                id="retitled",
+            ),
+            pytest.param(
+                [_POLICY],
+                [{**_POLICY, "url": "https://trust.tricentis.com/"}],
+                [{**_POLICY, "url": "https://trust.tricentis.com/"}],
+                [_POLICY],
+                id="new-url",
+            ),
+            pytest.param(
+                [_POLICY],
+                [{**_POLICY, "section": "Security"}],
+                [{**_POLICY, "section": "Security"}],
+                [_POLICY],
+                id="moved-to-another-section",
+            ),
+            pytest.param([_POLICY], [_POLICY], [], [], id="unchanged"),
+        ],
+    )
+    def test_sidebar_diff_reports_external_links(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        head: list[dict[str, str]],
+        current: list[dict[str, str]],
+        added: list[dict[str, str]],
+        removed: list[dict[str, str]],
+    ) -> None:
+        sidebar_path = tmp_path / "sidebar.json"
+        sidebar_path.write_text(json.dumps(_sidebar_with_links(current)), encoding="utf-8")
+        monkeypatch.setattr(snapshot_diff, "_SIDEBAR_PATH", sidebar_path)
+        monkeypatch.setattr(snapshot_diff, "ROOT_DIR", tmp_path)
+        monkeypatch.setattr(
+            snapshot_diff, "_get_head_content", lambda _: json.dumps(_sidebar_with_links(head))
+        )
+
+        assert snapshot_diff._diff_sidebar() == {
+            "changed": bool(added or removed),
+            "addedPages": [],
+            "removedPages": [],
+            "addedExternalLinks": added,
+            "removedExternalLinks": removed,
+        }
+
+    def test_sidebar_headings_without_a_page_are_not_external_links(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """MadCap はリンクのない見出しを ``___`` という path で出力する。"""
+        heading = {
+            "section": "Overview",
+            "title": "More",
+            "url": "https://docs.tricentis.com/testim/___",
+        }
+        sidebar_path = tmp_path / "sidebar.json"
+        sidebar_path.write_text(json.dumps(_sidebar_with_links([heading])), encoding="utf-8")
+        monkeypatch.setattr(snapshot_diff, "_SIDEBAR_PATH", sidebar_path)
+        monkeypatch.setattr(snapshot_diff, "ROOT_DIR", tmp_path)
+        monkeypatch.setattr(
+            snapshot_diff, "_get_head_content", lambda _: json.dumps(_sidebar_with_links([]))
+        )
+
+        assert snapshot_diff._diff_sidebar()["changed"] is False
 
     def test_sidebar_git_error_returns_parse_error(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

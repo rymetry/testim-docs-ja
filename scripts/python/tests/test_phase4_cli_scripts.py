@@ -885,6 +885,8 @@ def test_snapshot_diff_sidebar_guards_runtimeerror(
         "changed": True,
         "addedPages": [],
         "removedPages": [],
+        "addedExternalLinks": [],
+        "removedExternalLinks": [],
         "parseError": True,
     }
 

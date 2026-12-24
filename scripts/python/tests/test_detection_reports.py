@@ -345,6 +345,53 @@ def test_snapshot_diff_body_includes_sidebar_changes() -> None:
     assert "追加ページ: 1" in report["snapshotDiff"]["body"]
 
 
+_POLICY_LINK = {
+    "section": "Overview",
+    "title": "Tricentis AI policies",
+    "url": "https://security.tricentis.com/",
+}
+
+
+@pytest.mark.parametrize(
+    ("field", "expected"),
+    [
+        (
+            "addedExternalLinks",
+            "- 追加した外部リンク: `Tricentis AI policies` — `https://security.tricentis.com/`"
+            "（`Overview`）",
+        ),
+        (
+            "removedExternalLinks",
+            "- 削除した外部リンク: `Tricentis AI policies` — `https://security.tricentis.com/`"
+            "（`Overview`）",
+        ),
+    ],
+)
+def test_snapshot_diff_opens_when_only_an_external_link_changed(field: str, expected: str) -> None:
+    snapshot = {
+        **_empty_snapshot(),
+        "sidebar": {
+            "changed": True,
+            "addedPages": [],
+            "removedPages": [],
+            "addedExternalLinks": [],
+            "removedExternalLinks": [],
+            field: [_POLICY_LINK],
+        },
+    }
+    snapshot_diff = build_actionable_report(snapshot, _empty_parity(), [])["snapshotDiff"]
+    assert snapshot_diff["shouldOpenIssue"] is True
+    assert snapshot_diff["summary"]["actionableCount"] == 1
+    assert expected in snapshot_diff["body"].split("\n")
+
+
+def test_external_link_title_cannot_leave_its_code_span() -> None:
+    link = {**_POLICY_LINK, "title": "AI `policies`\n\n@someone <!-- x -->"}
+    snapshot = {**_empty_snapshot(), "sidebar": {"changed": True, "addedExternalLinks": [link]}}
+    body = build_actionable_report(snapshot, _empty_parity(), [])["snapshotDiff"]["body"]
+    assert "`AI 'policies' @someone <!-- x -->`" in body
+
+
 def test_validly_acknowledged_issue_does_not_open_parity() -> None:
     parity = {
         "summary": {

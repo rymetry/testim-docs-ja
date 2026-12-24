@@ -778,6 +778,16 @@ def _format_snapshot_entry(entry: Mapping[str, Any]) -> str:
     return f"`{slug}` ({entry.get('diffLines')} lines: {', '.join(cat_parts)})"
 
 
+def _code_span(text: str) -> str:
+    """上流の自由文を 1 行の code span にする。内容で span を閉じさせない。"""
+    return f"`{' '.join(text.replace('`', "'").split())}`"
+
+
+def _format_external_link(link: Mapping[str, str]) -> str:
+    title, url, section = (_code_span(link[key]) for key in ("title", "url", "section"))
+    return f"{title} — {url}（{section}）"
+
+
 def _build_top_baselined_pages(
     files: Sequence[Mapping[str, Any]], max_entries: int
 ) -> list[dict[str, Any]]:
@@ -1325,6 +1335,12 @@ def build_actionable_report(
 
     snapshot_summary = snapshot.get("summary") or {}
     sidebar = snapshot.get("sidebar") or {}
+    added_external_links = sidebar.get("addedExternalLinks") or []
+    removed_external_links = sidebar.get("removedExternalLinks") or []
+    # サイドバーだけに現れるページの増減は、parity の page coverage が報告する。
+    snapshot_actionable_count = (
+        len(snapshot_changes) + len(added_external_links) + len(removed_external_links)
+    )
     snapshot_body_lines = [
         "## サマリー",
         "",
@@ -1347,6 +1363,14 @@ def build_actionable_report(
                 "",
                 f"- 追加ページ: {len(sidebar.get('addedPages') or [])}",
                 f"- 削除ページ: {len(sidebar.get('removedPages') or [])}",
+                *(
+                    f"- 追加した外部リンク: {_format_external_link(link)}"
+                    for link in added_external_links
+                ),
+                *(
+                    f"- 削除した外部リンク: {_format_external_link(link)}"
+                    for link in removed_external_links
+                ),
                 "",
             ]
         )
@@ -1521,11 +1545,11 @@ def build_actionable_report(
         "snapshotDiff": {
             "key": FAMILY_KEYS["SNAPSHOT_DIFF"],
             "issueTitle": SNAPSHOT_ISSUE_TITLE,
-            "shouldOpenIssue": len(snapshot_changes) > 0,
+            "shouldOpenIssue": snapshot_actionable_count > 0,
             "topEntries": list(snapshot_top_entries),
             "body": _with_family_marker(snapshot_issue_body, FAMILY_KEYS["SNAPSHOT_DIFF"]),
             "summary": {
-                "actionableCount": len(snapshot_changes),
+                "actionableCount": snapshot_actionable_count,
                 "totalSnapshots": snapshot_summary.get("totalSnapshots") or 0,
                 "changed": snapshot_summary.get("changed") or 0,
                 "added": snapshot_summary.get("added") or 0,
