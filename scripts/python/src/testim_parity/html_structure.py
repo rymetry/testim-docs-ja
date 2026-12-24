@@ -61,6 +61,8 @@ _BLOCK_TAGS = frozenset(
     {"p", "div", "ol", "ul", "li", "table", "pre", "blockquote", "details", "figure", "hr"}
     | {f"h{n}" for n in range(1, 7)}
 )
+# 英語原文では、行末の ``\`` がこの文字列に化けている。
+_EN_LINE_CONTINUATION = "§§§LINEBREAK§§§"
 _ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\ufeff"))
 
 
@@ -298,15 +300,15 @@ def _count_issues(
     return issues
 
 
+def _code_blocks(root: Tag) -> list[str]:
+    return [pre.get_text() for pre in root.find_all("pre") if not _inside(pre, _TABLE, False)]
+
+
 def _code_content_issues(en_root: Tag, ja_root: Tag) -> list[dict[str, Any]]:
-    en_blocks, ja_blocks = (
-        [
-            code_words(pre.get_text())
-            for pre in root.find_all("pre")
-            if not _inside(pre, _TABLE, False)
-        ]
-        for root in (en_root, ja_root)
-    )
+    en_blocks = [
+        code_words(code.replace(_EN_LINE_CONTINUATION, "\\")) for code in _code_blocks(en_root)
+    ]
+    ja_blocks = [code_words(code) for code in _code_blocks(ja_root)]
     if len(en_blocks) != len(ja_blocks):
         return []
     issues: list[dict[str, Any]] = []

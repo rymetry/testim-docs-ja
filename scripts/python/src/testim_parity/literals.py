@@ -14,8 +14,6 @@ _GROUPED_DIGITS = re.compile(r"(?<![\d,])\d{1,3}(?:,\d{3})+(?!,?\d)")
 _SCALES = {"million": 1_000_000, "万": 10_000}
 _NUMBER = re.compile(rf"(\d+(?:\.\d+)?)\s*({'|'.join(_SCALES)})|\d+(?:\.\d+)*")
 
-# 英語原文では、行末の ``\`` がこの文字列に化けている。
-_EN_LINE_CONTINUATION = "§§§LINEBREAK§§§"
 _XPATH_OR_NETWORK_PATH = r"\*|[A-Za-z0-9_.-]+[/\[]"
 _LINE_COMMENT = re.compile(rf"(?<!\S)//(?!{_XPATH_OR_NETWORK_PATH}).*")
 _TRAILING_COMMA = re.compile(r",(?=\s*[\])}])")
@@ -40,5 +38,5 @@ def code_words(code: str) -> list[str]:
 
     引用符、``;``、丸括弧、閉じ括弧の前の ``,``、空白の量、``//`` コメントの違いは残らない。
     """
-    code = _LINE_COMMENT.sub("", code.replace(_EN_LINE_CONTINUATION, "\\"))
+    code = _LINE_COMMENT.sub("", code)
     return _CODE_WORD.findall(_TRAILING_COMMA.sub("", code))

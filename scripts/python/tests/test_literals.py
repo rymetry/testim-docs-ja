@@ -65,11 +65,6 @@ def test_japanese_text_after_a_url_is_still_read() -> None:
         pytest.param("x=y+1", "x = y + 1", id="spacing"),
         pytest.param("run() // prints it", "run() // \u51fa\u529b\u3059\u308b", id="comment"),
         pytest.param("run() // in/out", "run() //入力/出力", id="comment without a space"),
-        pytest.param(
-            "testim \u00a7\u00a7\u00a7LINEBREAK\u00a7\u00a7\u00a7\n  --token x",
-            "testim \\\n  --token x",
-            id="english line continuation",
-        ),
     ],
 )
 def test_code_that_differs_only_in_form(en: str, ja: str) -> None:

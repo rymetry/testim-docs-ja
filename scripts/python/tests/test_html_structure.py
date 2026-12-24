@@ -447,6 +447,13 @@ def test_br_in_code_block_is_a_line_break():
     assert types(en, "<pre>a() // 最初\nc()</pre>") == ["code-block-content-mismatch"]
 
 
+def test_damaged_line_continuation_is_accepted_only_in_english():
+    en = "<pre>testim §§§LINEBREAK§§§<br/>  --token x</pre>"
+    assert types(en, "<pre>testim \\\n  --token x</pre>") == []
+    copied = "<pre>testim §§§LINEBREAK§§§\n  --token x</pre>"
+    assert types(en, copied) == ["code-block-content-mismatch"]
+
+
 def test_content_is_not_compared_when_block_counts_differ():
     assert types("<pre>a</pre><pre>b</pre>", "<pre>b</pre>") == ["code-block-count-mismatch"]
 
