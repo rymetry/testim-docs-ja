@@ -92,13 +92,13 @@ Grid の編集または削除を行うには、Grid 設定ボックスにカー�
 各 Grid の設定方法の詳細は、次の記事を参照してください。
 
 - [Virtual Mobile Grid](/docs/integrations/grid-management/virtual-mobile-grid)
-- [Tricentis Device Cloud (mobile)](/docs/integrations/grid-management/tricentis-device-cloud)
-- [Custom Grid (web only)](/docs/integrations/grid-management/custom-grid)
-- [SauceLabs integration (mobile and web)](/docs/integrations/grid-management/saucelabs-integration)
-- [BrowserStack integration (mobile and web)](/docs/integrations/grid-management/browserstack-integration)
-- [CLI での SauceLabs と BrowserStack のテスト capability (mobile と web)](/docs/integrations/grid-management/saucelabs-browserstack-options)
-- [HeadSpin integration (mobile)](/docs/integrations/grid-management/headspin-integration)
-- [LambdaTest integration (web only)](/docs/integrations/grid-management/lambdatest-integration)
+- [Tricentis Device Cloud（モバイル）](/docs/integrations/grid-management/tricentis-device-cloud)
+- [Custom Grid（Web のみ）](/docs/integrations/grid-management/custom-grid)
+- [SauceLabs 統合（モバイルと Web）](/docs/integrations/grid-management/saucelabs-integration)
+- [BrowserStack 統合（モバイルと Web）](/docs/integrations/grid-management/browserstack-integration)
+- [SauceLabs と BrowserStack の CLI 用テスト capabilities（モバイルと Web）](/docs/integrations/grid-management/saucelabs-browserstack-options)
+- [HeadSpin 統合（モバイル）](/docs/integrations/grid-management/headspin-integration)
+- [LambdaTest 統合（Web のみ）](/docs/integrations/grid-management/lambdatest-integration)
 
 ## Grid で実行する方法
 
