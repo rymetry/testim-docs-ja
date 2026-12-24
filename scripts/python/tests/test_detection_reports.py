@@ -345,6 +345,16 @@ def test_snapshot_diff_body_includes_sidebar_changes() -> None:
     assert "追加ページ: 1" in report["snapshotDiff"]["body"]
 
 
+def test_sidebar_only_page_changes_are_left_to_parity_page_coverage() -> None:
+    snapshot = {
+        **_empty_snapshot(),
+        "sidebar": {"changed": True, "addedPages": ["new"], "removedPages": ["old"]},
+    }
+    snapshot_diff = build_actionable_report(snapshot, _empty_parity(), [])["snapshotDiff"]
+    assert snapshot_diff["shouldOpenIssue"] is False
+    assert snapshot_diff["summary"]["actionableCount"] == 0
+
+
 _POLICY_LINK = {
     "section": "Overview",
     "title": "Tricentis AI policies",
