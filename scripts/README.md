@@ -159,7 +159,7 @@ uv run python -m testim_parity.detection.check_source_parity --slug=overview/tes
 - table: 行数・列数と cell 内容 (cell 内の list は `<br>` 区切りとして cell 比較に任せる)
 - callout nesting: callout が `li` 内か否かの 2 値
 
-**structure comparator**: `alignSegments` が weighted LCS を走らせる前に、heading path が一致する section ごとに canonical block sequence を比較する。block 単位の語彙は `paragraph` / `ordered-list` / `unordered-list` / `callout-body` / `table` / `details-summary` の 6 種に凍結されており、segment 単位の list item / table cell は比較前に対応する list / table block に畳まれる。
+**structure comparator**: `align_segments` は weighted LCS による segment 比較に加えて、対応する section ごとに canonical block sequence を比較する (`segment-shifted` を出した section と、EN / JA のどちらかに block がない section は除く)。block 単位の語彙は `paragraph` / `ordered-list` / `unordered-list` / `callout-body` / `table` / `details-summary` の 6 種に凍結されており、segment 単位の list item / table cell は比較前に対応する list / table block に畳まれる。
 
 3 段階の fall-through で section あたり最大 1 件の diff を emit する:
 
@@ -167,7 +167,7 @@ uv run python -m testim_parity.detection.check_source_parity --slug=overview/tes
 2. **kind-sequence** (`segment-order-mismatch`) — 多重集合は一致するが並び順が違う
 3. **content-order** (`segment-order-mismatch`) — kind 列は同じだが content bijection が monotonic でない
 
-いずれかが発火すると後続 stage は short-circuit され、alignSegments の weighted LCS も呼ばれない (section body に対して structure issue と segment diff が二重発火しないため)。
+いずれかが発火すると後続 stage は short-circuit される。segment 比較は止めないので、同じ section に structure issue と segment diff の両方が出ることがある。
 
 **baseline identity**: structure 系 entry の machine identity は **`sectionIndex` + `structureCategory` + `structureFingerprint`** の 3 つ組 (`buildBaselineKey` / `buildBaselineKeyFromEntry`)。`structureFingerprint` は `structureCategory` + `enKinds` + `jaKinds` (content-order では `contentPermutation`) を sha256 に畳み込む。`sectionPath` は entry に保存するが identity key には含めない。これは、同一ページ内で同じ heading text が複数現れる場合に `sectionPath` だけでは一意にならないため。
 
@@ -490,7 +490,7 @@ Phase 6b cutover で mjs library 一式は `testim_parity` Python package に移
 | `testim_parity.mutation_corpus`                          | `lib/mutation_corpus.mjs`                | diff=1 mutation 生成 (recall 測定用)                               |
 | `testim_parity.detection.detection_reports`              | `lib/detection_reports.mjs`              | summary / issue body / audit manifest 生成                         |
 
-唯一残存する Node tooling は `.github/scripts/sync-detection-issues.cjs` (GitHub Actions 側 issue 同期)。詳細は本文書末尾の「残存 mjs テスト」節を参照。
+検出パイプラインで Node のまま残る tooling は `.github/scripts/sync-detection-issues.cjs` (GitHub Actions 側 issue 同期) だけ。そのテストは「テスト」章の「Node 回帰テスト」節を参照。
 
 ##### canonical segment 抽出の位置づけ
 
@@ -503,10 +503,10 @@ Phase 6b cutover で mjs library 一式は `testim_parity` Python package に移
 
 ##### Section-anchored exact diff engine
 
-`testim_parity.align` は canonical segments を入力として EN / JA を最小単位で比較し、5 種の diff issue type を出力する section-anchored exact diff engine。
+`testim_parity.align` は canonical segments を入力として EN / JA を最小単位で比較し、segment の差分と section 構造の差分を出力する section-anchored exact diff engine。
 
 - **入力**: `extract_segments_from_html(en)` と `extract_segments_from_markdown(ja)` の出力 (gate-eligible kinds + heading)
-- **出力**: `{ diffs, sections_aligned, inconclusive, inconclusive_reason }`
+- **出力**: `diffs` と、比較を確定できたかを示す `inconclusive` / `inconclusiveReason` などを持つ dict
 
 **アルゴリズム**:
 
@@ -528,14 +528,14 @@ Phase 6b cutover で mjs library 一式は `testim_parity` Python package に移
 >
 > **検出範囲の明確化**:
 >
-> - **token-bearing section swap** (`section-body-swap` mutation type): symmetric destination evidence を満たすので `segment-shifted` (`confidence: 'high'`) として recall 100%。
+> - **token-bearing section swap**: symmetric destination evidence を満たす場合だけ `segment-shifted` (`confidence: 'high'`) を出す。満たさない場合は、通常の section と同じく weighted LCS による segment 比較と structure comparator の両方で比較する。
 > - **tokenless free-form section swap**: exact gate では `segment-shifted` を出さない。長さシグナルだけで swap を推定すると正常翻訳を false inconclusive にしやすいため、`inconclusive` に落とすのは current/swap が **ほぼ区別できない near-tie** の場合に限定する。つまり tokenless prose-only swap は基本的に exact scope 外であり、後続の `tokenless-near-tie` review queue で surfacing する。
 > - **tokenless cross-language の head/tail 段落削除**: 位置スコアが対称になるため `segment-missing` 1 件は出るが、どの段落が gap か (`enSegmentIndex`) は best-effort。中央削除は位置非対称性で正しく特定できる。
 > - **正常翻訳された tokenless free-form section**: `segment-shifted` は出ない。near-tie だけを `inconclusive` にするので、広範囲な false inconclusive は起こさない。
 
-各 ParityDiff は構造化メタデータ (`enSegmentIndex`, `jaSegmentIndex`, `enSourceFingerprint`, `jaSourceFingerprint`, `missingTokens`) を持ち、4-family detection report と issue sync が drilldown できる。
+`segment-*` diff は種類に応じた構造化メタデータ (`enSegmentIndex`, `jaSegmentIndex`, `enSourceFingerprint`, `jaSourceFingerprint`, `missingTokens` など) を持つ。同期される Issue の本文には出ないので、`parity-check-status.json` で確認する。section 構造の diff は前述の **structure comparator** を参照。
 
-**gate issue type と severity**:
+**section 内の segment 比較が出す diff の severity**:
 
 | type                   | severity   | acknowledgement                                 | confidence variants                     |
 | ---------------------- | ---------- | ----------------------------------------------- | --------------------------------------- |
@@ -553,22 +553,21 @@ runtime gate は `active*` 集計だけを使い、baseline / advisory queue は
 
 **Recall ベンチマーク**: `scripts/python/tests/test_recall.py` が代表 10 ページに対し、`mutation_corpus` の 10 種の mutation を全部適用し、検出率を測る (Phase 6b cutover で `recall` marker が required step に昇格)。
 
-検出は **section-scoped + signature-aware**:
+検出の判定規則は `test_recall.py` の `_is_mutation_detected` が正。mutation を入れた section を特定できる場合は、その section で期待した `type` / `segmentKind` の diff が増えたか、対応する baseline の diff が消えたかを見る。
 
-- (A) 影響を受けた section の mutated 側に新しい diff があり、その `type` / `segmentKind` が mutation の期待 signature にマッチする
-- (B) baseline 側に「削除された JA 段落の `jaSourceFingerprint` を指す」diff があり、それが mutated で消えている
-
-(A) は「正しい場所で正しい種類の新規 diff が出た」、(B) は「baseline で既に flag されていた segment-extra が削除によって解消された」を捕捉する。どちらも alignment が当該 segment を正しく追跡している証拠なので detection と判定する。
+> **現在の制約**: JA segment は `line` を持たない（`None`）ため、`test_recall.py` は mutation を入れた section を特定できず、section 単位の判定を使わない。代わりに、ページ全体の diff の件数が変わるか、baseline にない diff（`_diff_id` で比較）が現れれば検出と数え、cascade は 0 とする。そのため strict recall は「正しい場所と種類で検出したこと」を保証せず、cascade の上限は実質的に検証されていない。
 
 **Recall / cascade / precision の運用基準**:
 
-| 判定軸                                                         | 閾値 | 現状                                                                                                                                                                         |
-| -------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| diff=1 mutation の recall（strict, **conclusive exact diff**） | 100% | **9/9 strict mutation type で 100%** (paragraph / bullet / step / callout / table-cell / html-table-cell / **section-body-swap** (token-bearing) / en-residual / token-drop) |
-| cascade（diff=1 mutation あたりの新規 diff 数）                | ≤ 6  | 最大 2                                                                                                                                                                       |
-| precision baseline（1 ページあたりの baseline diff 数）        | ≤ 60 | 最大 35                                                                                                                                                                      |
+| 判定軸                                                         | 閾値 |
+| -------------------------------------------------------------- | ---- |
+| diff=1 mutation の recall（strict, **conclusive exact diff**） | 100% |
+| cascade（diff=1 mutation あたりの新規 diff 数）                | ≤ 6  |
+| precision baseline（1 ページあたりの baseline diff 数）        | ≤ 60 |
 
-`segment-move` は cross-language で content が swap されるケースの検出が token 依存になるので、strict-recall set からは除外して informational 扱い（現状 1/8）。`section-body-swap` の strict-recall は corpus 内の token 持ち swap を対象にしている。tokenless prose-only swap は exact gate で `segment-shifted` にせず、near-tie の曖昧ケースだけ `inconclusive` に落とし、`tokenless-near-tie` review queue で surfacing する（新しい semantic detector は導入しない）。
+strict の対象は `test_recall.py` の `STRICT_RECALL_TYPES`（paragraph / bullet / step / callout / table-cell / html-table-cell / section-body-swap / en-residual / token-drop）。
+
+`segment-move` は cross-language で content が swap されるケースの検出が token 依存になるので、strict-recall set からは除外して informational 扱い。`section-body-swap` は token の有無を問わず、適用できるページすべてを strict-recall の対象にする。section 全体を動かす mutation なので、cascade の上限からは除外する。tokenless prose-only swap は exact gate で `segment-shifted` にせず、near-tie の曖昧ケースだけ `inconclusive` に落とし、`tokenless-near-tie` review queue で surfacing する（新しい semantic detector は導入しない）。
 
 ---
 
@@ -727,10 +726,12 @@ npm run check:parity -- --include-audit-signals  # 詳細表示
 
 ## Detection artifact 契約
 
-検知パイプラインが生成する 3 つの JSON artifact はすべて
-`schemaVersion` を持ち、`npm run check:summary -- --strict` (= `uv run python -m testim_parity.detection.generate_detection_reports --strict`、CI で
-使用) は `load_detection_inputs(strict=True)` 経由で
-`validate_detection_inputs` を必ず通過させる。
+検知パイプラインの次の JSON artifact は `schemaVersion` を持つ。
+`npm run check:summary -- --strict` (= `uv run python -m testim_parity.detection.generate_detection_reports --strict`、CI で
+使用) は、入力を `load_detection_inputs(strict=True)` 経由で
+`validate_detection_inputs` に通してから、`docs-actionable-report.json` を生成する。
+検証エラーがあれば失敗する。検証する field は `validate_detection_inputs` が正で、
+次の一覧の field をすべて検査するわけではない。
 
 - **`snapshot-diff-status.json`** (`schemaVersion: 1`) —
   必須 top-level: `runId`, `sourceSyncRunId`, `sourceInventoryFingerprint`,
@@ -777,18 +778,18 @@ run linkage が `stale` の場合は source-sync の元値に関係なく `stale
 - `scope-mismatch` — full vs partial、または slug/section filter の不一致。同上
 
 これらは `scheduled-actionable.yml` の `--strict` step を通った時のみ
-sync される。partial run / 壊れた artifact は `sync-detection-issues.cjs`
-の §2 fail-closed step に到達する前に block される。
+sync される。検証エラーがあれば `--strict` step が失敗し、partial run の
+report は `sync-detection-issues.cjs` が sync せずに終了する。
 
 ---
 
 ## テスト
 
 Phase 6b atomic cutover (2026-04-24/25) で detection / pipeline / lib / tools の
-実装を Python に統合済み。mjs テストは GitHub Actions 側 `sync-detection-issues.cjs` の 1 本だけ。
+実装を Python に統合済み。Node で動かすコードのテストは `scripts/__tests__/` に置く (下の「Node 回帰テスト」を参照)。
 
 ```bash
-npm run test:mjs                                      # 残存 2 mjs tests
+npm run test:mjs                                      # Node 回帰テスト (scripts/__tests__/)
 npm run test:py                                       # Python 全 test (default addopts)
 npm run test:py:quick                                 # fast gate only
 (cd scripts/python && uv run pytest -m corpus -n auto)    # corpus matrix (全ページ × segments_en / align)
@@ -814,11 +815,17 @@ BASIC_AUTH_ENABLED=true npm run build && npm run test:ssr  # 認証付きビル�
 | `test_validate_en_source_patches.py`                                                 | JSON patch registry schema                     |
 | `test_recall.py` / `test_baseline_recall.py` / `test_segments_boundary.py`           | quality regression                             |
 
-### 残存 mjs テスト (`scripts/__tests__/`)
+### Node 回帰テスト (`scripts/__tests__/`)
 
-| ファイル                         | 対象                                        | 維持理由                                     |
-| -------------------------------- | ------------------------------------------- | -------------------------------------------- |
-| `sync_detection_issues.test.mjs` | `.github/scripts/sync-detection-issues.cjs` | GitHub Actions 側 tooling (Phase 6.1 で扱う) |
+| ファイル                                     | 対象                                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `legacy_doc_redirects.test.mjs`              | `src/lib/legacy-doc-redirects.mjs` (旧 URL の転送)                                  |
+| `match_trailing_slash_in_redirects.test.mjs` | `src/lib/match-trailing-slash-in-redirects.mjs` (末尾スラッシュ付きの旧 URL の転送) |
+| `noto_sans_jp_vendor_assets.test.mjs`        | `public/fonts/noto-sans-jp/` (同梱フォントの出所と整合性)                           |
+| `remark_heading_ids.test.mjs`                | `src/lib/remark-heading-ids.mjs` (見出し ID の生成)                                 |
+| `sidebar_ordering.test.mjs`                  | `src/lib/sidebar-ordering.ts` (並び順の一覧の解析と、各ページの `order` の順序)     |
+| `sync_detection_issues.test.mjs`             | `.github/scripts/sync-detection-issues.cjs` (Issue 同期。Phase 6.1 で扱う)          |
+| `verify_skill_rules.test.mjs`                | `.claude/skills/verify-testim-docs-ja/scripts/rules.mjs` (画面確認スキルの判定規則) |
 
 ---
 

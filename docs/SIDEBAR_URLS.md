@@ -162,7 +162,7 @@
 - ✅🔍 https://docs.tricentis.com/testim/content/running-tests/play-from-here.htm
 - ✅🔍 https://docs.tricentis.com/testim/content/running-tests/rerun-locally-with-the-same-params.htm
 
-## Results（結果）
+## Results（テスト結果）
 
 - ✅🔍 https://docs.tricentis.com/testim/content/results/results-overview.htm
 - ✅🔍 https://docs.tricentis.com/testim/content/results/test-results/index.htm
@@ -273,7 +273,7 @@
 - ✅🔍 https://docs.tricentis.com/testim/content/integrations/test-management-integrations/ttm-for-jira-integration.htm
 - ✅🔍 https://docs.tricentis.com/testim/content/integrations/test-management-integrations/xray-integration.htm
 
-## Administration（管理）
+## Administration（管理者機能）
 
 - ✅🔍 https://docs.tricentis.com/testim/content/administration/api-access.htm
 - ✅🔍 https://docs.tricentis.com/testim/content/administration/project-user-management.htm

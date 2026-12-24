@@ -194,7 +194,7 @@ jobs:
       - name: pytest (recall / boundary / real_repo — required)
         # Phase 6b cutover round-2 review P2 対応: recall (mutation corpus),
         # boundary (segment count regressions), real_repo (slug-level parity
-        # smoke) の 3 marker は local で 15-20s で完走する軽量な品質 gate。
+        # smoke) の 3 marker は PR ごとに走らせられる軽量な品質 gate。
         # pyproject.toml docstring が「Phase 6b で required 昇格」と謳っていた
         # が CI YAML に step が無く nightly のみだったため、PR 毎に block
         # できるよう required step として昇格させる。``-o addopts=`` で
@@ -204,14 +204,12 @@ jobs:
         # Phase 6b cutover round-2 review P2 対応: _en_source_patches_data.json
         # は mjs source 削除後 Python の sole source-of-truth なので、patch 編集時の
         # schema 違反 (defectClass allowlist / ISO date / id uniqueness 等) を
-        # CI で catch する。production JSON 34 patches の validation が 0.1s 弱。
+        # CI で catch する。
         run: uv run python -m testim_parity.tools.validate_en_source_patches
       - name: mjs consumer audit
-        # 許可 2 asset 以外の mjs / cjs 参照が
-        # package.json / .github / scripts 配下に残っていないことを assert する
-        # allow-list:
-        #   - .github/scripts/sync-detection-issues.cjs  (Phase 6.1 scope)
-        #   - scripts/__tests__/sync_detection_issues.test.mjs
+        # Python へ移行して削除した scripts/{lib,detection,pipeline,tools}/*.mjs と
+        # ``node scripts/`` への参照が package.json / .github / scripts 配下に
+        # 残っていないことを assert する。対象の拡張子と除外は script を参照。
         working-directory: ${{ github.workspace }}
         run: bash .github/scripts/audit-mjs-consumers.sh
       - name: Upload coverage
@@ -230,7 +228,7 @@ jobs:
     #   - committed JSONL を summarize した結果が committed TSV と一致するか
     #     (誰かが JSONL だけ regen して TSV を忘れたら block)
     # これは安価 (node 不要) なので本 job に残す。``corpus`` marker は segments_en /
-    # turndown / align を合流した 864 test を xdist ``-n auto --dist load`` で並列実行。
+    # align を合流した test を xdist ``-n auto --dist load`` で並列実行。
     runs-on: ubuntu-24.04 # pinned: Python 3.14.4 has no ubuntu-26.04 build (actions/python-versions)
     defaults:
       run:

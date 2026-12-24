@@ -92,7 +92,7 @@ queue 全体を消費する。
 
 ### Structure comparator (canonical block sequence)
 
-`align_segments()` が weighted LCS を走らせる前に、heading path が一致する section ごとに `compare_section_structure()` を呼び、**原文 block 列の並びと多重集合** を比較する。この比較器は、`paragraph-count-mismatch` などの count heuristic を補助シグナルへ降格した後の **構造保持の主判定** を担う。
+`align_segments()` は weighted LCS による segment 比較に加えて、対応する section ごとに `compare_section_structure()` を呼び (`segment-shifted` を出した section は除く)、**原文 block 列の並びと多重集合** を比較する。EN / JA のどちらかに block がない section では、比較せず空配列を返す。この比較器は、`paragraph-count-mismatch` などの count heuristic を補助シグナルへ降格した後の **構造保持の主判定** を担う。
 
 **比較対象の block 語彙 (凍結)**: `paragraph` / `ordered-list` / `unordered-list` / `callout-body` / `table` / `details-summary`。segment 単位の `ordered-list-item` / `unordered-list-item` / `table-cell` は比較前に list / table block に畳み込まれる (block 内部の件数差は別 comparator の責務)。
 
@@ -104,7 +104,7 @@ queue 全体を消費する。
 | B | multiset は一致するが **並び順** が違う (mixed-kind reorder) | `segment-order-mismatch` | `kind-sequence` |
 | C | kind 列は完全一致しているが **content bijection が monotonic でない** (same-kind の swap / rotation) | `segment-order-mismatch` | `content-order` |
 
-どの stage も発火しなければ比較器は空配列を返し、`align_segments()` は weighted LCS にフォールスルーする。section あたり最大 1 件までしか emit しない — 先に発火した stage が勝ち、後続 stage は short-circuit でスキップされる (gate 契約を予測可能にするため)。
+どの stage も発火しなければ比較器は空配列を返す。section あたり最大 1 件までしか emit しない — 先に発火した stage が勝ち、後続 stage は short-circuit でスキップされる (gate 契約を予測可能にするため)。segment 比較は止めないので、同じ section に structure issue と segment diff の両方が出ることがある。
 
 **gate 分類**: `section-structure-mismatch` と `segment-order-mismatch` は **reportable** (gate 対象)。`parity-baseline.json` に entry が無ければ `--fail-on=any` と `--fail-on=actionable` の両方で exit code 1。
 
