@@ -1,5 +1,6 @@
 export type SidebarOrdering = {
   categoryIndexByLabel: ReadonlyMap<string, number>;
+  categoryLabelByEnglishSection: ReadonlyMap<string, string>;
   itemIndexBySlug: ReadonlyMap<string, number>;
 };
 
@@ -27,6 +28,10 @@ export const FALLBACK_CATEGORY_ORDER: string[] = [
   'Testim Labs',
 ];
 
+function extractEnglishTitle(sectionTitle: string): string {
+  return sectionTitle.split(/[（(]/)[0].trim();
+}
+
 function extractJapaneseLabel(sectionTitle: string): string {
   const match = sectionTitle.match(/[（(]([^）)]+)[）)]/);
   return (match ? match[1] : sectionTitle).trim();
@@ -43,6 +48,7 @@ export function parseSidebarOrdering(text: string): SidebarOrdering {
     /^-\s+(?:✅🔍|✅|⏳)\s+(https:\/\/docs\.tricentis\.com\/testim\/content\/[^\s]+\.htm)\s*$/;
 
   const categoryIndexByLabel = new Map<string, number>();
+  const categoryLabelByEnglishSection = new Map<string, string>();
   const itemIndexBySlug = new Map<string, number>();
   let currentCategory: string | null = null;
   let globalItemIndex = 0;
@@ -63,8 +69,11 @@ export function parseSidebarOrdering(text: string): SidebarOrdering {
 
       const label = extractJapaneseLabel(rawLabel);
       currentCategory = label === 'Home' ? null : label;
-      if (currentCategory && !categoryIndexByLabel.has(currentCategory)) {
-        categoryIndexByLabel.set(currentCategory, categoryIndexByLabel.size);
+      if (currentCategory) {
+        categoryLabelByEnglishSection.set(extractEnglishTitle(rawLabel), currentCategory);
+        if (!categoryIndexByLabel.has(currentCategory)) {
+          categoryIndexByLabel.set(currentCategory, categoryIndexByLabel.size);
+        }
       }
       continue;
     }
@@ -92,5 +101,5 @@ export function parseSidebarOrdering(text: string): SidebarOrdering {
     throw new Error('[docs] parseSidebarOrdering: no pages found in SIDEBAR_URLS.md');
   }
 
-  return { categoryIndexByLabel, itemIndexBySlug };
+  return { categoryIndexByLabel, categoryLabelByEnglishSection, itemIndexBySlug };
 }

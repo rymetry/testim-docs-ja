@@ -425,6 +425,30 @@ def test_verify_sidebar_writes_snapshot(tmp_path: Path) -> None:
     assert written["sections"][0]["title"] == "Overview"
 
 
+def test_verify_sidebar_page_count_excludes_external_links() -> None:
+    result = verify_sidebar(
+        dry_run=True,
+        fetch_toc_fn=lambda: {
+            "sections": [
+                {
+                    "title": "Overview",
+                    "url": "/content/overview/x.htm",
+                    "pages": [
+                        {"slug": "overview/x", "url": "/content/overview/x.htm", "title": "X"},
+                        {
+                            "slug": None,
+                            "url": "https://security.tricentis.com/",
+                            "title": "Tricentis AI policies",
+                        },
+                    ],
+                }
+            ]
+        },
+        sidebar_path=Path("/tmp/unused"),
+    )
+    assert result["pageCount"] == 1
+
+
 def test_verify_sidebar_empty_sections_fails() -> None:
     result = verify_sidebar(
         dry_run=True, fetch_toc_fn=lambda: {"sections": []}, sidebar_path=Path("/tmp/unused")

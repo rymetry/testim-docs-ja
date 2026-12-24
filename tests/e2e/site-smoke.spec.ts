@@ -124,6 +124,35 @@ async function createRedirectResolver(request: APIRequestContext) {
   };
 }
 
+type SnapshotEntry = { slug: string | null; url: string; title: string };
+
+const externalUrlPattern = /^(?!https:\/\/docs\.tricentis\.com\/testim(?:[/?#]|$))https?:\/\//;
+
+async function readExternalLinkBetweenPages() {
+  const { sections } = JSON.parse(await readFile('snapshots/en/sidebar.json', 'utf8')) as {
+    sections: { pages: SnapshotEntry[] }[];
+  };
+
+  for (const { pages } of sections) {
+    for (const [index, { slug, url, title }] of pages.entries()) {
+      const previous = pages[index - 1]?.slug;
+      const next = pages[index + 1]?.slug;
+      if (slug === null && externalUrlPattern.test(url) && previous && next) {
+        return { title, url, previousPage: `/docs/${previous}`, nextPage: `/docs/${next}` };
+      }
+    }
+  }
+  throw new Error('snapshots/en/sidebar.json に、2 つのページに挟まれた外部リンクがありません');
+}
+
+async function stubExternalSite(page: Page, url: string) {
+  await page
+    .context()
+    .route(`${new URL(url).origin}/**`, (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<title>stub</title>' })
+    );
+}
+
 async function expectNoHorizontalOverflow(page: Page) {
   const dimensions = await page.evaluate(() => ({
     clientWidth: document.documentElement.clientWidth,
@@ -204,6 +233,35 @@ test('デスクトップのサイドバーからドキュメントへ遷移で�
   await navigation.getByRole('link', { name: 'Web とモバイルテスト', exact: true }).click();
   await expect(page).toHaveURL(/\/docs\/overview\/testim-overview\/testim-automate\/?$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Web とモバイルテスト' })).toBeVisible();
+});
+
+test('デスクトップのサイドバーの外部リンクが英語サイトと同じ位置にあり、新しいタブで開く', async ({
+  page,
+}) => {
+  const externalLink = await readExternalLinkBetweenPages();
+  await stubExternalSite(page, externalLink.url);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/docs/overview/testim-overview');
+
+  const navigation = page.getByRole('navigation', { name: 'ドキュメントナビゲーション' });
+  const destinations = await navigation
+    .getByRole('link')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+  const index = destinations.indexOf(externalLink.previousPage);
+  expect(destinations.slice(index, index + 3)).toEqual([
+    externalLink.previousPage,
+    externalLink.url,
+    externalLink.nextPage,
+  ]);
+
+  const link = navigation.getByRole('link').nth(index + 1);
+  await expect(link).toHaveAccessibleName(`${externalLink.title} （外部サイト）`);
+  await expect(link.locator('svg')).toBeVisible();
+
+  const opened = page.waitForEvent('popup');
+  await link.click();
+  await expect(await opened).toHaveURL(externalLink.url);
+  await expect(page).toHaveURL(/\/docs\/overview\/testim-overview\/?$/);
 });
 
 test('APIドキュメントのMarkdown拡張と主要画像が本番ビルドで描画される', async ({ page }) => {
@@ -391,6 +449,27 @@ test('モバイルのカテゴリナビゲーションからドキュメント�
   await navigation.selectOption('/docs/administration/api-access');
   await expect(page).toHaveURL(/\/docs\/administration\/api-access\/?$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Testim REST API' })).toBeVisible();
+});
+
+test('モバイルのカテゴリナビゲーションから外部サイトを開ける', async ({ page }) => {
+  const externalLink = await readExternalLinkBetweenPages();
+  await stubExternalSite(page, externalLink.url);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/docs/overview/testim-overview');
+
+  const navigation = page.getByRole('combobox', { name: 'カテゴリナビゲーション' });
+  const destinations = await navigation
+    .locator('option')
+    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+  const index = destinations.indexOf(externalLink.previousPage);
+  expect(destinations.slice(index, index + 3)).toEqual([
+    externalLink.previousPage,
+    externalLink.url,
+    externalLink.nextPage,
+  ]);
+
+  await navigation.selectOption({ label: `${externalLink.title}（外部サイト）` });
+  await expect(page).toHaveURL(externalLink.url);
 });
 
 test('404ページが期待どおり表示される', async ({ page }) => {

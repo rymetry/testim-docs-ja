@@ -18,6 +18,7 @@ import expressiveCode from 'astro-expressive-code';
 import rehypeWrapTable from './src/lib/rehype-wrap-table.ts';
 import remarkHeadingIds, { rehypeUniqueHeadingIds } from './src/lib/remark-heading-ids.mjs';
 import { buildLegacyDocRedirects } from './src/lib/legacy-doc-redirects.mjs';
+import { addExternalLinks } from './src/lib/sidebar-external-links.ts';
 import { parseSidebarOrdering } from './src/lib/sidebar-ordering.ts';
 import matchTrailingSlashInRedirects from './src/lib/match-trailing-slash-in-redirects.mjs';
 
@@ -33,8 +34,15 @@ if (process.env.NODE_ENV !== 'production') {
   console.log(`[astro] output mode: ${isAuthEnabled ? 'server (SSR)' : 'static'}`);
 }
 
-// SSR の関数はリクエスト時に初めて一覧を解析する。ページのない一覧はビルドの時点で拒否する。
-parseSidebarOrdering(fs.readFileSync(new URL('./docs/SIDEBAR_URLS.md', import.meta.url), 'utf8'));
+// SSR の関数はリクエスト時に初めて一覧を解析する。ページのない一覧と、置き場所のない外部リンクは
+// ビルドの時点で拒否する。
+const readSource = (/** @type {string} */ file) =>
+  fs.readFileSync(new URL(file, import.meta.url), 'utf8');
+addExternalLinks(
+  [],
+  JSON.parse(readSource('./snapshots/en/sidebar.json')),
+  parseSidebarOrdering(readSource('./docs/SIDEBAR_URLS.md'))
+);
 
 // https://astro.build/config
 export default defineConfig({
