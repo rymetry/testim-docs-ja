@@ -181,7 +181,7 @@ Testim は Expected Value 入力フィールドでの Regex をサポートし�
 
 ### 複数の選択肢（OR）とパラメーター
 
-2 つの値のいずれかに一致するかを検証します。例えば param1 = "Hello"、param2 = "World" の場合、"Hello" または "World" でパスします：
+テキストが 2 つの値（param1 または param2）のいずれかに一致するかを検証します。例えば param1 = "Hello"、param2 = "World" の場合、"Hello" または "World" でパスします：
 
 式: `new RegExp("^" + "(?:" + param1 + "" + "|" + param2 + ")" + "$")`
 

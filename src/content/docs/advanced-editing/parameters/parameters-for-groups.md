@@ -66,7 +66,7 @@ keywords:
 
 ![パラメーターの割り当て](/images/parameters/parameters-for-groups/a5856f1-texttoassign.png)
 
-4. 同様に他のステップへも割り当てます（例: パスワード）。
+4. ステップ 1〜3 を繰り返して、他のステップにもパラメーターを割り当てます。例として **Set password** ステップに `password` を割り当てます。
 5. **保存** → **OK** をクリックします。
 
 これで完了です。\
