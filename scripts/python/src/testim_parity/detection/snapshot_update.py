@@ -443,10 +443,8 @@ def verify_sidebar(
 
         if not dry_run:
             output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_text(
-                json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n",
-                encoding="utf-8",
-            )
+            text = json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n"
+            output_path.write_bytes(text.encode("utf-8"))
 
         total_pages = sum(len(section.get("pages", [])) for section in sections)
         sidebar_slugs = sorted(extract_slugs_from_snapshot(snapshot))

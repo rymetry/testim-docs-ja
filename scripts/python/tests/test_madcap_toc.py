@@ -112,6 +112,23 @@ class TestBuildSections:
         # home は NON_DOC_SLUGS に含まれるため promote されない
         assert sections[0]["pages"] == []
 
+    @pytest.mark.parametrize(
+        ("url", "slug"),
+        [
+            ("/content/overview/changelog.htm#latest", "overview/changelog"),
+            ("content/overview/changelog.htm", "overview/changelog"),
+            ("/content/home.htm", None),
+            ("/content/home.htm#intro", None),
+            ("https://docs.tricentis.com/tosca/content/overview/changelog.htm", None),
+            ("https://docs.tricentis.com/tosca/content/overview/changelog.htm#latest", None),
+        ],
+    )
+    def test_only_testim_document_pages_have_a_slug(self, url: str, slug: str | None):
+        tree = {"n": [{"i": 1, "n": [{"i": 2}]}]}
+        lookup = {1: {"url": "___", "title": "Overview"}, 2: {"url": url, "title": "Page"}}
+        ((page,),) = [section["pages"] for section in build_sections(tree, lookup)]
+        assert page["slug"] == slug
+
 
 class TestSidebarSnapshot:
     def test_build_and_extract_slugs(self):
