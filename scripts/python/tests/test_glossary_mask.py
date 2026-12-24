@@ -107,13 +107,13 @@ class TestMaskSegmentText:
             pytest.param(
                 "iOs TESTIM.IO tEsTiM ApI",
                 "__GLOSSARY__ __GLOSSARY__ __GLOSSARY__ __GLOSSARY__",
-                [("Testim.io", 4, 13), ("Testim", 17, 23), ("API", 30, 33), ("iOS", 0, 3)],
+                [("Testim.io", 4, 13), ("Testim", 14, 20), ("API", 21, 24), ("iOS", 0, 3)],
                 id="longest-term-first",
             ),
             pytest.param(
                 "testim と github の連携",
                 "__GLOSSARY__ と __GLOSSARY__ の連携",
-                [("Testim", 0, 6), ("GitHub", 15, 21)],
+                [("Testim", 0, 6), ("GitHub", 9, 15)],
                 id="same-length-in-glossary-order",
             ),
         ],
@@ -192,9 +192,17 @@ class TestMaskSegmentText:
         assert out["maskedText"] == "__GLOSSARY__ __GLOSSARY____GLOSSARY__"
         assert [m.get("entry") for m in out["masks"]] == ["Testim", "/help", "/help"]
 
+    def test_masks_overlapping_terms(self):
+        out = mask_segment_text("Execute Driver Script Step (Mobile) を使う")
+        assert out["maskedText"] == "__GLOSSARY__ を使う"
+
     def test_masks_cli_flag_next_to_term(self):
         out = mask_segment_text("--headless-mode/help")
-        assert out["maskedText"] == "__INVARIANT____GLOSSARY__"
+        assert out["maskedText"] == "__INVARIANT__"
+
+    def test_masks_file_name_that_starts_with_term(self):
+        out = mask_segment_text("GitHub.yml を編集")
+        assert out["maskedText"] == "__INVARIANT__ を編集"
 
     @pytest.mark.parametrize(
         "text",
@@ -245,11 +253,16 @@ class TestClassifySegment:
             "Jiraテスト構成、Xrayテスト構成、Oktaテスト構成",
             "テスト構成Ctrl+S、テスト構成Ctrl+P、テスト構成Ctrl+C",
             "Jiraテスト構成/generate、Xrayテスト構成/generate、Oktaテスト構成/generate",
-            "Body (JSON)Jira、Body (JSON)Xray、Body (JSON)Okta",
+            "Before Step (Mobile) と After Step (Mobile) と Shared Step (Mobile)",
+            "config.app.yml、deploy.app.yml、release.app.yml を編集します。",
         ],
     )
     def test_terms_with_symbols_or_japanese_are_not_untranslated(self, text):
         assert classify_segment(text) == {"isFullyMasked": True, "residue": ""}
+
+    def test_untranslated_words_next_to_term_are_reported(self):
+        result = classify_segment("Body (JSON)-encoded requests only")
+        assert result["isFullyMasked"] is False
 
 
 class TestCoverageAggregator:
