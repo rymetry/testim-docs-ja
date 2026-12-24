@@ -219,6 +219,57 @@ class TestFeatureNamePreservation:
         assert _rules(issues, "feature-name-japanese") == []
 
 
+class TestUntranslatedHeading:
+    @pytest.mark.parametrize(
+        "heading",
+        [
+            "Adding a grid",
+            "1. Adding a grid",
+            # 節の見出しをまるごと用語集に登録すると通ってしまう (#505 で登録を外した)
+            "Cancel a File Upload in Progress",
+            "**Adding** a [grid](/docs/integrations/grid-management)",
+            "Adding a grid {#grid-の追加}",
+            "Adding a grid（web）",
+            "Using `testim.config`",
+            "Adding a grid ##",
+        ],
+    )
+    def test_english_description_reported(self, heading: str) -> None:
+        issues = lint_content(_make_doc(body=f"本文\n\n### {heading}\n"), _TEST_PATH)
+        (hit,) = _rules(issues, "heading-untranslated")
+        assert hit["level"] == "error"
+        assert hit["line"] == 11  # body は 9 行目から始まり、見出しは body の 3 行目
+
+    def test_message_names_the_words_to_translate_or_register(self) -> None:
+        issues = lint_content(_make_doc(body="## Adding a Testim Editor step\n"), _TEST_PATH)
+        (hit,) = _rules(issues, "heading-untranslated")
+        assert '"Adding a Testim Editor step"' in hit["message"]
+        assert "Adding" in hit["message"].split("glossary")[1]
+        assert "Testim" not in hit["message"].split("glossary")[1]
+
+    @pytest.mark.parametrize(
+        "heading",
+        [
+            "Grid の追加 {#adding-a-grid}",
+            "要素が表示されていない（Element not visible）",
+            "Secrets Manager",
+            "**Secrets Manager** {#open-the-page}",
+            "[Secrets Manager](https://example.com/open/the/page)",
+            "`--some-new-flag`",
+            "Help Assistant",
+            "Application Under Test (AUT) Viewer",
+            "2024",
+        ],
+    )
+    def test_japanese_and_registered_names_allowed(self, heading: str) -> None:
+        issues = lint_content(_make_doc(body=f"## {heading}\n"), _TEST_PATH)
+        assert _rules(issues, "heading-untranslated") == []
+
+    def test_heading_like_line_in_code_ignored(self) -> None:
+        issues = lint_content(_make_doc(body="```bash\n# Install the package\n```\n"), _TEST_PATH)
+        assert _rules(issues, "heading-untranslated") == []
+
+
 # ---------------------------------------------------------------------------
 # F. Code-block language specifier
 # ---------------------------------------------------------------------------
@@ -774,7 +825,7 @@ class TestEdgeCases:
     def test_fully_valid_document_no_errors(self) -> None:
         content = _make_doc(
             body=(
-                "## Section\n\n"
+                "## 概要\n\n"
                 "Some content with [link](/docs/overview/testim-overview).\n\n"
                 "```js\nconst x = 1;\n```\n"
             )
