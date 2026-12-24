@@ -113,18 +113,19 @@ uv run python -m testim_parity.detection.check_source_parity --slug=overview/tes
 
 `local_check()` は body のみを見るため、sidebar 関係の検査は **page coverage gate** に集約されている (`testim_parity.detection.source_parity_page_coverage`)。
 
-| チェック項目                | 検出内容                                       | エミッタ           |
-| --------------------------- | ---------------------------------------------- | ------------------ |
-| `untranslated`              | 未翻訳の英語テキスト行                         | localCheck         |
-| `legacy-callout`            | レガシー callout（`> 📘` 等）                  | localCheck         |
-| `jsx-callout`               | JSX `<Callout>` コンポーネント残留             | localCheck         |
-| `h1-in-body`                | 本文中の H1 見出し                             | localCheck         |
-| `image-mismatch`            | 画像数の不一致                                 | snapshot 比較      |
-| `image-order-mismatch`      | 画像の配置順が原文と異なる                     | snapshot 比較      |
-| `callout-nesting-mismatch`  | callout のネストレベルが原文と異なる           | snapshot 比較      |
-| `source-page-missing-local` | EN sidebar にあるが local 未作成               | page coverage gate |
-| `local-page-orphan`         | local file が EN sidebar に未掲載              | page coverage gate |
-| `missing-fresh-snapshot`    | sourceUrl があるが fresh な EN snapshot が無い | page coverage gate |
+| チェック項目                  | 検出内容                                       | エミッタ           |
+| ----------------------------- | ---------------------------------------------- | ------------------ |
+| `untranslated`                | 未翻訳の英語テキスト行                         | localCheck         |
+| `legacy-callout`              | レガシー callout（`> 📘` 等）                  | localCheck         |
+| `jsx-callout`                 | JSX `<Callout>` コンポーネント残留             | localCheck         |
+| `h1-in-body`                  | 本文中の H1 見出し                             | localCheck         |
+| `image-mismatch`              | 画像数の不一致                                 | snapshot 比較      |
+| `image-order-mismatch`        | 画像の配置順が原文と異なる                     | snapshot 比較      |
+| `callout-nesting-mismatch`    | callout のネストレベルが原文と異なる           | snapshot 比較      |
+| `code-block-content-mismatch` | コードブロックの語または記号が原文と異なる     | snapshot 比較      |
+| `source-page-missing-local`   | EN sidebar にあるが local 未作成               | page coverage gate |
+| `local-page-orphan`           | local file が EN sidebar に未掲載              | page coverage gate |
+| `missing-fresh-snapshot`      | sourceUrl があるが fresh な EN snapshot が無い | page coverage gate |
 
 **スナップショット構造比較（signal）:**
 
@@ -155,7 +156,7 @@ uv run python -m testim_parity.detection.check_source_parity --slug=overview/tes
   見出しが両側に無いページは step 総数と code block 数のみを比較する。
 - step / bullet: `table` の外の `ol > li` / `ul > li` (画像のみの item も数える。nested も数える)
 - 段落: `li` / `table` / `blockquote` / `details` / callout の外でテキストを持つ `<p>`、list item 内の継続段落、`.MCDropDownHead`、block 直下の bare text run
-- コードブロック: `table` の外の `<pre>`
+- コードブロック: `table` の外の `<pre>`。総数が EN と JA で同じなら、同じ順番のブロック同士で語と記号の並びも比較する (`code-block-content-mismatch`、actionable)
 - table: 行数・列数と cell 内容 (cell 内の list は `<br>` 区切りとして cell 比較に任せる)
 - callout nesting: callout が `li` 内か否かの 2 値
 
@@ -185,7 +186,7 @@ uv run python -m testim_parity.detection.check_source_parity --slug=overview/tes
 
 acknowledgement の対象外:
 
-- `NON_ACKNOWLEDGEABLE_TYPES` (`source-page-missing-local`, `segment-missing`, `segment-untranslated`, `segment-token-gap`, `segment-inconclusive`) — gate を suppress すべきでない hard gap
+- `NON_ACKNOWLEDGEABLE_TYPES` (`source-page-missing-local`, `segment-missing`, `segment-untranslated`, `segment-token-gap`, `segment-inconclusive`, `code-block-content-mismatch`) — gate を suppress すべきでない hard gap
 - `COARSE_SIGNAL_TYPES` (audit-only 10 種) — そもそも gate に乗らないため、ack をつけても no-op になる。validation は `validateAcknowledgements` で reject する
 
 → どちらも `validateAcknowledgements()` がロード時にエラーで弾く。
@@ -522,7 +523,7 @@ Phase 6b cutover で mjs library 一式は `testim_parity` Python package に移
    - 双方が ASCII のみで textNorm 不一致 → 0（同言語ペナルティ）
    - それ以外（tokenless cross-language）→ 1〜15（**正規化位置の近さ + 文字列長の類似度** によるベストエフォート weak score）
 5. EN-side unmatched → `segment-missing`、JA-side unmatched → `segment-extra` または `segment-untranslated`
-6. Matched ペアごとに invariant token 集合を比較し、差分を `segment-token-gap` として出力。さらに JA 側が英文のままなら `segment-untranslated` を追加
+6. Matched ペアごとに invariant token 集合と数値の回数を比較し、JA に足りないものを `segment-token-gap` として出力（見出し同士は数値だけを比較）。さらに JA 側が英文のままなら `segment-untranslated` を追加
 
 > **Weighted LCS の効能**: boolean LCS は同 kind が連続する section で最後の matched index に偏り、tokenless な中央削除を `enSegmentIndex=0` に誤同定する欠陥があった。Weighted LCS は強い anchor（fingerprint / token）を最優先に配置し、anchor のない中央 segment は位置スコアで自然に揃うので、reviewer が指摘した `EN=[Alpha,Beta,Gamma] / JA=[アルファ,ガンマ]` の中央削除でも正しく `enSegmentIndex=1` を返す。
 >
@@ -813,6 +814,8 @@ BASIC_AUTH_ENABLED=true npm run build && npm run test:ssr  # 認証付きビル�
 | `test_tools_cli_smoke.py`                                                            | tools CLI smoke                                |
 | `test_emit_corpus_oracle.py`                                                         | corpus oracle emitter                          |
 | `test_validate_en_source_patches.py`                                                 | JSON patch registry schema                     |
+| `test_literals.py` / `test_literal_gate.py`                                          | 数値とコードの比較 unit / parity gate          |
+| `test_literal_recall.py`                                                             | 全ページのコードと数値の書き換え検知           |
 | `test_recall.py` / `test_baseline_recall.py` / `test_segments_boundary.py`           | quality regression                             |
 
 ### Node 回帰テスト (`scripts/__tests__/`)
