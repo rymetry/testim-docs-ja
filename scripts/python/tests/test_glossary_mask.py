@@ -282,6 +282,7 @@ class TestClassifySegment:
             "Before Step (Mobile) と After Step (Mobile) と Shared Step (Mobile)",
             "config.app.yml、deploy.app.yml、release.app.yml を編集します。",
             "{appname}.apk/{appname}.ipa/{appname}.app のいずれかを指定します。",
+            "debug 用の .apk と release 用の .apk を用意します。",
         ],
     )
     def test_terms_with_symbols_or_japanese_are_not_untranslated(self, text):
@@ -295,6 +296,7 @@ class TestClassifySegment:
             "approval(draft).docx/rejection workflow",
             "One option—Body (JSON)—remains.",
             "One option—テスト構成—remains.",
+            "One option—.docx—remains.",
         ],
     )
     def test_untranslated_words_next_to_term_are_reported(self, text):
