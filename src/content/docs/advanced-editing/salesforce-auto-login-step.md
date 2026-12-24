@@ -32,7 +32,7 @@ Salesforce 側で二要素認証（2FA/MFA）が有効な場合、テストを�
 
 ### MFA 認証
 
-2022 年 2 月 1 日以降、Salesforce はログイン時の多要素認証（MFA）を必須化しました。Testim では、Salesforce 自動ログイン実行時に MFA を行うソフトウェア型オーセンティケータを実装しています。有効化手順は [Setting up MFA](/docs/advanced-editing/salesforce-auto-login-step#mfa-のセットアップ) を参照してください。
+2022 年 2 月 1 日以降、Salesforce はログイン時の多要素認証（MFA）を必須化しました。Testim では、Salesforce 自動ログイン実行時に MFA を行うソフトウェア型オーセンティケータを実装しています。有効化手順は [MFA のセットアップ](/docs/advanced-editing/salesforce-auto-login-step#mfa-のセットアップ) を参照してください。
 
 ## Salesforce 自動ログインステップを追加する
 
@@ -80,7 +80,7 @@ Salesforce 側で二要素認証（2FA/MFA）が有効な場合、テストを�
 
 9. **Login URL** に環境のログイン URL を入力します。
 10. **Username** と **Password** に認証情報を入力します。
-11. MFA を使う場合は [Setting up MFA](/docs/advanced-editing/salesforce-auto-login-step#mfa-のセットアップ) に従います。
+11. MFA を使う場合は [MFA のセットアップ](/docs/advanced-editing/salesforce-auto-login-step#mfa-のセットアップ) に従います。
 
 これで設定は完了です。
 
