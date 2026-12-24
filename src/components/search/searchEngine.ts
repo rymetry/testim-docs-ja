@@ -15,15 +15,18 @@ const STARTS_WITH_KATAKANA = new RegExp(`^[${KATAKANA}]`, 'u');
 const HIRAGANA_ONLY = /^[\p{Script=Hiragana}ー]+$/u;
 /** これより短いカタカナ語は、1 文字違うと「ステップ」と「スキップ」のように別の単語になる。 */
 const LONG_KATAKANA_WORD = new RegExp(`^[${KATAKANA}]{5,}$`, 'u');
-const COMPOUND = new RegExp(`^(?:[${KATAKANA}]{4,}|\\p{Script=Han}{4,})$`, 'u');
+const KANJI_ONLY = /^\p{Script=Han}+$/u;
+const COMPOUND = new RegExp(`^(?:[${KATAKANA}]{6,}|\\p{Script=Han}{4,})$`, 'u');
 /** 空白と記号で区切ったまとまり。 */
 const CHUNK = new RegExp(`[^${SEPARATORS}]+`, 'gu');
+/** 漢字 1 文字の後のひらがなのうち、送り仮名ではないもの。「分からない」の「から」は送り仮名とみなす。 */
+const PARTICLE = '[をのがはにでとへもや]|から(?!な)|まで|より|だけ|など|ごと';
 /** 文字の種類で区切った単語。「自動」が「動かない」に一致しないように、漢字 1 文字は送り仮名の 1 文字目まで含める。 */
 const WORD = new RegExp(
   [
     `[${KATAKANA}]+`,
     '\\p{Script=Han}{2,}',
-    '\\p{Script=Han}(?:(?![をのがはにでとへもや])\\p{Script=Hiragana})?',
+    `\\p{Script=Han}(?:(?!${PARTICLE})\\p{Script=Hiragana})?`,
     '\\p{Script=Hiragana}[\\p{Script=Hiragana}ー]*',
     `[^${JAPANESE_LETTERS}${SEPARATORS}]+`,
   ].join('|'),
@@ -37,10 +40,10 @@ const defaultSegmenter: WordSegmenter | null =
 
 /**
  * 「結果表示」のような複合語を分ける。漢字の 1 文字の断片は接頭辞か接尾辞なので除く。
- * カタカナの短い断片は「プラグイン」の「イン」のように意味を持たないことが多いので、出たときは分けない。
+ * カタカナの短い断片は「サーバーレス」の「レス」のように「レスポンス」にも一致するので、出たときは分けない。
  */
 function splitCompound(word: string, segmenter: WordSegmenter | null): string[] {
-  if (!segmenter || !COMPOUND.test(word)) return [word];
+  if (!segmenter) return [word];
   const parts = [...segmenter.segment(word)].map(({ segment }) => segment);
   if (!STARTS_WITH_KATAKANA.test(word)) return parts.filter(({ length }) => length >= 2);
   return parts.every(({ length }) => length >= 3) ? parts : [word];
@@ -52,7 +55,7 @@ function selectContentWords(query: string, segmenter: WordSegmenter | null): str
     .map((chunk) =>
       (chunk.match(WORD) ?? [])
         .filter((word) => !HIRAGANA_ONLY.test(word))
-        .flatMap((word) => splitCompound(word, segmenter))
+        .flatMap((word) => (COMPOUND.test(word) ? splitCompound(word, segmenter) : [word]))
     )
     .filter((words) => words.length > 0);
 }
@@ -146,21 +149,27 @@ export function createSearchEngine(
         .map(({ id, score, terms }) => [id, { wordCount: 1, score, terms }])
     );
 
+  /** どこにもない単語は、カタカナ語ならつづりの近い単語、漢字の語なら接頭辞と接尾辞を除いた単語で探す。 */
+  const matchWord = (word: string): Matches => {
+    if (!JAPANESE.test(word)) return matchIndexedWord(word);
+    const matches = matchJapaneseWord(word, docs);
+    if (matches.size > 0) return matches;
+    if (LONG_KATAKANA_WORD.test(word)) return matchIndexedWord(word);
+    const [stem] = KANJI_ONLY.test(word) ? splitCompound(word, segmenter) : [];
+    return stem ? matchJapaneseWord(stem, docs) : matches;
+  };
+
   const search: SearchEngine['search'] = (query, category) => {
     const candidates = docs.filter((doc) => !category || doc.category === category);
-
-    const matchWord = (word: string): Matches => {
-      if (!JAPANESE.test(word)) return matchIndexedWord(word);
-      const matches = matchJapaneseWord(word, candidates);
-      const isTypo = matches.size === 0 && LONG_KATAKANA_WORD.test(word);
-      return isTypo ? matchIndexedWord(word) : matches;
-    };
+    const candidateIds = new Set(candidates.map(({ id }) => id));
 
     /** すべての単語を含む項目がなければ、一部の単語を含む項目を返す。 */
     const matchWords = (words: string[]): Matches => {
-      const matches = mergeMatches(words.map(matchWord));
-      const complete = [...matches].filter(([, { wordCount }]) => wordCount === words.length);
-      return complete.length > 0 ? new Map(complete) : matches;
+      const matches = [...mergeMatches(words.map(matchWord))].filter(([id]) =>
+        candidateIds.has(id)
+      );
+      const complete = matches.filter(([, { wordCount }]) => wordCount === words.length);
+      return new Map(complete.length > 0 ? complete : matches);
     };
 
     const contentWords = selectContentWords(query, segmenter);

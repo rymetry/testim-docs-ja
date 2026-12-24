@@ -105,6 +105,7 @@ describe('日本語の検索', () => {
     assert.deepEqual(titles(docs, 'セレクター'), []);
     assert.deepEqual(titles(docs, 'オーバーライド'), []);
     assert.deepEqual(titles([heading('ログイン')], 'プラグイン'), []);
+    assert.deepEqual(titles([heading('レスポンス')], 'サーバーレス'), []);
   });
 
   it('漢字 1 文字の動詞は、同じ漢字を含む別の語に一致させない', () => {
@@ -114,9 +115,19 @@ describe('日本語の検索', () => {
   });
 
   it('漢字 1 文字の名詞は、続く助詞の違いを無視する', () => {
-    const docs = [heading('値の設定'), heading('設定ファイル')];
+    const docs = [heading('値の設定'), heading('設定ファイル'), heading('分かりやすい設定')];
 
-    assert.deepEqual(titles(docs, '値を設定'), ['値の設定']);
+    for (const particle of ['を', 'が', 'は', 'に', 'で', 'と', 'も', 'から', 'まで', 'だけ']) {
+      assert.deepEqual(titles(docs, `値${particle}設定`), ['値の設定'], particle);
+    }
+    assert.deepEqual(titles([...docs, heading('部分一致')], '分からない'), ['分かりやすい設定']);
+  });
+
+  it('漢字 3 文字の語がどこにもなければ、含まれる 2 文字の語で見つかる', () => {
+    const docs = [heading('変数の一覧'), heading('テストの再実行'), heading('テストの実行')];
+
+    assert.deepEqual(titles(docs, '変数名'), ['変数の一覧']);
+    assert.deepEqual(titles(docs, '再実行'), ['テストの再実行']);
   });
 
   it('単語の間の空白は無視し、記号をまたいだ一致は除く', () => {
@@ -221,6 +232,15 @@ describe('日本語の検索', () => {
     assert.equal(titles(docs, 'テスト 並列')[0], 'スクリーンショットの比較テストを並列で実行する');
   });
 
+  it('一致した単語の数が同じなら、すべての単語の関連度を合わせて並べる', () => {
+    const docs = [
+      page('検証', { description: 'テストとログイン' }),
+      page('ログインの検証', { description: 'テストを始める前に状態を確かめる方法を説明します' }),
+    ];
+
+    assert.deepEqual(titles(docs, 'ログイン テスト'), ['ログインの検証', '検証']);
+  });
+
   it('単語を題名に含む項目を、説明文に含むだけの項目より先に出す', () => {
     const docs = [
       page('通知', { description: '保存とテスト' }),
@@ -314,11 +334,10 @@ describe('日本語の検索', () => {
   });
 
   it('短い語の長音は区別する', () => {
-    const docs = [heading('バージョン'), heading('ツールバー')];
+    const docs = [heading('ビュッフェ'), heading('ユーザの一覧')];
 
-    assert.deepEqual(titles(docs, 'バー').sort(), ['バージョン', 'ツールバー'].sort());
-    assert.deepEqual(titles(docs, 'エラー'), []);
-    assert.deepEqual(titles([heading('キャプチャ')], 'キー'), []);
+    assert.deepEqual(titles(docs, 'ビュー'), []);
+    assert.deepEqual(titles(docs, 'ユーザー'), ['ユーザの一覧']);
   });
 });
 
@@ -340,6 +359,13 @@ describe('英語の検索', () => {
   it('単語の先頭だけの入力と、つづりの誤りでも見つかる', () => {
     assert.deepEqual(titles(docs, 'jenk'), ['Jenkins 統合']);
     assert.deepEqual(titles(docs, 'jenkns'), ['Jenkins 統合']);
+  });
+
+  it('大文字と小文字が違っても、検索語と同じ題名の項目を先頭に出す', () => {
+    const cli = page('CLI', { description: 'コマンドラインからテストを実行する方法' });
+    const docs = [heading('CLI actions', { keywords: ['cli actions', 'cli flags'] }), cli];
+
+    assert.equal(titles(docs, 'cli')[0], 'CLI');
   });
 
   it('記号を含む検索語でも見つかる', () => {
@@ -383,6 +409,25 @@ describe('カテゴリの絞り込み', () => {
     ];
 
     assert.deepEqual(titles(docs, '並列実行の設定', { category: '設定' }), ['環境の設定']);
+  });
+
+  it('英単語も、選んだカテゴリの項目だけで、すべての単語を含むかどうかを決める', () => {
+    const docs = [
+      heading('Jira と Slack', { category: 'ガイド' }),
+      heading('Slack 統合', { category: '設定' }),
+    ];
+
+    assert.deepEqual(titles(docs, 'JiraとSlack', { category: '設定' }), ['Slack 統合']);
+  });
+
+  it('選んだカテゴリにないカタカナ語がほかのカテゴリにあれば、似た単語を出さない', () => {
+    const docs = [
+      heading('アカウント', { category: 'ガイド' }),
+      heading('カウントの検証', { category: '設定' }),
+    ];
+
+    assert.deepEqual(titles(docs, 'アカウント', { category: '設定' }), []);
+    assert.deepEqual(titles(docs, 'アカウンド', { category: '設定' }), []);
   });
 });
 
