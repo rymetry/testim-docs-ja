@@ -215,10 +215,10 @@ def mask_segment_text(text: str) -> dict[str, Any]:
     masks: list[dict[str, Any]] = []
 
     masked = text
+    folded = text.casefold()
     # ``_get_sorted_glossary_regexes()`` は sort + compile を session 1 回に
     # amortize する cache。同順序・同 flag の組が返るため観測出力は変わらない
     # (PR #386 round 3 の python-fast 高速化)。
-    folded = masked.casefold()
     for term, folded_term, pattern in _get_sorted_glossary_regexes():
         if folded_term not in folded:
             continue
@@ -231,7 +231,6 @@ def mask_segment_text(text: str) -> dict[str, Any]:
                 }
             )
         masked = pattern.sub(_GLOSSARY_PLACEHOLDER, masked)
-        folded = masked.casefold()
 
     for entry in patterns:
         regex: re.Pattern[str] = entry["regex"]
