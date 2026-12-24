@@ -63,8 +63,11 @@ describe('日本語の検索', () => {
     const docs = [heading('ここからどうする'), heading('すべての要素を選ぶ')];
 
     assert.deepEqual(titles(docs, 'どうすればいい'), []);
-    assert.deepEqual(titles(docs, 'から を'), []);
     assert.deepEqual(titles(docs, 'すべて'), ['すべての要素を選ぶ']);
+    assert.deepEqual(titles(docs, 'すべて ここから').sort(), [
+      'ここからどうする',
+      'すべての要素を選ぶ',
+    ]);
   });
 
   it('すべての単語を含む項目がなければ、一部の単語を含む項目を出す', () => {
@@ -117,10 +120,30 @@ describe('日本語の検索', () => {
   it('漢字 1 文字の名詞は、続く助詞の違いを無視する', () => {
     const docs = [heading('値の設定'), heading('設定ファイル'), heading('分かりやすい設定')];
 
-    for (const particle of ['を', 'が', 'は', 'に', 'で', 'と', 'も', 'から', 'まで', 'だけ']) {
+    const particles = 'を が は に で と も へ や から まで より だけ など ごと'.split(' ');
+    for (const particle of particles) {
       assert.deepEqual(titles(docs, `値${particle}設定`), ['値の設定'], particle);
     }
     assert.deepEqual(titles([...docs, heading('部分一致')], '分からない'), ['分かりやすい設定']);
+  });
+
+  it('カタカナ語や英単語に付いた漢字 1 文字の接頭辞と接尾辞は、なくても見つかる', () => {
+    const docs = [
+      heading('ブランチの作成'),
+      heading('更新されたブランチ'),
+      heading('複数のステップ'),
+      heading('ステップの追加'),
+      heading('値'),
+    ];
+
+    assert.deepEqual(titles(docs, '新ブランチを作成'), ['ブランチの作成']);
+    assert.deepEqual(titles(docs, 'ステップ数').sort(), ['ステップの追加', '複数のステップ']);
+    assert.deepEqual(titles(docs, 'ステップ追加'), ['ステップの追加']);
+    assert.deepEqual(
+      titles([heading('ブラウザの種類'), heading('名前とブラウザ')], 'ブラウザー名').sort(),
+      ['ブラウザの種類', '名前とブラウザ']
+    );
+    assert.deepEqual(titles(docs, '値'), ['値']);
   });
 
   it('漢字 3 文字の語がどこにもなければ、含まれる 2 文字の語で見つかる', () => {
@@ -239,6 +262,17 @@ describe('日本語の検索', () => {
     ];
 
     assert.deepEqual(titles(docs, 'ログイン テスト'), ['ログインの検証', '検証']);
+  });
+
+  it('似たキーワードを多く持つだけのページを先に出さない', () => {
+    const docs = [
+      page('GitHub 統合', {
+        keywords: ['ブランチの作成', 'ブランチの削除', 'ブランチの保護', 'ブランチの比較'],
+      }),
+      heading('ブランチとマージの操作'),
+    ];
+
+    assert.equal(titles(docs, 'ブランチ 確認')[0], 'ブランチとマージの操作');
   });
 
   it('単語を題名に含む項目を、説明文に含むだけの項目より先に出す', () => {
@@ -537,7 +571,7 @@ describe('一致した語の強調', () => {
       '[カスタム]（[Web]）[テ]スト'
     );
     assert.equal(highlight('新規 REST-API の概要', 'rest apiの概'), '新規 [REST-API の概]要');
-    assert.equal(marked('a pi', ['api']), 'a pi');
+    assert.equal(marked('A PI の設定', ['apiの']), 'A PI の設定');
   });
 
   it('検索語の記号を正規表現として扱わない', () => {

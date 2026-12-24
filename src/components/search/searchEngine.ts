@@ -12,6 +12,7 @@ const SEPARATORS = '\\n\\r\\p{Z}\\p{P}';
 
 const JAPANESE = new RegExp(`[${JAPANESE_LETTERS}]`, 'u');
 const STARTS_WITH_KATAKANA = new RegExp(`^[${KATAKANA}]`, 'u');
+const HIRAGANA = /\p{Script=Hiragana}/u;
 const HIRAGANA_ONLY = /^[\p{Script=Hiragana}ー]+$/u;
 /** これより短いカタカナ語は、1 文字違うと「ステップ」と「スキップ」のように別の単語になる。 */
 const LONG_KATAKANA_WORD = new RegExp(`^[${KATAKANA}]{5,}$`, 'u');
@@ -49,12 +50,22 @@ function splitCompound(word: string, segmenter: WordSegmenter | null): string[] 
   return parts.every(({ length }) => length >= 3) ? parts : [word];
 }
 
-/** まとまりごとの単語を返す。ひらがなだけの語は助詞や活用語尾とみなして除く。 */
-function selectContentWords(query: string, segmenter: WordSegmenter | null): string[][] {
-  return (query.match(CHUNK) ?? [])
+/** 「ブランチ名」の「名」のように、ひらがな以外の文字に付いた漢字 1 文字。 */
+function isAffix(word: string, index: number, words: string[]): boolean {
+  const neighbors = [words[index - 1]?.at(-1), words[index + 1]?.at(0)];
+  return (
+    word.length === 1 &&
+    KANJI_ONLY.test(word) &&
+    neighbors.some((character) => character && !HIRAGANA.test(character))
+  );
+}
+
+/** まとまりごとの単語を返す。助詞や活用語尾とみなすひらがなだけの語と、接頭辞や接尾辞は除く。 */
+function selectContentWords(chunks: string[], segmenter: WordSegmenter | null): string[][] {
+  return chunks
     .map((chunk) =>
       (chunk.match(WORD) ?? [])
-        .filter((word) => !HIRAGANA_ONLY.test(word))
+        .filter((word, index, words) => !HIRAGANA_ONLY.test(word) && !isAffix(word, index, words))
         .flatMap((word) => (COMPOUND.test(word) ? splitCompound(word, segmenter) : [word]))
     )
     .filter((words) => words.length > 0);
@@ -109,7 +120,7 @@ function mergeMatches(matchesOfWords: Matches[]): Matches {
 
 /** 多くの項目に現れる単語ほど点を低くし、短い文字列の一致ほど点を高くする。 */
 function matchJapaneseWord(word: string, docs: SearchDocument[]): Matches {
-  const pattern = new RegExp(toPattern(word), 'iu');
+  const pattern = new RegExp(toPattern(word), 'u');
   const scoreText = (text: string) => (pattern.test(text) ? 0.5 + word.length / text.length : 0);
 
   const scores = docs
@@ -172,9 +183,10 @@ export function createSearchEngine(
       return new Map(complete.length > 0 ? complete : matches);
     };
 
-    const contentWords = selectContentWords(query, segmenter);
+    const chunks = query.match(CHUNK) ?? [];
+    const contentWords = selectContentWords(chunks, segmenter);
     const matches = mergeMatches(
-      (contentWords.length > 0 ? contentWords : [[query]]).map(matchWords)
+      (contentWords.length > 0 ? contentWords : chunks.map((chunk) => [chunk])).map(matchWords)
     );
     const rank = createPhraseRank(query);
     const queryTerms = JAPANESE.test(query) ? [query] : [];
