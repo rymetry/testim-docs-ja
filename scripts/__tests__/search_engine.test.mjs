@@ -93,6 +93,15 @@ describe('日本語の検索', () => {
     assert.deepEqual(titles(docs, 'ナビゲーション').sort(), ['キーワード', '説明文']);
   });
 
+  it('検索語と同じ題名の項目を、検索語を含む長い題名の項目より先に出す', () => {
+    const docs = [
+      page('共有ステップライブラリ', { keywords: ['共有ステップ', '共有', 'ステップ'] }),
+      page('共有ステップ'),
+    ];
+
+    assert.deepEqual(titles(docs, '共有ステップ'), ['共有ステップ', '共有ステップライブラリ']);
+  });
+
   it('検索語をそのまま含む見出しを、単語を多く含むだけのページより先に出す', () => {
     const docs = [
       page('保存されなかったテストの復旧', { keywords: ['テスト', '保存'] }),
@@ -247,8 +256,15 @@ describe('一致した語の強調', () => {
 
   it('長音で区切られた単語も、長音まで強調する', () => {
     assert.equal(
-      highlight('フィルタービューの保存', 'フィルタービューの保存'),
+      highlight('フィルタービューの保存', 'フィルタービューを保存'),
       '[フィルタービュー]の[保存]'
+    );
+  });
+
+  it('検索語をそのまま含む箇所は、助詞も含めて 1 つにまとめる', () => {
+    assert.equal(
+      highlight('編集したテストを保存する', 'テストを保存'),
+      '編集した[テストを保存]する'
     );
   });
 
@@ -258,6 +274,25 @@ describe('一致した語の強調', () => {
 
   it('文字列だけが一致した見出しも強調する', () => {
     assert.equal(highlight('モバイルテスト入門', 'モバイルテス'), '[モバイルテス]ト入門');
+  });
+
+  it('キーワードでも一致した項目は、題名に含まれる単語と文字列の両方を強調する', () => {
+    const highlightTitle = (title, keyword, query) => {
+      const [result] = createSearchEngine([page(title, { keywords: [keyword] })]).search(
+        query,
+        null
+      );
+      return marked(result.title, result.terms);
+    };
+
+    assert.equal(
+      highlightTitle('モックネットワークレスポンスのテスト', 'モックリクエスト', 'モック'),
+      '[モック]ネットワークレスポンスのテスト'
+    );
+    assert.equal(
+      highlightTitle('保存したテストの一覧', 'テストを保存', 'テストを保存'),
+      '[保存]した[テスト]の一覧'
+    );
   });
 
   it('文字列の一致は、空白や記号の有無が違っても強調する', () => {

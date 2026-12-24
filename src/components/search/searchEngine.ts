@@ -68,6 +68,16 @@ function selectContentWords(chunks: string[][]): string[][] {
     .filter((words) => words.length > 0);
 }
 
+/** 両方にある項目は 1 つにまとめ、どちらで一致した箇所も強調できるようにする。 */
+function mergeResults(first: SearchResult[], second: SearchResult[]): SearchResult[] {
+  const merged = new Map(first.map((result) => [result.id, result]));
+  for (const result of second) {
+    const terms = merged.get(result.id)?.terms ?? [];
+    merged.set(result.id, { ...result, terms: [...terms, ...result.terms] });
+  }
+  return [...merged.values()];
+}
+
 export function createSearchEngine(
   docs: SearchDocument[],
   segmenter: WordSegmenter | null = defaultSegmenter
@@ -127,13 +137,14 @@ export function createSearchEngine(
           .sort((left, right) => left.title.length - right.title.length)
       : [];
 
-  /** 検索語が見出しに含まれるかキーワードと同じ項目を、単語の一部だけを多く含む項目より先に並べる。 */
-  const putPhraseFirst = (results: SearchResult[], phrase: string): SearchResult[] => {
-    const hasPhrase = ({ id }: SearchResult) => {
+  /** 検索語と同じ題名、検索語を題名に含むかキーワードに持つ項目、その他の順に並べる。 */
+  const sortByPhrase = (results: SearchResult[], phrase: string): SearchResult[] => {
+    const rank = ({ id }: SearchResult) => {
       const entry = entries.get(id);
-      return entry?.title.includes(phrase) || entry?.keywords.includes(phrase);
+      if (entry?.title === phrase) return 0;
+      return entry?.title.includes(phrase) || entry?.keywords.includes(phrase) ? 1 : 2;
     };
-    return [...results.filter(hasPhrase), ...results.filter((result) => !hasPhrase(result))];
+    return [...results].sort((left, right) => rank(left) - rank(right));
   };
 
   const search = (query: string, category: string | null): SearchResult[] => {
@@ -146,11 +157,8 @@ export function createSearchEngine(
     const words = splitWords(query, segmenter).map((chunk) => chunk.map(({ text }) => text));
     const contentWords = selectContentWords(words);
     const wordResults = searchWords(contentWords, { combineWith: 'AND', fuzzyJapanese: false });
-    const foundIds = new Set(wordResults.map(({ id }) => id));
-    const phraseResults = searchPhrase(phrase).filter(({ id }) => !foundIds.has(id));
-
-    const results = inCategory([...wordResults, ...phraseResults]);
-    if (results.length > 0) return putPhraseFirst(results, phrase);
+    const results = inCategory(mergeResults(wordResults, searchPhrase(phrase)));
+    if (results.length > 0) return sortByPhrase(results, phrase);
     return inCategory(searchWords(contentWords, { combineWith: 'OR', fuzzyJapanese: true }));
   };
 

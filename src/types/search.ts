@@ -15,7 +15,7 @@ export type IndexedSearchDocument = Omit<SearchDocument, 'keywords'> & {
 };
 
 export type SearchResult = SearchDocument & {
-  /** 一致した語。索引と同じく小文字。 */
+  /** 一致した単語と文字列。小文字で、空白と記号の有無は元の文字列と違うことがある。 */
   terms: string[];
 };
 
