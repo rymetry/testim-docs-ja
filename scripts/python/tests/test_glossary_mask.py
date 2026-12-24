@@ -77,6 +77,29 @@ class TestMaskSegmentText:
             f"tie-break order regressed: got {[m['entry'] for m in ios_masks]!r}"
         )
 
+    @pytest.mark.parametrize(
+        ("text", "masked_text", "entry"),
+        [
+            pytest.param("/help を実行", "__GLOSSARY__ を実行", "/help", id="symbol-first"),
+            pytest.param(
+                "値は Body (JSON) です", "値は __GLOSSARY__ です", "Body (JSON)", id="symbol-last"
+            ),
+            pytest.param(
+                "Run config.を開く", "__GLOSSARY__を開く", "Run config.", id="symbol-then-japanese"
+            ),
+            pytest.param("PRO機能 を使う", "__GLOSSARY__ を使う", "PRO機能", id="japanese-last"),
+            pytest.param("形式は.apk", "形式は__GLOSSARY__", ".apk", id="end-of-text"),
+        ],
+    )
+    def test_masks_term_with_symbol_or_japanese_at_its_end(self, text, masked_text, entry):
+        out = mask_segment_text(text)
+        assert out["maskedText"] == masked_text
+        assert [m.get("entry") for m in out["masks"]] == [entry]
+
+    @pytest.mark.parametrize("text", ["/helpful", ".apks", "aRun config."])
+    def test_does_not_mask_part_of_a_longer_word(self, text):
+        assert mask_segment_text(text) == {"maskedText": text, "masks": []}
+
 
 class TestClassifySegment:
     def test_empty_text(self):
@@ -102,6 +125,10 @@ class TestClassifySegment:
         # 明らかに翻訳済み日本語文は isFullyMasked=True になる
         ja_result = classify_segment("これは完全に日本語のみで構成されたテキストです。")
         assert ja_result["isFullyMasked"] is True
+
+    def test_terms_ending_in_symbols_are_not_untranslated(self):
+        result = classify_segment("Expires (Max-Age) と Run config. を設定します。")
+        assert result == {"isFullyMasked": True, "residue": ""}
 
 
 class TestCoverageAggregator:
