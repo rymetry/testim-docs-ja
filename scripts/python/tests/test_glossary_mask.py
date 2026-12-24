@@ -104,6 +104,7 @@ class TestMaskSegmentText:
                 id="symbol-next-to-symbol",
             ),
             pytest.param("foo/help", "foo__GLOSSARY__", "/help", id="letter-before-symbol"),
+            pytest.param("Run config.x", "__GLOSSARY__x", "Run config.", id="letter-after-symbol"),
             pytest.param(
                 "Filter (Where) を開く",
                 "__GLOSSARY__ を開く",
@@ -117,7 +118,19 @@ class TestMaskSegmentText:
         assert out["maskedText"] == masked_text
         assert [m.get("entry") for m in out["masks"]] == [entry]
 
-    @pytest.mark.parametrize("text", ["/helpful", ".apks", "aRun config.", "param12"])
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "/helpful",
+            "/help2",
+            "/help_",
+            ".apks",
+            "aRun config.",
+            "3Run config.",
+            "_Run config.",
+            "param12",
+        ],
+    )
     def test_does_not_mask_part_of_a_longer_word(self, text):
         assert mask_segment_text(text) == {"maskedText": text, "masks": []}
 
@@ -150,7 +163,7 @@ class TestClassifySegment:
     @pytest.mark.parametrize(
         "text",
         [
-            "Expires (Max-Age) と Run config. を設定します。",
+            "expires (max-age) と run config. を設定します。",
             "Jiraテスト構成、Xrayテスト構成、Oktaテスト構成",
             "テスト構成Ctrl+S、テスト構成Ctrl+P、テスト構成Ctrl+C",
         ],

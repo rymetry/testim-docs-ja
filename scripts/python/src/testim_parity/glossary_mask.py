@@ -196,7 +196,7 @@ def _get_sorted_glossary_regexes() -> list[tuple[str, re.Pattern[str]]]:
         # ``\w`` 扱いになるため、``"Testimの設定"`` のように英語 term が JA 文字
         # と接する境界で ``\b`` が発火せず、mjs と結果が divergence する。
         pattern = rf"\b{escaped}\b"
-        # 端が記号や日本語だと、``\b`` は隣が英数字のときしか成立しない。
+        # 端が記号や日本語だと、``\b`` は隣が英数字か ``_`` のときしか成立しない。
         if not re.fullmatch(r"\w(?:.*\w)?", term, re.ASCII):
             pattern += rf"|(?<!\w){escaped}(?!\w)"
         compiled.append((term, re.compile(pattern, re.IGNORECASE | re.ASCII)))
