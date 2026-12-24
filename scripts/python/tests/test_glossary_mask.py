@@ -300,7 +300,7 @@ class TestMaskRestoredPatterns:
         assert "js-exports-expression" in patterns
 
     def test_sfdc_ui_name_with_parens_hit_vs_miss(self) -> None:
-        hit = mask_segment_text("Use Filter (Where) to narrow the scope.")
+        hit = mask_segment_text("Use Count () to check the number of rows.")
         miss = mask_segment_text("Please filter the list carefully before submit.")
         assert "sfdc-ui-name-with-parens" in [m.get("pattern") for m in hit["masks"]]
         assert "sfdc-ui-name-with-parens" not in [m.get("pattern") for m in miss["masks"]]

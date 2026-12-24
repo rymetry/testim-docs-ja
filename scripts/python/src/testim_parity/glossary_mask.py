@@ -169,6 +169,7 @@ def load_invariant_patterns(
 
 _GLOSSARY_PLACEHOLDER = "__GLOSSARY__"
 _INVARIANT_PLACEHOLDER = "__INVARIANT__"
+_ASCII_WORD_CHAR_RE = re.compile(r"\w", re.ASCII)
 
 
 def _get_sorted_glossary_regexes() -> list[tuple[str, re.Pattern[str]]]:
@@ -195,7 +196,10 @@ def _get_sorted_glossary_regexes() -> list[tuple[str, re.Pattern[str]]]:
         # 同一セマンティクス)。Python default の Unicode 境界では CJK 文字が
         # ``\w`` 扱いになるため、``"Testimの設定"`` のように英語 term が JA 文字
         # と接する境界で ``\b`` が発火せず、mjs と結果が divergence する。
-        compiled.append((term, re.compile(rf"\b{escaped}\b", re.IGNORECASE | re.ASCII)))
+        # 記号や日本語の端に ``\b`` を付けると、隣が空白や日本語のとき一致しない。
+        head = r"\b" if _ASCII_WORD_CHAR_RE.match(term[0]) else ""
+        tail = r"\b" if _ASCII_WORD_CHAR_RE.match(term[-1]) else ""
+        compiled.append((term, re.compile(f"{head}{escaped}{tail}", re.IGNORECASE | re.ASCII)))
     _sorted_glossary_regexes_cache = compiled
     return compiled
 
