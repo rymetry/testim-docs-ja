@@ -135,7 +135,7 @@ API 検証ステップで応答を検証します。ヘッダー／ボディ／�
 また、このレスポンスは一時的なもので、ステップを閉じると内容はクリアされます。
 :::
 
-## API アクションステップの追加 {#adding-an-api-action-step}
+## API Action ステップの追加 {#adding-an-api-action-step}
 
 API アクションステップ（Add API action）は、レスポンスを利用した追加処理を行いたいケースで使用します。返却データを計算に利用したり、後続ステップで利用するためにエクスポートパラメーターとして保存したりできます。_header_ / _body_ / _status code_ いずれの情報も利用可能です。\
 **“Add API action” ステップを追加するには:**
@@ -172,7 +172,7 @@ API アクションステップ（Add API action）は、レスポンスを利�
 ブラウザ経由で実行しており、直前のステップでページの読み込みが終わっていない場合、このステップは失敗することがあります。前のステップでページロードが必要な場合は、API ステップの前に wait for ステップを挿入し、ページの読み込み完了を確認してください。
 :::
 
-## フォームデータを使った API 呼び出しへのファイルやテキストフィールドの追加 {#including-a-file-andor-text-field-with-an-api-call-using-form-data}
+## Form Data を使った API 呼び出しへのファイルやテキストフィールドの追加 {#including-a-file-andor-text-field-with-an-api-call-using-form-data}
 
 Validate API / Add API action ステップでは、フォームデータを使ってファイルやテキストフィールドを API に含めることができます。\
 **API 呼び出しにファイルを含めるには:**
