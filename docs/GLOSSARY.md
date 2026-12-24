@@ -1255,8 +1255,6 @@ Testim UI に表示されるステップ名は英語のまま維持する。
 | email address | Generate Email Address フィールド |
 | Email address | 大文字バリアント |
 | Email Address | 完全大文字バリアント |
-| email validation examples | ドキュメント内参照セクション |
-| Email validation examples | 大文字バリアント |
 | browserstack | BrowserStack 小文字バリアント |
 | BrowserStack | 既存登録済み |
 | headspin | HeadSpin モバイルクラウド |

@@ -1,8 +1,8 @@
 """``scripts/tools/lint_docs.mjs`` の Python port。
 
 WRITING_GUIDE 準拠チェック — ``src/content/docs/**/*.md`` に対し、
-frontmatter / 内部リンク / feature name / code fence / callout / 画像存在の
-lint rule を適用する。
+frontmatter / 内部リンク / feature name / 英語のままの見出し / code fence /
+callout / 画像存在の lint rule を適用する。
 """
 
 from __future__ import annotations
