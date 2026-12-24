@@ -219,6 +219,14 @@ describe('日本語の検索', () => {
     assert.equal(titles(docs, 'スクリーン ショット')[0], 'ログのスクリーンショットを有効にする');
   });
 
+  it('検索語の端の記号がなくても、そのまま含む見出しとして扱う', () => {
+    const docs = [heading('実行したテスト'), heading('ローカルでテストを実行する（Web）')];
+
+    for (const query of ['テストを実行する。', '「テストを実行する」']) {
+      assert.equal(titles(docs, query)[0], 'ローカルでテストを実行する（Web）');
+    }
+  });
+
   it('検索語をそのまま説明文やキーワードに含む項目を、単語を題名に含むだけの項目より先に出す', () => {
     const docs = [
       heading('実行の結果'),
@@ -463,6 +471,33 @@ describe('英語の検索', () => {
     assert.deepEqual(titles(docs, 'testim conect'), ['CLI のインストール', 'Testim']);
   });
 
+  it('日本語と組み合わせた検索では、入力したとおりの単語を多く含む項目を先に出す', () => {
+    const withDescription = (description) =>
+      page('概要', {
+        description: `${description}。${'ほかの 機能 も 含めて 紹介します。'.repeat(10)}`,
+      });
+    const cases = [
+      ['API でテストを作成', 'AI テストの作成', 'API のテストを一覧から作成する手順を説明します'],
+      ['tab を設定', 'Tag の設定', 'Table の表示を一覧から設定する手順を説明します'],
+      ['Testim test を設定', 'Testim の設定', 'Testim で Test の表示を設定する手順を説明します'],
+      ['grid parallel を設定', 'Grid の設定', 'Grid で Parallel の数を設定する手順を説明します'],
+      ['test を記録', 'Test, Tests, Testim', 'Test の表示を一覧から記録する手順を説明します'],
+    ];
+
+    for (const [query, title, description] of cases) {
+      assert.deepEqual(titles([heading(title), withDescription(description)], query), [
+        '概要',
+        title,
+      ]);
+    }
+  });
+
+  it('日本語と組み合わせても、どこにもない単語は、つづりの近い単語で見つかる', () => {
+    const docs = [heading('Testim の使い方'), page('Testim', { description: 'connect の使い方' })];
+
+    assert.equal(titles(docs, 'testim conect の使い方')[0], 'Testim');
+  });
+
   it('入力の途中の単語も、一致した単語の数に入れる', () => {
     const docs = [
       heading('Grid'),
@@ -473,6 +508,20 @@ describe('英語の検索', () => {
     for (const query of ['grid paral', 'grid parallel']) {
       assert.equal(titles(docs, query)[0], 'テストの並列実行');
     }
+  });
+
+  it('同じ単語を含む題名は、短い題名を先に出す', () => {
+    const docs = [
+      heading('Web の設定 一覧 表示'),
+      heading('要素の表示を待つ（Web）'),
+      heading('Web プラン'),
+    ];
+
+    assert.deepEqual(titles(docs, 'Web Plans'), [
+      'Web プラン',
+      '要素の表示を待つ（Web）',
+      'Web の設定 一覧 表示',
+    ]);
   });
 
   it('大文字と小文字が違っても、検索語と同じ題名の項目を先頭に出す', () => {
@@ -594,12 +643,25 @@ describe('一致した語の強調', () => {
       '[フィルタービュー]の[保存]'
     );
     assert.equal(highlight('パラメーターのみ', 'パラメータのみ'), '[パラメーターのみ]');
+    assert.equal(
+      highlight('ブラウザでテストを実行', 'ブラウザーでテスト'),
+      '[ブラウザでテスト]を実行'
+    );
   });
 
   it('検索語をそのまま含む箇所は、助詞も含めて 1 つにまとめる', () => {
     assert.equal(
       highlight('編集したテストを保存する', 'テストを保存'),
       '編集した[テストを保存]する'
+    );
+  });
+
+  it('空白で区切った検索語は、語ごとにそのまま含む箇所を強調する', () => {
+    assert.equal(highlight('Web テストの記録方法', 'Web 記録方法'), '[Web] テストの[記録方法]');
+    assert.equal(highlight('デバッグする方法', 'デバッグ 方法'), '[デバッグ]する[方法]');
+    assert.equal(
+      highlight('Testim の使い方を学ぶ', '使い方 の Testim'),
+      '[Testim] の[使い方]を学ぶ'
     );
   });
 
@@ -671,14 +733,27 @@ describe('一致した語の強調', () => {
   it('漢字が 2 文字以上ある複合動詞は、漢字の後でも 1 つにまとめて強調する', () => {
     assert.equal(highlight('ユーザー間切り替え', '切り替え'), 'ユーザー間[切り替え]');
     assert.equal(highlight('選択要素の再割り当て', '割り当て'), '選択要素の再[割り当て]');
+    assert.equal(highlight('選択要素の再割り当て', '要素 割り当て'), '選択[要素]の再[割り当て]');
   });
 
   it('検索語の前後の記号も強調する', () => {
     assert.equal(highlight('Validations（検証）', 'Validations（検証）'), '[Validations（検証）]');
-    assert.equal(highlight('Validations（検証）', 'Validations (検証)'), '[Validations（検証）]');
+    assert.equal(
+      highlight('数値の検証（正の整数のみ）', '（正の整数のみ）'),
+      '数値の検証[（正の整数のみ）]'
+    );
+    assert.equal(highlight('Agent（WDA）エラー', '（WDA）エラー'), 'Agent[（WDA）エラー]');
     assert.equal(highlight('「保存」の手順', '「保存」'), '[「保存」]の手順');
+    assert.equal(highlight('CLI — テストの作成', '— テストの作成 '), 'CLI [— テストの作成]');
     assert.equal(highlight('「保存」、「削除」', '保存」'), '「[保存」]、「削除」');
+    assert.equal(highlight('検証 (正の値)', '(正の値)'), '検証 [(正の値)]');
     assert.equal(highlight('保存、削除', '保存 '), '[保存]、削除');
+    assert.equal(highlight('保存 の手順', '保存 '), '[保存] の手順');
+    assert.equal(
+      highlight('テストを実行する（Web）', 'テストを実行する。'),
+      '[テストを実行する]（Web）'
+    );
+    assert.equal(highlight('属性の検証（モバイル）', '「検証」'), '属性の[検証]（モバイル）');
   });
 
   it('英語は大文字と小文字を区別せず、単語ごとに強調する', () => {
