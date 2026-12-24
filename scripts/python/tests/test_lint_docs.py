@@ -225,9 +225,15 @@ class TestUntranslatedHeading:
         [
             "Adding a grid",
             "1. Adding a grid",
-            # 節の見出しをまるごと用語集に登録すると通ってしまう (#505 で登録を外した)
+            "Running a Test",
+            # 見出しの文が用語集に登録されていて、通っていたもの (#505 で登録を外した)
             "Cancel a File Upload in Progress",
+            "Adding a CLI step",
+            "Using Parameters",
+            "Test Configuration Hooks Run Parameters",
+            "Coded email validation examples",
             "**Adding** a [grid](/docs/integrations/grid-management)",
+            "[Adding a grid](/docs/integrations/grid-management)",
             "Adding a grid {#grid-の追加}",
             "Adding a grid（web）",
             "Using `testim.config`",
@@ -256,9 +262,15 @@ class TestUntranslatedHeading:
             "**Secrets Manager** {#open-the-page}",
             "[Secrets Manager](https://example.com/open/the/page)",
             "`--some-new-flag`",
+            "**Secrets** Manager",
+            "Secrets",
             "Help Assistant",
+            "Hooks Visualization",
             "Application Under Test (AUT) Viewer",
-            "FAQ",  # INVARIANT_TOKENS にだけある
+            "intersect-with-operand",
+            # INVARIANT_TOKENS にだけある。2 つ目は一部 (Scroll) が用語集にもある
+            "FAQ",
+            "Scroll (to element/on page)",
             "2024",
         ],
     )

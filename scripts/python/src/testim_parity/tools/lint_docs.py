@@ -21,7 +21,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 import frontmatter
 from bs4 import BeautifulSoup, Tag
 
-from ..glossary_mask import mask_segment_text
+from ..glossary_mask import load_invariant_patterns, mask_segment_text
 from ..ja_render import ATX_HEADING_RE, CALLOUT_CLOSE_RE, CALLOUT_OPEN_RE, fenced_lines
 from ..preprocess_en import preprocess_en_html
 from ..project import DOCS_DIR, PROJECT_ROOT, file_path_to_slug
@@ -79,8 +79,7 @@ _EXPLICIT_HEADING_ID_RE = re.compile(r"\{#([^}\s]+)\}\s*$")
 
 _JAPANESE_RE = re.compile(JP)
 _LINK_LABEL_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")
-_MASK_PLACEHOLDER_RE = re.compile(r"__(?:GLOSSARY|INVARIANT)__")
-_ENGLISH_WORD_RE = re.compile(r"[A-Za-z]{2,}")
+_ENGLISH_WORD_RE = re.compile(r"[A-Za-z]{2,}|\b[AaI]\b")
 
 _CODE_FENCE_RE = re.compile(r"^```")
 # fence の開閉行 (strip 済み)。list marker と同じ行で開く fence (``- ```shell``) も含む。
@@ -510,15 +509,24 @@ def _unregistered_english_words(text: str) -> list[str]:
     """日本語を含まない ``text`` から、用語集と INVARIANT_TOKENS にない英単語を返す。"""
     if _JAPANESE_RE.search(text):
         return []
-    masked = mask_segment_text(text)["maskedText"]
-    return _ENGLISH_WORD_RE.findall(_MASK_PLACEHOLDER_RE.sub(" ", masked))
+    spans = [
+        (mask["span"]["start"], mask["span"]["end"]) for mask in mask_segment_text(text)["masks"]
+    ]
+    # マスクは用語集を先に当てるので、用語を含むパターンは一致しなくなる。元の文からも探す
+    for entry in load_invariant_patterns():
+        spans += [match.span() for match in entry["regex"].finditer(text)]
+    return [
+        word.group()
+        for word in _ENGLISH_WORD_RE.finditer(text)
+        if not any(start <= word.start() and word.end() <= end for start, end in spans)
+    ]
 
 
 def check_untranslated_headings(body: str, body_start: int, reporter: _Reporter) -> None:
     """英語のままの見出しを報告する。名前だけの見出しは、用語集に登録して通す。"""
     for index, heading in _heading_lines(body):
         text = _LINK_LABEL_RE.sub(r"\1", _EXPLICIT_HEADING_ID_RE.sub("", heading))
-        words = _unregistered_english_words(_INLINE_CODE_RE.sub("", text))
+        words = _unregistered_english_words(_INLINE_CODE_RE.sub("", text).replace("*", ""))
         if words:
             reporter.err(
                 "heading-untranslated",
