@@ -44,7 +44,7 @@ Testim は、次のような異なる警告タイプを識別します。
 
 テストが失敗すると、Testim はテストのどのステップが失敗したかを特定し、失敗タイプに関連するエラーメッセージを表示します。
 
-### 1. Element not visible
+### 1. 要素が表示されていない（Element not visible） {#1-element-not-visible}
 
 このエラーは、ターゲット要素がページに存在するが表示されていない場合に発生します。
 
@@ -66,7 +66,7 @@ Testim は、次のような異なる警告タイプを識別します。
 - ステップのプロパティで「要素が表示されている必要がある」チェックボックスをオフにします。時々、ビジネスロジックにとって表示検証が不要な場合があり、その場合はオフにできます。システムにオーバーレイがある場合は、迅速な解決策になります。詳細については、[ターゲット要素プロパティの編集](/docs/editing-tests/editing-your-tests/editing-target-element-properties)を参照してください。
 - 失敗したステップの DOM を確認します。ステップが失敗すると、Testim は完全な DOM スナップショットを保存するため、後でデバッグできます。詳細については、[失敗したステップの DOM の表示によるデバッグ](/docs/results/test-results/debug-console-errors-access-dom#失敗ステップの-dom-を確認してデバッグする)を参照してください。
 
-### 2. Element not Found
+### 2. 要素が見つからない（Element not Found） {#2-element-not-found}
 
 このエラーは、Testim がページ上で要素を検出できなかった場合に発生します。
 
@@ -86,7 +86,7 @@ Testim は、次のような異なる警告タイプを識別します。
 - 要素が表示されているが認識されない場合は、[ターゲット要素の改善](/docs/editing-tests/editing-your-tests/editing-target-element-properties#ターゲット要素の改善)を試してください。
 - 失敗したステップの DOM を確認します。ステップが失敗すると、Testim は完全な DOM スナップショットを保存するため、後でデバッグできます。詳細については、[失敗したステップの DOM の表示によるデバッグ](/docs/results/test-results/debug-console-errors-access-dom#失敗ステップの-dom-を確認してデバッグする)を参照してください。
 
-### 3. Tab not Found
+### 3. タブが見つからない（Tab not Found） {#3-tab-not-found}
 
 このエラーは、Testim がステップが動作する正しいタブを見つけられなかった場合に発生します。
 
@@ -100,7 +100,7 @@ Testim は、次のような異なる警告タイプを識別します。
 - テストを実行するときに、ブラウザのナビゲーションバーの近くに赤い警告が表示される場合は、それをクリックして、そのドメインのポップアップを許可します。
 - ブラウザの詳細設定とポップアップ設定を更新して、そのドメインの新しいブラウザタブとウィンドウを常に許可するようにします。
 
-### 4. Frame not Found
+### 4. フレームが見つからない（Frame not Found） {#4-frame-not-found}
 
 このエラーは、Testim がステップが動作する正しいフレームを見つけられなかった場合に発生します。
 
@@ -115,7 +115,7 @@ Testim は、次のような異なる警告タイプを識別します。
 - [DOM](/docs/results/test-results/debug-console-errors-access-dom)を検査して、期待されたフレームが読み込まれたことを検証します。
 - ターゲット要素が iframe 内になくなった場合は、失敗したテストステップの[ターゲット要素を再割り当て](/docs/editing-tests/editing-your-tests/editing-target-element-properties#ターゲット要素の再割り当て)します。
 
-### 5. JavaScript Error
+### 5. JavaScript エラー（JavaScript Error） {#5-javascript-error}
 
 このエラーは、JavaScript ステップまたは式が正しく評価されなかった場合に発生します。
 
@@ -129,7 +129,7 @@ Testim は、次のような異なる警告タイプを識別します。
 - [カスタムステップ/アクション](/docs/advanced-editing/validations/custom-code#add-custom-validation--add-custom-action-ステップの追加)または標準ステップの[JS パラメーター](/docs/advanced-editing/parameters)の JavaScript コードを確認します。
 - アサーションが失敗した場合は、このメッセージをより有益なエラーに置き換えます。詳細については、[カスタム検証とアクションの追加](/docs/advanced-editing/validations/custom-code)を参照してください。
 
-### 6. Could not get Browser
+### 6. ブラウザを取得できない（Could not get Browser） {#6-could-not-get-browser}
 
 このエラーは、テスト実行時にグリッドで期待されたブラウザが利用できなかった場合に発生します。
 
@@ -148,7 +148,7 @@ Testim は、次のような異なる警告タイプを識別します。
 
 現在のグリッド構成の詳細については、[グリッド管理](/docs/integrations/grid-management)を参照してください。
 
-### 7. Browser Type is not Supported
+### 7. ブラウザタイプがサポートされていない（Browser Type is not Supported） {#7-browser-type-is-not-supported}
 
 このエラーは、サポートされていないブラウザでテストが実行された場合に発生します。
 
@@ -162,7 +162,7 @@ Testim は、次のような異なる警告タイプを識別します。
 - ブラウザがグリッド上に存在することを確認します。存在しない場合は、追加のヘルプについてグリッドプロバイダーに連絡できます。
 - IE、Edge、Firefox、Safari ブラウザは、[selenium モードで実行](/docs/running-tests/the-command-line-cli)する必要があります。CLI に「--mode selenium」が含まれていることを確認してください。
 
-### 8. Page is not Available
+### 8. ページが利用できない（Page is not Available） {#8-page-is-not-available}
 
 アプリケーションが実行されている場所から利用できません。
 
@@ -178,7 +178,7 @@ Testim は、次のような異なる警告タイプを識別します。
 - **内部サーバー/localhost:** [トンネル](/docs/integrations/dedicated-run-tunnel)を有効にするために連絡してください。
 - **制限付きのパブリック環境（VPN/Geolocation）:** カスタム/サードパーティグリッドの IP をホワイトリストに追加するか、Testim グリッドユーザーの場合は[Testim グリッド IP](/docs/security/testim-grid-ips)をホワイトリストに追加してください。
 
-### 9. Failed to Set Text
+### 9. テキスト設定に失敗（Failed to Set Text） {#9-failed-to-set-text}
 
 このエラーは、テキスト設定ステップによりフィールドが空になった場合に発生します。
 
@@ -193,7 +193,7 @@ Testim は、次のような異なる警告タイプを識別します。
 - ターゲット要素が期待される入力を許可することを確認します。
 - テキスト設定ステップのプロパティを更新して、「Native Events」を許可します。
 
-### 10. Failed to Click
+### 10. クリックに失敗（Failed to Click） {#10-failed-to-click}
 
 このエラーは、クリックステップが成功したが、クリックが実際には実行されなかった場合に発生します。
 
@@ -208,7 +208,7 @@ Testim は、次のような異なる警告タイプを識別します。
 - クリックステップの前に短い[「スリープステップ」](/docs/advanced-editing/wait-for#スリープweb)または[「待機ステップ」](/docs/advanced-editing/wait-for)を追加して、ページが完全に読み込まれ、クリック/テキスト設定イベントがトリガーされる準備ができていることを確認します。
 - テキスト設定/クリックステップのプロパティを更新して、「Native Events」を許可/削除します。
 
-### 11. Concurrency Limit Reached
+### 11. 同時実行制限に達した（Concurrency Limit Reached） {#11-concurrency-limit-reached}
 
 これは、同時に実行されているテストが多すぎて、グリッドがすべての実行中のテストをサポートしていない場合に発生します。
 
@@ -221,7 +221,7 @@ Testim は、次のような異なる警告タイプを識別します。
 - テストに使用可能なグリッドの数を増やします（[グリッド管理](/docs/integrations/grid-management)を参照）。
 - 並列で実行されているテストの数を減らします。
 
-### 12. Test is Too Long (Time Out)
+### 12. テストがタイムアウト（Test is Too Long (Time Out)） {#12-test-is-too-long-time-out}
 
 テストの完了に時間がかかりすぎる場合（デフォルトは 10 分）、テストはタイムアウトし、失敗します。
 
@@ -234,7 +234,7 @@ Testim は、次のような異なる警告タイプを識別します。
 - テストのステップ数を減らします。
 - 必要に応じてデフォルトのテストタイムアウト（10 分）を上書きします: [https://help.testim.io/docs/the-command-line-cli#test-timeout](/docs/running-tests/the-command-line-cli#テストタイムアウト)
 
-### 13. API Step Failed
+### 13. API ステップが失敗（API Step Failed） {#13-api-step-failed}
 
 API ステップが失敗すると、API 呼び出しの誤った結果により、テストが正常に完了しない可能性があります。
 
@@ -253,7 +253,7 @@ API ステップが失敗すると、API 呼び出しの誤った結果により
 
 ## テスト警告タイプ
 
-### 1. Could not resize to view-port size
+### 1. ビューポートサイズにリサイズできない（Could not resize to view-port size） {#1-could-not-resize-to-view-port-size}
 
 テスト初期化中のテストの最初のステップで、必要なビューポートサイズにリサイズできないことを示す警告が表示される場合があります。
 

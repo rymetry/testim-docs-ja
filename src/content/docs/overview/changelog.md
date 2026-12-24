@@ -21,7 +21,7 @@ Testim の最新情報をご覧ください。
 
 Testim コマンドラインインターフェース（CLI）で、テストの実行に加えて、プロジェクトとテストを管理できるようになりました。パイプラインやスクリプトから、ブランチ、テスト、スイート、テストプラン、実行、結果、モバイルアプリを操作できます。詳細については、[CLI からプロジェクトを管理する](/docs/cli/manage-projects-from-the-cli)を参照してください。
 
-### Sealights test stage integration
+### Sealights テストステージの統合 {#sealights-test-stage-integration}
 
 **改善** — 2025 年 6 月
 
@@ -39,7 +39,7 @@ Sealights 統合に、CLI と Scheduler の両方でカスタムチームステ�
 
 **Testim** に **Secrets** を導入しました。自動テストで機密値を簡単かつ安全に管理する方法です。
 
-### Enhanced Merge Control
+### マージ制御の強化 {#enhanced-merge-control}
 
 **改善** — 2025 年 2 月
 
@@ -61,13 +61,13 @@ Labels に基づいてリストをフィルタリングする際、フィルタ�
 
 **2024**
 
-### Generate PDF Run Report
+### PDF 実行レポートの生成 {#generate-pdf-run-report}
 
 **追加** — 2024 年 12 月
 
 テスト実行の PDF レポートを生成できます。
 
-### Enhanced Mode for Testim Mobile
+### Testim Mobile の Enhanced Mode {#enhanced-mode-for-testim-mobile}
 
 **追加** — 2024 年 11 月
 
@@ -129,7 +129,7 @@ Virtual Mobile Grid でゼロフットプリントオーサリングが可能に
 
 各種アップデートと改善を実施しました。
 
-### Virtual Mobile Grid for Testim Mobile
+### Testim Mobile の Virtual Mobile Grid {#virtual-mobile-grid-for-testim-mobile}
 
 2023 年 10 月
 
@@ -275,11 +275,11 @@ Hooks Visualization 機能を追加しました。
 
 スタートアップ（従業員 20 名未満）が Pro 機能を無料で利用できる Testim Startup Promotion の新規申請を終了しました。既存の Startup プランユーザーには現時点で影響はありません。
 
-### Testim for Salesforce End of Marketing
+### Testim for Salesforce の販売終了（End of Marketing） {#testim-for-salesforce-end-of-marketing}
 
 2022 年 10 月
 
-Testim for Salesforce のマーケティング終了のお知らせです。
+Testim for Salesforce の販売終了のお知らせです。
 
 ### 複数ユーザーの削除
 

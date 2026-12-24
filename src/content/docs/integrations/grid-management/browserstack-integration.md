@@ -1,5 +1,5 @@
 ---
-title: BrowserStack Integration
+title: BrowserStack 統合
 description: >-
   Testim で BrowserStack Grid を追加し、CLI、CI、Scheduler、Test Plan、Test
   Editor からテストを実行する方法を説明します。

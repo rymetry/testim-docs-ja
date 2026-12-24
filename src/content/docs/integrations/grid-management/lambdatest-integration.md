@@ -1,5 +1,5 @@
 ---
-title: LambdaTest Integration
+title: LambdaTest 統合
 description: >-
   Testim で LambdaTest Grid を追加し、CLI、CI、Scheduler、Test Plan、Test
   Editor から実行する方法を説明します。

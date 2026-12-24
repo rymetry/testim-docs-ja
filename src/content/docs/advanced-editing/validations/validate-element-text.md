@@ -147,7 +147,7 @@ Ctrl キーを押しながら複数の要素をクリックして、複数テキ
 
 ![テキスト設定](/images/validations/validate-element-text/d8459d3-Testim_015b_r.png)
 
-## Advanced text validation
+## 高度なテキスト検証 {#advanced-text-validation}
 
 テキスト文字列全体を完全一致で指定するのが難しい場合があります。**Expected Value** フィールドでは、次の組み合わせでテキスト検証を作成できます：
 

@@ -1,5 +1,5 @@
 ---
-title: Grid Management
+title: グリッド管理
 description: >-
   Grid を使ってリモートでテストを実行する方法、利用できる web/mobile
   Grid の種類、追加手順、実行方法を説明します。
@@ -36,7 +36,7 @@ VPN などの制限付き環境を使うテストを実行する場合は、Grid
 互換性を確保するため、Testim Grid 上のブラウザバージョンは十分な検証とテストを行ったうえで定期的に更新されます。更新は主に次の 2 条件で実施されます: 公式のメジャーバージョンリリースから 3 か月以内 重大なセキュリティ更新を含むバージョン
 :::
 
-## Web Testing Grids
+## Web テスト用の Grid {#web-testing-grids}
 
 web テストには次の Grid を使用できます。
 
@@ -45,7 +45,7 @@ web テストには次の Grid を使用できます。
 - **Third party grid**: Testim は SauceLabs、BrowserStack、LambdaTest などの third party grid と統合できます。
 - **Private grid**: Private grid は、専用利用のために提供される専用 Testim Grid です。Testim Cloud Grid とは異なり、この構成は VPN の拠点間接続に対応しており、任意の IP アドレスで Grid を動かせるため、許可リスト登録が不要になります。専用リソースなので、位置情報やブラウザバージョンなど特定要件に対してより高い制御性を得られます。詳細は、担当のアカウントエグゼクティブまたは Testim サポートチームに問い合わせてください。
 
-## Mobile Testing Grids
+## モバイルテスト用の Grid {#mobile-testing-grids}
 
 mobile テストには次の Grid を使用できます。
 
@@ -53,7 +53,7 @@ mobile テストには次の Grid を使用できます。
 - **Third party grid**: Testim は SauceLabs、BrowserStack、HeadSpin などの third party grid と統合できます。
 - **Tricentis Device Cloud (TDC)**: TDC では、サポート付きで Grid 上の実機 iOS / Android デバイスを利用できます。複数ユーザーで共有する共有デバイスと、自分専用の専用デバイスの両方を提供します。
 
-## Adding a grid
+## Grid の追加 {#adding-a-grid}
 
 **新しい Grid を追加するには:**
 
@@ -87,7 +87,7 @@ Grid の編集または削除を行うには、Grid 設定ボックスにカー�
 
 ![Add New Grid 画面で Grid type を選択している様子](/images/grid-management/grid-management/6e57e7a-addgrid.gif)
 
-## Grid configurations
+## Grid の設定 {#grid-configurations}
 
 各 Grid の設定方法の詳細は、次の記事を参照してください。
 

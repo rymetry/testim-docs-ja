@@ -1,5 +1,5 @@
 ---
-title: SauceLabs Integration
+title: SauceLabs 統合
 description: >-
   Testim で SauceLabs Grid を追加し、CLI、CI、Scheduler、Test Plan、Test
   Editor からテストを実行する方法を説明します。

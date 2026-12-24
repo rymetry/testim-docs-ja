@@ -1,5 +1,5 @@
 ---
-title: Custom Test Capabilities
+title: テストの Custom capabilities
 description: >-
   すべての Grid で利用できる advanced test parameter を Custom capabilities として作成、
   テストへ追加し、CLI や Scheduler で利用する方法を説明します。

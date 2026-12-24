@@ -1,5 +1,5 @@
 ---
-title: HeadSpin Integration
+title: HeadSpin 統合
 description: >-
   Testim で HeadSpin Grid を追加し、HeadSpin API Token を取得して設定する方法を説明します。
 category: 統合
