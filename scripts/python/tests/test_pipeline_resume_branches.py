@@ -130,6 +130,61 @@ class TestMainBranches:
             pipeline_mod.main(["--mode=full", "--no-resume"])
         assert exc.value.code == 7
 
+    @pytest.mark.parametrize(
+        ("restart", "retry"),
+        [
+            (["--section=Overview"], ["--section=Overview"]),
+            (["--section=Guides", "--mode=full"], ["--section=Guides", "--mode=full"]),
+            (["--section=Guides", "--no-resume"], ["--section=Guides"]),
+        ],
+        ids=["other-section", "other-mode", "no-resume"],
+    )
+    def test_main_retry_after_a_failed_restart_runs_the_failed_step(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        restart: list[str],
+        retry: list[str],
+    ) -> None:
+        cp_path = tmp_path / ".checkpoint"
+        pipeline_mod.save_checkpoint(
+            cp_path, {"mode": "diff", "section": "Guides", "step": "apply_llm_done"}
+        )
+        monkeypatch.setattr(pipeline_mod, "_DEFAULT_CHECKPOINT_PATH", cp_path)
+        calls: list[str] = []
+
+        def failing_substep(module_name: str, argv: list[str]) -> int:
+            calls.append(module_name)
+            return 1
+
+        monkeypatch.setattr(pipeline_mod, "_run_substep", failing_substep)
+        for argv in (restart, retry):
+            with pytest.raises(SystemExit):
+                pipeline_mod.main(argv)
+
+        assert calls == ["update_sidebar_urls_from_live"] * 2
+
+    def test_main_retry_after_a_failed_resume_skips_the_finished_steps(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        cp_path = tmp_path / ".checkpoint"
+        pipeline_mod.save_checkpoint(
+            cp_path, {"mode": "diff", "section": None, "step": "placeholders_done"}
+        )
+        monkeypatch.setattr(pipeline_mod, "_DEFAULT_CHECKPOINT_PATH", cp_path)
+        calls: list[str] = []
+
+        def failing_substep(module_name: str, argv: list[str]) -> int:
+            calls.append(module_name)
+            return 1
+
+        monkeypatch.setattr(pipeline_mod, "_run_substep", failing_substep)
+        for _ in range(2):
+            with pytest.raises(SystemExit):
+                pipeline_mod.main([])
+
+        assert calls == ["fetch_translate_images"] * 2
+
 
 class TestRunStep:
     def test_run_step_saves_done_checkpoint(
