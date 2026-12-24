@@ -91,6 +91,11 @@ const SITE_MARKDOWN_OPTIONS = {
   remarkPlugins: [remarkGfm, remarkDirective, remarkHeadingIds],
 };
 
+function readPageBody(slug) {
+  const file = new URL(`../../src/content/docs/${slug}.md`, import.meta.url);
+  return readFileSync(file, 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '');
+}
+
 describe('heading ids shared with lint:docs', () => {
   const cases = JSON.parse(
     readFileSync(new URL('./fixtures/heading-ids.json', import.meta.url), 'utf8')
@@ -115,13 +120,43 @@ describe('published heading ids', () => {
   );
   for (const [slug, ids] of Object.entries(published)) {
     it(slug, async () => {
-      const file = new URL(`../../src/content/docs/${slug}.md`, import.meta.url);
-      const body = readFileSync(file, 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '');
-      const { headings } = await render(body, SITE_MARKDOWN_OPTIONS);
+      const { headings } = await render(readPageBody(slug), SITE_MARKDOWN_OPTIONS);
       assert.deepEqual(
         headings.map((heading) => heading.slug).filter((id) => ids.includes(id)),
         ids
       );
     });
   }
+});
+
+// このページは、同じエラー名と警告名を冒頭の一覧と見出しの両方に書いている。
+// 片方だけの変更や、隣の項目の写し間違いは、ほかの検査では見つからない。
+describe('failure and warning names in why-did-my-test-fail', async () => {
+  const body = readPageBody('results/test-results/why-did-my-test-fail');
+  const { headings } = await render(body, SITE_MARKDOWN_OPTIONS);
+  // 例: `4. フレームが見つからない（Frame not Found）`
+  const named = headings
+    .filter(({ depth }) => depth === 3)
+    .map(({ slug, text }) => {
+      const [, number, japanese, english] = /^(\d+)\. (.+?)（(.+)）$/u.exec(text) ?? [];
+      return { slug, number, japanese, english };
+    });
+
+  it('uses the same Japanese name in the list and in the linked heading', () => {
+    const listed = body.matchAll(/^(\d+)\. \*\*\[(.+?)\]\([^)#]*#([^)]+)\)\*\*/gmu);
+    assert.deepEqual(
+      named.map(({ slug, number, japanese }) => ({ slug, number, japanese })),
+      Array.from(listed, ([, number, japanese, slug]) => ({ slug, number, japanese }))
+    );
+  });
+
+  // 固定した ID は英語だけの見出しから作られたので、併記した英語から同じ ID ができる。
+  it('shows the English name that the published id was made from', async () => {
+    const source = named.map(({ number, english }) => `### ${number}. ${english}\n`).join('\n');
+    const { headings: fromEnglish } = await render(source, SITE_MARKDOWN_OPTIONS);
+    assert.deepEqual(
+      fromEnglish.map(({ slug }) => slug),
+      named.map(({ slug }) => slug)
+    );
+  });
 });
