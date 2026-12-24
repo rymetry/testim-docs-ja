@@ -30,7 +30,7 @@ _patterns_cache: list[dict[str, Any]] | None = None
 # (旧: 1 call ~30ms × N segments × many tests → ~30-60s 節約)。sort 順序は
 # mask record の mjs 互換契約なので ``_glossary_cache`` と同じ insertion-stable
 # sort を使う。
-_sorted_glossary_regexes_cache: list[tuple[str, re.Pattern[str]]] | None = None
+_sorted_glossary_regexes_cache: list[tuple[str, bytes, re.Pattern[str]]] | None = None
 
 
 def _clear_caches() -> None:
@@ -171,10 +171,10 @@ _GLOSSARY_PLACEHOLDER = "__GLOSSARY__"
 _INVARIANT_PLACEHOLDER = "__INVARIANT__"
 
 
-def _get_sorted_glossary_regexes() -> list[tuple[str, re.Pattern[str]]]:
-    """``mask_segment_text`` 用の sorted (term, compiled regex) リスト (cache 付き)。
+def _get_sorted_glossary_regexes() -> list[tuple[str, bytes, re.Pattern[str]]]:
+    """``mask_segment_text`` 用の sorted (term, needle, compiled regex) リスト (cache 付き)。
 
-    ``(term, compiled_regex)`` のペアを insertion-stable に長さ降順で並べる
+    ``(term, needle, compiled_regex)`` の組を insertion-stable に長さ降順で並べる
     (``sorted(..., key=len, reverse=True)``)。mask record の順序契約は
     ``glossary`` list の挿入順 → stable 長さ降順 sort により mjs と byte 一致
     する前提で、cache 化しても ``re.compile`` の flag / pattern は一切変えない
@@ -188,16 +188,27 @@ def _get_sorted_glossary_regexes() -> list[tuple[str, re.Pattern[str]]]:
 
     glossary = load_glossary()
     sorted_terms = sorted(glossary, key=len, reverse=True)
-    compiled: list[tuple[str, re.Pattern[str]]] = []
+    compiled: list[tuple[str, bytes, re.Pattern[str]]] = []
     for term in sorted_terms:
         escaped = re.escape(term)
         # ``re.ASCII`` は ``\b`` を ASCII 境界として評価させる (JS の ``\b`` と
         # 同一セマンティクス)。Python default の Unicode 境界では CJK 文字が
         # ``\w`` 扱いになるため、``"Testimの設定"`` のように英語 term が JA 文字
         # と接する境界で ``\b`` が発火せず、mjs と結果が divergence する。
-        compiled.append((term, re.compile(rf"\b{escaped}\b", re.IGNORECASE | re.ASCII)))
+        compiled.append(
+            (term, _ascii_lower(term), re.compile(rf"\b{escaped}\b", re.IGNORECASE | re.ASCII))
+        )
     _sorted_glossary_regexes_cache = compiled
     return compiled
+
+
+def _ascii_lower(text: str) -> bytes:
+    """ASCII の英字だけを小文字にした UTF-8 バイト列を返す。
+
+    ``re.IGNORECASE | re.ASCII`` と同じ範囲で大文字小文字を無視するため、
+    非 ASCII 文字も変換する ``str.lower()`` ではなく ``bytes.lower()`` を使う。
+    """
+    return text.encode("utf-8", "surrogatepass").lower()
 
 
 def mask_segment_text(text: str) -> dict[str, Any]:
@@ -217,7 +228,12 @@ def mask_segment_text(text: str) -> dict[str, Any]:
     # ``_get_sorted_glossary_regexes()`` は sort + compile を session 1 回に
     # amortize する cache。同順序・同 flag のペアが返るため観測出力は変わらない
     # (PR #386 round 3 の python-fast 高速化)。
-    for term, pattern in _get_sorted_glossary_regexes():
+    # 含まれない term の regex は match し得ないので、部分文字列の判定で先に除く。
+    # masked は置換で変わるため、haystack も置換のたびに作り直す。
+    haystack = _ascii_lower(masked)
+    for term, needle, pattern in _get_sorted_glossary_regexes():
+        if needle not in haystack:
+            continue
         for match in pattern.finditer(masked):
             masks.append(
                 {
@@ -227,6 +243,7 @@ def mask_segment_text(text: str) -> dict[str, Any]:
                 }
             )
         masked = pattern.sub(_GLOSSARY_PLACEHOLDER, masked)
+        haystack = _ascii_lower(masked)
 
     for entry in patterns:
         regex: re.Pattern[str] = entry["regex"]

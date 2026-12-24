@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from testim_parity import glossary_mask
 from testim_parity.glossary_mask import (
     classify_segment,
     create_mask_coverage,
@@ -76,6 +77,39 @@ class TestMaskSegmentText:
         assert all(m["entry"] == "iOS" for m in ios_masks), (
             f"tie-break order regressed: got {[m['entry'] for m in ios_masks]!r}"
         )
+
+
+class TestAbsentTermsAreSkipped:
+    """含まれない term を先に除いても、全 regex を実行した結果と変わらないこと。"""
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "testimの設定で TESTIM を開き、iOS と IOS を選ぶ",
+            "\u212aeyboard \u017falesforce \u0130OS ΣTestim",
+            "Test Automation and Test Plan in Testim Automate",
+            "用語を含まない日本語の文",
+            "lone surrogate \ud800 Testim",
+        ],
+    )
+    def test_same_result_as_running_every_regex(self, text, monkeypatch):
+        actual = mask_segment_text(text)
+        # 空の needle は必ず含まれるので、すべての regex が実行される
+        every_regex = [
+            (term, b"", regex) for term, _, regex in glossary_mask._get_sorted_glossary_regexes()
+        ]
+        monkeypatch.setattr(glossary_mask, "_sorted_glossary_regexes_cache", every_regex)
+        assert actual == mask_segment_text(text)
+
+    def test_regex_of_absent_term_is_not_run(self, monkeypatch):
+        class Unused:
+            def finditer(self, _text):
+                raise AssertionError("regex of an absent term was run")
+
+        monkeypatch.setattr(
+            glossary_mask, "_sorted_glossary_regexes_cache", [("Testim", b"testim", Unused())]
+        )
+        assert mask_segment_text("用語を含まない文")["masks"] == []
 
 
 class TestClassifySegment:
