@@ -232,27 +232,29 @@ def _is_inside(span: dict[str, int], masks: list[dict[str, Any]]) -> bool:
     )
 
 
-def _replace_spans(text: str, replacements: list[tuple[dict[str, int], str]]) -> str:
-    """各範囲を対応する文字列に置き換える。重なる範囲は 1 つにまとめる。"""
+def _replace_masked_spans(text: str, masks: list[dict[str, Any]]) -> str:
+    """``masks`` の範囲を placeholder に置き換える。重なる範囲は 1 つにまとめる。"""
     parts: list[str] = []
     end = 0
-    for span, replacement in sorted(replacements, key=lambda r: (r[0]["start"], -r[0]["end"])):
-        if span["start"] >= end:
-            parts += [text[end : span["start"]], replacement]
-        end = max(end, span["end"])
+    for mask in sorted(masks, key=lambda m: (m["span"]["start"], -m["span"]["end"])):
+        start = mask["span"]["start"]
+        if start >= end:
+            parts += [text[end:start], _PLACEHOLDERS[mask["source"]]]
+        end = max(end, mask["span"]["end"])
     return "".join(parts) + text[end:]
 
 
-def _find_masks(text: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def _find_masks(text: str) -> list[tuple[dict[str, Any], bool]]:
     """用語と invariant pattern の一致を、元の文での ``span`` を付けて返す。
 
-    1 つ目は、長い用語から順に隠しながら探し、残りに invariant pattern を適用した結果。
-    2 つ目は、記号や日本語で始まるか終わる用語を元の文から探した結果。先に隠すと、
-    隣や重なりにある用語と invariant pattern が一致しなくなるので、分けて探す。
+    長い用語から順に隠しながら探し、残りに invariant pattern を適用する。記号や日本語で
+    始まるか終わる用語は、元の文からも探す。先に隠すと、隣や重なりにある用語と
+    invariant pattern が一致しなくなるので、隠さない。
+
+    2 つ目の値は、元の文から探して見つけた一致なら ``True``。
     """
     patterns = load_invariant_patterns()
-    masks: list[dict[str, Any]] = []
-    edge_masks: list[dict[str, Any]] = []
+    found: list[tuple[dict[str, Any], bool]] = []
 
     # 一致した部分を同じ長さの ``_`` で埋めるので、位置は元の文と変わらない。
     rest = text
@@ -266,25 +268,24 @@ def _find_masks(text: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         if folded_term not in folded:
             continue
         for match in pattern.finditer(rest):
-            masks.append({"source": "glossary", "entry": term, "span": _span(match)})
+            found.append(({"source": "glossary", "entry": term, "span": _span(match)}, False))
         rest = pattern.sub(_blank, rest)
         if edge_pattern is None:
             continue
         for match in edge_pattern.finditer(text):
-            if not _is_inside(_span(match), edge_masks):
-                edge_masks.append({"source": "glossary", "entry": term, "span": _span(match)})
+            if not _is_inside(_span(match), [mask for mask, _ in found]):
+                found.append(({"source": "glossary", "entry": term, "span": _span(match)}, True))
 
     for entry in patterns:
         regex: re.Pattern[str] = entry["regex"]
         for match in regex.finditer(rest):
             if len(match.group(0)) == 0:
                 continue
-            masks.append(
-                {"source": "invariant-pattern", "pattern": entry["id"], "span": _span(match)}
-            )
+            mask = {"source": "invariant-pattern", "pattern": entry["id"], "span": _span(match)}
+            found.append((mask, False))
         rest = regex.sub(_blank, rest)
 
-    return masks, edge_masks
+    return found
 
 
 def mask_segment_text(text: str) -> dict[str, Any]:
@@ -296,10 +297,10 @@ def mask_segment_text(text: str) -> dict[str, Any]:
     if not isinstance(text, str) or len(text) == 0:
         return {"maskedText": text, "masks": []}
 
-    masks, edge_masks = _find_masks(text)
-    masks = [m for m in masks if not _is_inside(m["span"], edge_masks)] + edge_masks
-    masked = _replace_spans(text, [(m["span"], _PLACEHOLDERS[m["source"]]) for m in masks])
-    return {"maskedText": masked, "masks": masks}
+    found = _find_masks(text)
+    edge_masks = [mask for mask, is_edge in found if is_edge]
+    masks = [m for m, is_edge in found if is_edge or not _is_inside(m["span"], edge_masks)]
+    return {"maskedText": _replace_masked_spans(text, masks), "masks": masks}
 
 
 _RESIDUE_MIN_WORDS = 3
@@ -344,14 +345,20 @@ def classify_segment(text: str) -> dict[str, Any]:
     for pattern in _PRE_STRIP_PATTERNS:
         pre_stripped = pattern.sub(" ", pre_stripped)
 
-    masks, edge_masks = _find_masks(pre_stripped)
-    # ``{name}.apk`` の ``.apk`` のように、記号や日本語の端は語の途中にも現れる。空白に
-    # すると 1 語が 2 語に割れて語数が増えるので、詰める。
-    residue = _replace_spans(
-        pre_stripped, [(m["span"], " ") for m in masks] + [(m["span"], "") for m in edge_masks]
-    ).strip()
+    found = _find_masks(pre_stripped)
+    chars = list(_CJK_CHAR_RE.sub(" ", pre_stripped))
+    for mask, is_edge in found:
+        start, end = mask["span"]["start"], mask["span"]["end"]
+        if not is_edge:
+            chars[start:end] = [" "] + [""] * (end - start - 1)
+    # 記号や日本語の端は、``{name}.apk`` のように語の途中にも現れる。空白を残して文字だけを
+    # 消し、語の区切りを増やしも減らしもしない。
+    for mask, is_edge in found:
+        start, end = mask["span"]["start"], mask["span"]["end"]
+        if is_edge:
+            chars[start:end] = [c if c.isspace() else "" for c in chars[start:end]]
+    english_portion = "".join(chars).strip()
 
-    english_portion = _CJK_CHAR_RE.sub(" ", residue).strip()
     if len(english_portion) < _RESIDUE_MIN_LENGTH:
         return {"isFullyMasked": True, "residue": ""}
     words = [w for w in re.split(r"\s+", english_portion) if _WORD_ASCII_RE.search(w)]

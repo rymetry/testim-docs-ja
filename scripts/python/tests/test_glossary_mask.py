@@ -202,6 +202,17 @@ class TestMaskSegmentText:
         out = mask_segment_text("Execute Driver Script Step (Mobile) を使う")
         assert out["maskedText"] == "__GLOSSARY__ を使う"
 
+    @pytest.mark.parametrize(
+        ("text", "entries"),
+        [
+            pytest.param("foo/help API", ["/help", "API"], id="longest-first"),
+            pytest.param("API と /help", ["/help", "API"], id="longest-first-in-original-text"),
+            pytest.param("Build .ipa", ["Build .ipa"], id="inside-a-longer-term"),
+        ],
+    )
+    def test_records_terms_longest_first_and_once(self, text, entries):
+        assert [m.get("entry") for m in mask_segment_text(text)["masks"]] == entries
+
     def test_masks_cli_flag_next_to_term(self):
         out = mask_segment_text("--headless-mode/help")
         assert out["maskedText"] == "__INVARIANT__"
@@ -245,6 +256,11 @@ class TestClassifySegment:
         result = classify_segment("Testim")
         assert result["isFullyMasked"] is True
 
+    def test_masked_terms_do_not_count_toward_residue_length(self):
+        # 用語の跡を空白 1 つと数え、前後の空白を除くと 14 文字になる
+        result = classify_segment("Testim ox yak Testim emu g")
+        assert result == {"isFullyMasked": True, "residue": ""}
+
     def test_untranslated_english_prose_detected(self):
         # 十分に長く (>= RESIDUE_MIN_LENGTH=15) かつ、glossary / invariant / URL
         # / code span のいずれにもマッチしないプレーン英文。
@@ -273,7 +289,13 @@ class TestClassifySegment:
 
     @pytest.mark.parametrize(
         "text",
-        ["Body (JSON)-encoded requests only", "approval/Testim/rejection workflow"],
+        [
+            "Body (JSON)-encoded requests only",
+            "approval/Testim/rejection workflow",
+            "approval(draft).docx/rejection workflow",
+            "One option—Body (JSON)—remains.",
+            "One option—テスト構成—remains.",
+        ],
     )
     def test_untranslated_words_next_to_term_are_reported(self, text):
         assert classify_segment(text)["isFullyMasked"] is False
