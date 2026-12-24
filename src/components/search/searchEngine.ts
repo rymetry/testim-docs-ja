@@ -5,7 +5,8 @@ import type { IndexedSearchDocument, SearchDocument, SearchEngine, SearchResult 
 type WordSegmenter = Pick<Intl.Segmenter, 'segment'>;
 type Word = { text: string; start: number };
 
-const CHUNK = /[^\n\r\p{Z}\p{P}]+/gu;
+const SEPARATORS = '\\n\\r\\p{Z}\\p{P}';
+const CHUNK = new RegExp(`[^${SEPARATORS}]+`, 'gu');
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー]/u;
 const HIRAGANA_ONLY = /^[\p{Script=Hiragana}ー]+$/u;
 const JAPANESE_BEFORE_SPACE = new RegExp(`(${JAPANESE.source}) `, 'gu');
@@ -47,7 +48,20 @@ function normalizePhrase(text: string): string {
     .replace(JAPANESE_AFTER_SPACE, '$1');
 }
 
-/** ひらがなだけの語は助詞や活用語尾とみなし、ほかの語があれば検索に使わない。 */
+/** `normalizePhrase` が消す空白と記号を挟んでいても、元の文字列の一致箇所を見つける。 */
+function toPhrasePattern(phrase: string): RegExp {
+  const characters = [...phrase];
+  const source = characters.map((character, index) => {
+    if (character === ' ') return `[${SEPARATORS}]+`;
+    const literal = character.replace(/[.*+?^${}()|[\]\\]/, '\\$&');
+    const next = characters.at(index + 1);
+    const isBesideJapanese = JAPANESE.test(character) || (next && JAPANESE.test(next));
+    return next && isBesideJapanese ? `${literal}[${SEPARATORS}]*` : literal;
+  });
+  return new RegExp(source.join(''), 'giu');
+}
+
+/** ひらがなだけの語は助詞や活用語尾とみなし、単語での検索に使わない。 */
 function selectContentWords(chunks: string[][]): string[][] {
   return chunks
     .map((words) => words.filter((word) => !HIRAGANA_ONLY.test(word)))
@@ -131,10 +145,7 @@ export function createSearchEngine(
 
     const words = splitWords(query, segmenter).map((chunk) => chunk.map(({ text }) => text));
     const contentWords = selectContentWords(words);
-    const wordResults = searchWords(contentWords.length > 0 ? contentWords : words, {
-      combineWith: 'AND',
-      fuzzyJapanese: false,
-    });
+    const wordResults = searchWords(contentWords, { combineWith: 'AND', fuzzyJapanese: false });
     const foundIds = new Set(wordResults.map(({ id }) => id));
     const phraseResults = searchPhrase(phrase).filter(({ id }) => !foundIds.has(id));
 
@@ -162,8 +173,7 @@ export function splitByMatch(
 
   // 1 文字の語は無関係な箇所にも多く現れるので、単語として一致した箇所だけを強調する。
   for (const term of terms.filter(({ length }) => length >= 2)) {
-    const pattern = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-    for (const { 0: match, index } of text.matchAll(pattern)) {
+    for (const { 0: match, index } of text.matchAll(toPhrasePattern(term))) {
       matched.fill(true, index, index + match.length);
     }
   }

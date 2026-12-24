@@ -59,11 +59,12 @@ describe('日本語の検索', () => {
     ]);
   });
 
-  it('ひらがなだけの文は、助詞が一致するだけの項目を出さない', () => {
-    assert.deepEqual(
-      titles([heading('ここからどうする'), heading('要素を選ぶ')], 'どうすればいい'),
-      []
-    );
+  it('ひらがなだけの検索語は、文字列を含む項目だけを出す', () => {
+    const docs = [heading('ここからどうする'), heading('すべての要素を選ぶ')];
+
+    assert.deepEqual(titles(docs, 'どうすればいい'), []);
+    assert.deepEqual(titles(docs, 'から を'), []);
+    assert.deepEqual(titles(docs, 'すべて'), ['すべての要素を選ぶ']);
   });
 
   it('すべての単語を含む項目がなければ、一部の単語を含む項目を出す', () => {
@@ -147,9 +148,10 @@ describe('日本語の検索', () => {
   });
 
   it('ほかに見つからなければ、1 文字違いの単語を含む項目を出す', () => {
-    const docs = [heading('ブラウザの設定'), heading('リスト')];
+    const docs = [heading('ブラウザの設定'), heading('ボディの検証'), heading('リスト')];
 
     assert.deepEqual(titles(docs, 'ブラウザー'), ['ブラウザの設定']);
+    assert.deepEqual(titles(docs, 'ボディー'), ['ボディの検証']);
     assert.deepEqual(titles(docs, 'テスト'), []);
   });
 });
@@ -256,6 +258,13 @@ describe('一致した語の強調', () => {
 
   it('文字列だけが一致した見出しも強調する', () => {
     assert.equal(highlight('モバイルテスト入門', 'モバイルテス'), '[モバイルテス]ト入門');
+  });
+
+  it('文字列の一致は、空白や記号の有無が違っても強調する', () => {
+    assert.equal(highlight('仮想 iOS デバイスの接続', '仮想iOSデバ'), '[仮想 iOS デバ]イスの接続');
+    assert.equal(marked('カスタム（Web）テスト', ['カスタムwebテ']), '[カスタム（Web）テ]スト');
+    assert.equal(marked('新規 REST-API の概要', ['rest apiの概']), '新規 [REST-API の概]要');
+    assert.equal(marked('a pi', ['api']), 'a pi');
   });
 
   it('1 文字の単語は、単語として現れる箇所だけを強調する', () => {
