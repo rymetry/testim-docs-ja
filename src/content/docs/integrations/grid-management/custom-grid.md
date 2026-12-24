@@ -22,7 +22,7 @@ keywords:
 
 **Custom Grid を追加するには:**
 
-1. [グリッドの追加](/docs/integrations/grid-management#adding-a-grid) の手順に従い、**Grid Type** で **Custom Grid** を選択します。
+1. [Grid の追加](/docs/integrations/grid-management#adding-a-grid) の手順に従い、**Grid Type** で **Custom Grid** を選択します。
 2. **Next** をクリックします。
 3. **Name** フィールドに、利用する Selenium Grid の名前を入力します。
 4. **Host** フィールドに、Selenium Grid のホスト名または IP アドレスを入力します。

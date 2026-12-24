@@ -1,0 +1,81 @@
+{
+  "advanced-editing/api-testing": {
+    "adding-an-api-action-step": "API Action ステップの追加",
+    "including-a-file-andor-text-field-with-an-api-call-using-form-data": "Form Data を使った API 呼び出しへのファイルやテキストフィールドの追加",
+    "cancel-a-file-upload-in-progress": "アップロード中のファイルのキャンセル",
+    "replace-a-file-attachment": "添付ファイルの差し替え",
+    "exclude-or-delete-an-entry-from-the-body-section": "Body セクションのエントリの除外と削除",
+    "using-parameters": "パラメーターの使用",
+    "using-parameters-in-the-sent-http-request": "送信する HTTP リクエストでのパラメーター利用"
+  },
+  "advanced-editing/cookies": {
+    "getting-cookies-using-the-get-cookie-step": "Get Cookie ステップを使って Cookie を取得する"
+  },
+  "advanced-editing/extract-sms-message": {
+    "parameters---packages-and-javascript-used-in-this-example": "Parameters - この例で使用するパッケージと JavaScript"
+  },
+  "advanced-editing/hooks": {
+    "creating-before-after-hooks": "Before/After フックの作成",
+    "creating-hooks-via-the-test-configuration": "テスト構成からフックを作成する",
+    "creating-hooks-via-the-properties-panel": "プロパティパネルからフックを作成する",
+    "creating-hooks-via-the-configuration-list-screen": "Configuration List 画面からフックを作成する",
+    "creating-hooks-via-the-default-configuration-setting": "Default Configuration 設定からフックを作成する",
+    "test-configuration-hooks-run-parameters": "Test Configuration Hooks の実行パラメーター",
+    "creating-hooks-via-the-config-file": "Config File でフックを作成する",
+    "viewing-before-after-each-step-hooks": "Before/After each step フックの可視化",
+    "viewing-before-after-test-hooks": "Before/After test フックの可視化",
+    "viewing-hooks-that-did-not-run-due-to-success-failure-conditions": "成功／失敗条件により実行されなかったフックの確認",
+    "viewing-errors-related-to-hooks": "フックに関連するエラーの確認"
+  },
+  "advanced-editing/loops": {
+    "using-the-loop-iterator-parameter": "ループイテレータパラメーターの使用"
+  },
+  "advanced-editing/parameters/configuration-file-parameters": {
+    "defining-parameters-in-a-configuration-file": "設定ファイルでの定義"
+  },
+  "advanced-editing/validations/mongodb-validation": {
+    "example-code": "コード例"
+  },
+  "advanced-editing/validations/mysql-validation": {
+    "example-code": "コード例"
+  },
+  "advanced-editing/validations/validate-element-text": {
+    "advanced-text-validation": "高度なテキスト検証（Mobile & Web）"
+  },
+  "integrations/grid-management": {
+    "web-testing-grids": "Web テスト用の Grid",
+    "mobile-testing-grids": "モバイルテスト用の Grid",
+    "adding-a-grid": "Grid の追加",
+    "grid-configurations": "Grid の設定"
+  },
+  "integrations/grid-management/saucelabs-browserstack-options": {
+    "override-rules-for-a-capability-mobile": "capability の上書きルール（モバイル）"
+  },
+  "integrations/integrate-testim-to-your-ci/circle-ci-integration": {
+    "yaml-file": "YAML ファイル"
+  },
+  "overview/changelog": {
+    "sealights-test-stage-integration": "Sealights テストステージ統合",
+    "enhanced-merge-control": "マージ制御の強化",
+    "generate-pdf-run-report": "PDF 実行レポートの生成（Generate PDF run report）",
+    "enhanced-mode-for-testim-mobile": "Testim Mobile の Enhanced Mode",
+    "virtual-mobile-grid-for-testim-mobile": "Testim Mobile の Virtual Mobile Grid",
+    "testim-for-salesforce-end-of-marketing": "Testim for Salesforce の販売終了（End of Marketing）"
+  },
+  "results/test-results/why-did-my-test-fail": {
+    "1-element-not-visible": "1. 要素が表示されていない（Element not visible）",
+    "2-element-not-found": "2. 要素が見つからない（Element not Found）",
+    "3-tab-not-found": "3. タブが見つからない（Tab not Found）",
+    "4-frame-not-found": "4. フレームが見つからない（Frame not Found）",
+    "5-javascript-error": "5. JavaScript エラー（JavaScript Error）",
+    "6-could-not-get-browser": "6. ブラウザを取得できない（Could not get Browser）",
+    "7-browser-type-is-not-supported": "7. ブラウザタイプがサポートされていない（Browser Type is not Supported）",
+    "8-page-is-not-available": "8. ページが利用できない（Page is not Available）",
+    "9-failed-to-set-text": "9. テキスト設定に失敗（Failed to Set Text）",
+    "10-failed-to-click": "10. クリックに失敗（Failed to Click）",
+    "11-concurrency-limit-reached": "11. 同時実行制限に達した（Concurrency Limit Reached）",
+    "12-test-is-too-long-time-out": "12. テストがタイムアウト（Test is Too Long (Time Out)）",
+    "13-api-step-failed": "13. API ステップが失敗（API Step Failed）",
+    "1-could-not-resize-to-view-port-size": "1. ビューポートサイズにリサイズできない（Could not resize to view-port size）"
+  }
+}

@@ -135,7 +135,7 @@ API 検証ステップで応答を検証します。ヘッダー／ボディ／�
 また、このレスポンスは一時的なもので、ステップを閉じると内容はクリアされます。
 :::
 
-## Adding an API Action Step
+## API Action ステップの追加 {#adding-an-api-action-step}
 
 API アクションステップ（Add API action）は、レスポンスを利用した追加処理を行いたいケースで使用します。返却データを計算に利用したり、後続ステップで利用するためにエクスポートパラメーターとして保存したりできます。_header_ / _body_ / _status code_ いずれの情報も利用可能です。\
 **“Add API action” ステップを追加するには:**
@@ -172,7 +172,7 @@ API アクションステップ（Add API action）は、レスポンスを利�
 ブラウザ経由で実行しており、直前のステップでページの読み込みが終わっていない場合、このステップは失敗することがあります。前のステップでページロードが必要な場合は、API ステップの前に wait for ステップを挿入し、ページの読み込み完了を確認してください。
 :::
 
-## Including a File and/or Text field with an API Call Using Form Data
+## Form Data を使った API 呼び出しへのファイルやテキストフィールドの追加 {#including-a-file-andor-text-field-with-an-api-call-using-form-data}
 
 Validate API / Add API action ステップでは、フォームデータを使ってファイルやテキストフィールドを API に含めることができます。\
 **API 呼び出しにファイルを含めるには:**
@@ -224,7 +224,7 @@ Key 名またはファイルのどちらかが指定されていない場合、�
 
 設定した key\:value のペアは保存され、テスト実行時に API リクエストと一緒に送信されます。
 
-## Cancel a File Upload in Progress
+## アップロード中のファイルのキャンセル {#cancel-a-file-upload-in-progress}
 
 アップロード中のファイルを途中でキャンセルすることもできます。\
 **アップロード中のファイルをキャンセルするには:**
@@ -237,7 +237,7 @@ Testim がファイルのアップロードをキャンセルし、別のファ�
 
 ![API テストのスクリーンショット](/images/advanced-features/api-testing/e25b412-api-testing-7.jpg)
 
-## Replace a File Attachment
+## 添付ファイルの差し替え {#replace-a-file-attachment}
 
 既存エントリに添付済みのファイルを別のファイルに差し替えることもできます。\
 **ファイル添付を別のファイルに置き換えるには:**
@@ -250,7 +250,7 @@ Testim がファイルのアップロードをキャンセルし、別のファ�
 
 ![API テストのスクリーンショット](/images/advanced-features/api-testing/0c81dc9-api-testing-5.jpg)
 
-## Exclude or Delete an Entry from the Body Section
+## Body セクションのエントリの除外と削除 {#exclude-or-delete-an-entry-from-the-body-section}
 
 Body セクションに定義したエントリは、一時的に無効化したり完全に削除したりできます。
 **API 呼び出しからエントリだけ除外するには:**

@@ -53,7 +53,7 @@ keywords:
 ![Runs メニューの Configuration Library で Create New ボタンをクリックする画面](/images/test-management/configuration-library-mobile/f184ba9-image_11.png)
 
 2. **Configuration Name** フィールドに、構成の名前を入力します。
-3. **Choose a grid** で、ドロップダウンメニューからグリッドを選択します。希望するグリッドが表示されない場合は、Testim にグリッドを追加する必要がある場合があります。詳細については、[Grid management](/docs/integrations/grid-management) を参照してください。
+3. **Choose a grid** で、ドロップダウンメニューからグリッドを選択します。希望するグリッドが表示されない場合は、Testim にグリッドを追加する必要がある場合があります。詳細については、[グリッド管理](/docs/integrations/grid-management) を参照してください。
 4. **Configuration Type**（構成タイプ）を選択します:
 - **static allocation**（静的割り当て） - 下部に表示される（選択したグリッドからの）利用可能なデバイスのリストから手動で選択します。\
      ![Static allocation で利用可能なモバイルデバイス一覧からデバイスを選択する画面](/images/test-management/configuration-library-mobile/1436e57-image_13.png)

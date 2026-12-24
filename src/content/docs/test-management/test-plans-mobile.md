@@ -50,7 +50,7 @@ keywords:
 「Before all」と「After all」のテストは、常に並列レベル `1` で実行されます。「Test List」のみが、CLI で設定されている場合により高い並列化レベルで実行できます。「before all」テストの 1 つが失敗した場合、Test list のテストは実行されません。「Add After All」のテストは、Test list のテストが失敗しても常に実行されます。
 :::
 
-8. **Where to Run**フィールドで、テストを実行する**Mobile Grid**を選択します。詳細については、[Grid Management](/docs/integrations/grid-management)を参照してください。
+8. **Where to Run**フィールドで、テストを実行する**Mobile Grid**を選択します。詳細については、[グリッド管理](/docs/integrations/grid-management)を参照してください。
 
 ![Where to Run フィールドでモバイルグリッドを選択する画面](/images/test-management/test-plans-mobile/103e4f6-newmobiletestplan.png)
 

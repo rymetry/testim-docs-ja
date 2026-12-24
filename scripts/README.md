@@ -825,7 +825,7 @@ BASIC_AUTH_ENABLED=true npm run build && npm run test:ssr  # 認証付きビル�
 | `legacy_doc_redirects.test.mjs`              | `src/lib/legacy-doc-redirects.mjs` (旧 URL の転送)                                  |
 | `match_trailing_slash_in_redirects.test.mjs` | `src/lib/match-trailing-slash-in-redirects.mjs` (末尾スラッシュ付きの旧 URL の転送) |
 | `noto_sans_jp_vendor_assets.test.mjs`        | `public/fonts/noto-sans-jp/` (同梱フォントの出所と整合性)                           |
-| `remark_heading_ids.test.mjs`                | `src/lib/remark-heading-ids.mjs` (見出し ID の生成)                                 |
+| `remark_heading_ids.test.mjs`                | `src/lib/remark-heading-ids.mjs` (ID の生成)、公開済み見出しの維持、エラー名の一致  |
 | `search_engine.test.mjs`                     | `src/components/search/searchEngine.ts` (日本語と英語の検索、一致した語の強調)      |
 | `sidebar_external_links.test.mjs`            | `src/lib/sidebar-external-links.ts` (サイドバーの外部リンクの位置)                  |
 | `sidebar_ordering.test.mjs`                  | `src/lib/sidebar-ordering.ts` (並び順の一覧の解析と、各ページの `order` の順序)     |
