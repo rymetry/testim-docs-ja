@@ -209,6 +209,7 @@ jobs:
         # が CI YAML に step が無く nightly のみだったため、PR 毎に block
         # できるよう required step として昇格させる。``-o addopts=`` で
         # default exclusion を override して marker を解禁する。
+        # ``--dist loadfile`` は、ファイル内で cache した計算を worker 間で繰り返さないため。
         run: uv run pytest -o addopts= -m 'recall or boundary or real_repo' -n auto --dist loadfile --tb=short --durations=30
       - name: en_source_patches schema validation
         # Phase 6b cutover round-2 review P2 対応: _en_source_patches_data.json
