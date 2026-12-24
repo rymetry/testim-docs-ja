@@ -190,6 +190,13 @@ class TestDiffSidebar:
             pytest.param([_POLICY], [_POLICY, _POLICY], [_POLICY], [], id="added-again"),
             pytest.param([_POLICY, _POLICY], [_POLICY], [], [_POLICY], id="one-copy-removed"),
             pytest.param([_POLICY], [_POLICY], [], [], id="unchanged"),
+            pytest.param(
+                [_POLICY],
+                [{**_POLICY, "title": " Tricentis  AI policies "}],
+                [],
+                [],
+                id="title-white-space",
+            ),
         ],
     )
     def test_sidebar_diff_reports_external_links(

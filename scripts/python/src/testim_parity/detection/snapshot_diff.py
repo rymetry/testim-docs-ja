@@ -268,7 +268,7 @@ class ExternalLink(NamedTuple):
 
 def _external_links(snapshot: Mapping[str, Any]) -> Counter[ExternalLink]:
     return Counter(
-        ExternalLink(section["title"], page["title"], page["url"])
+        ExternalLink(section["title"], " ".join(page["title"].split()), page["url"])
         for section in snapshot.get("sections") or []
         for page in section.get("pages") or []
         if not page.get("slug") and is_external_link(page["url"], snapshot["baseUrl"])
