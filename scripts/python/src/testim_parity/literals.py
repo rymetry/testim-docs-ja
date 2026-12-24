@@ -15,7 +15,8 @@ _NUMBER = re.compile(rf"(\d+(?:\.\d+)?)\s*({'|'.join(_SCALES)})|\d+(?:\.\d+)*")
 
 # 英語原文では、行末の ``\`` がこの文字列に化けている。
 _EN_LINE_CONTINUATION = "§§§LINEBREAK§§§"
-_LINE_COMMENT = re.compile(r"(?<!\S)//(?!\*|[A-Za-z]+[/\[]).*")
+_XPATH_OR_NETWORK_PATH = r"\*|[A-Za-z0-9_.-]+[/\[]"
+_LINE_COMMENT = re.compile(rf"(?<!\S)//(?!{_XPATH_OR_NETWORK_PATH}).*")
 _TRAILING_COMMA = re.compile(r",(?=\s*[\])}])")
 _CODE_WORD = re.compile(r"""[\w@$%.-]+|[^\s"'“”;()]""")
 
