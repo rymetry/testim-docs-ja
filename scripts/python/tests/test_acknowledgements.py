@@ -361,7 +361,13 @@ def test_find_matching_returns_none_on_detail_miss() -> None:
 
 @pytest.mark.parametrize(
     "ack_type",
-    ["source-page-missing-local", "segment-missing", "segment-untranslated", "segment-token-gap"],
+    [
+        "source-page-missing-local",
+        "segment-missing",
+        "segment-untranslated",
+        "segment-token-gap",
+        "code-block-content-mismatch",
+    ],
 )
 def test_non_acknowledgeable_types_contains(ack_type: str) -> None:
     assert ack_type in NON_ACKNOWLEDGEABLE_TYPES

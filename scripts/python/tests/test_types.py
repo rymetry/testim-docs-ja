@@ -73,6 +73,10 @@ class TestCoarseSignalTypes:
         # audit-only; it is the paired gate signal for missing-fresh-snapshot.
         assert "missing-snapshot" not in COARSE_SIGNAL_TYPES
 
+    def test_code_block_content_is_a_gate_signal(self):
+        assert ISSUE_SEVERITY["code-block-content-mismatch"] == "actionable"
+        assert "code-block-content-mismatch" not in COARSE_SIGNAL_TYPES
+
     def test_segment_types_NOT_in_coarse(self):
         for t in ("segment-missing", "segment-extra", "segment-shifted"):
             assert t not in COARSE_SIGNAL_TYPES

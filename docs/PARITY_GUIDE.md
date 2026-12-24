@@ -71,6 +71,28 @@ baseline 追加には **以下を全て満たす** 必要がある:
 3. **Baseline entry への justification 必須**: `parity-baseline.json` の該当 entry に `rationale` フィールドで具体 anomaly を 1 文で記述する
 4. **schema v2 契約**: `priority` (`high`/`medium`/`low`、default `medium`) を必ず設定し、`note` フィールドに具体 anomaly の 1 文記述を書く
 
+## 数値とコードブロックの比較
+
+コマンドと数値の書き間違いを `npm run check:parity` が検出する。取り出し方は `testim_parity.literals` が正。
+
+| 対象                                        | 条件                                                   | issue type                    |
+| ------------------------------------------- | ------------------------------------------------------ | ----------------------------- |
+| 段落・リスト項目・callout・表のセル・見出し | EN にある数値が、対応する JA に同じ回数以上ある        | `segment-token-gap`           |
+| 表の外のコードブロック                      | 同じ順番のブロックで、語と記号の並びが EN と JA で同じ | `code-block-content-mismatch` |
+
+どちらも acknowledgement できない。JA が誤っていれば JA を直し、EN が誤っていれば Mechanism 2 の補正を登録する。
+
+次の誤りはこの検査では見つからない。レビューで確認する。
+
+- コード: 引用符、丸括弧、セミコロン、閉じ括弧の直前のカンマ、空白と改行、`//` コメントの中
+- コード: ブロック数が EN と JA で違うページの、すべてのブロックの中身。数の違いは `code-block-count-mismatch` が報告し、`auditSignalIssues` が 0 でなくなる
+- 数値: 行頭の `N.`、ページタイトル、表の見出し行、JA だけにある数値、「two」のように語で書かれた数
+- 数値: JA に同じ数値が EN より多くあるときの、そのうち 1 か所の誤り
+- 数値: 符号の誤り (`UTC-8` と `UTC+8`)
+- 数値: リンクの文字として表示した URL の中の数値。比較するのはリンク先の URL だけ
+
+無視するコメントは `//` だけなので、`#` や `/* */` のコメントを訳すと不一致になる。
+
 ## 許容機構 (2-mechanism design)
 
 EN upstream の欠陥を JA side に mirror させず吸収するため、本 repo は **2 機構のみ**を採用する。どちらも **"broken-EN retreat" という ONE purpose** に属し、粒度が異なるだけ (第 3 の許容機構追加は禁止。`docs/SYSTEM_SPEC.md` §2-mechanism suppression design 参照)。

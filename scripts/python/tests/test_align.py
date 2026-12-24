@@ -229,6 +229,27 @@ def test_align_segment_shifted_cross_section():
     assert "segment-shifted" in types
 
 
+def test_align_heading_number_is_compared_when_the_body_is_shifted():
+    en = [
+        _seg("heading", sectionPath="A", textNorm="step 4"),
+        _seg("paragraph", textNorm="alpha", tokensInvariant=["tok-a1", "tok-a2"]),
+        _seg("heading", sectionPath="B", textNorm="B"),
+        _seg("paragraph", textNorm="beta", tokensInvariant=["tok-b1", "tok-b2"]),
+    ]
+    ja = [
+        _seg("heading", sectionPath="A", textNorm="ステップ 5"),
+        _seg("paragraph", textNorm="ベータ", tokensInvariant=["tok-b1", "tok-b2"]),
+        _seg("heading", sectionPath="B", textNorm="B"),
+        _seg("paragraph", textNorm="アルファ", tokensInvariant=["tok-a1", "tok-a2"]),
+    ]
+    diffs = align_segments(en, ja, slug="x")["diffs"]
+    assert [(d["type"], d["sectionPath"]) for d in diffs] == [
+        ("segment-token-gap", "A"),
+        ("segment-shifted", "A"),
+        ("segment-shifted", "B"),
+    ]
+
+
 def test_align_token_gap_emits_segment_token_gap():
     """JA に EN invariant token が欠けていれば segment-token-gap を emit する。"""
     en = [
@@ -568,3 +589,42 @@ def test_primary_pin_slug_ja_file_yields_extractable_segments() -> None:
         f"primary pin must yield ≥ 3 segments to guard against empty-fixture "
         f"drift (actual: {len(segments)})"
     )
+
+
+def _number_gaps(en, ja):
+    result = align_segments(en, ja, slug="x")
+    return [(d["type"], d["segmentKind"], d.get("missingTokens")) for d in result["diffs"]]
+
+
+def test_align_number_changed_in_japanese_is_a_token_gap():
+    en = [_seg("paragraph", textNorm="fails with a 429 error after 5 requests")]
+    ja = [_seg("paragraph", textNorm="5 件を超えると 492 エラーになります")]
+    assert _number_gaps(en, ja) == [("segment-token-gap", "paragraph", ["429"])]
+
+
+def test_align_missing_number_and_token_share_one_diff():
+    en = [
+        _seg("paragraph", textNorm="--retries 3 or `7`", tokensInvariant=["--retries", "7"]),
+    ]
+    ja = [_seg("paragraph", textNorm="再試行します")]
+    assert _number_gaps(en, ja) == [
+        ("segment-token-gap", "paragraph", ["--retries", "7", "3"]),
+    ]
+
+
+def test_align_number_repeated_less_often_in_japanese_is_a_token_gap():
+    en = [_seg("paragraph", textNorm="25mb per file, 25mb in total")]
+    ja = [_seg("paragraph", textNorm="ファイルごとに 25mb")]
+    assert _number_gaps(en, ja) == [("segment-token-gap", "paragraph", ["25"])]
+
+
+def test_align_number_only_in_japanese_is_not_an_issue():
+    en = [_seg("paragraph", textNorm="one of the files")]
+    ja = [_seg("paragraph", textNorm="ファイルの 1 つ")]
+    assert _number_gaps(en, ja) == []
+
+
+def test_align_compares_numbers_of_paired_headings():
+    en = [_seg("heading", sectionPath="A", textNorm="step 4 - record", segmentIndex=0)]
+    ja = [_seg("heading", sectionPath="A", textNorm="ステップ 5 - 記録", segmentIndex=0)]
+    assert _number_gaps(en, ja) == [("segment-token-gap", "heading", ["4"])]
