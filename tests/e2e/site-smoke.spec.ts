@@ -132,12 +132,11 @@ const policyLink = {
 };
 
 async function stubPolicySite(page: Page) {
-  await page.context().route(`${policyLink.url}**`, (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: '<title>stub</title><link rel="icon" href="data:,">',
-    })
-  );
+  await page
+    .context()
+    .route(`${policyLink.url}**`, (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<title>stub</title>' })
+    );
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
