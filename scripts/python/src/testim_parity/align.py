@@ -6,7 +6,7 @@ EN segment 列と JA segment 列を比較し、最小差分を ``ParityDiff`` �
 - ``segment-extra``        JA にあり EN に無い body segment
 - ``segment-shifted``      section body が別 section と入れ替わった強い証拠
 - ``segment-untranslated`` JA segment がまだ英語のまま残っている
-- ``segment-token-gap``    対応する JA segment に EN invariant token が欠ける
+- ``segment-token-gap``    対応する JA segment に EN の invariant token か数値が欠ける
 
 処理の流れ:
 
@@ -17,9 +17,9 @@ EN segment 列と JA segment 列を比較し、最小差分を ``ParityDiff`` �
 5. それ以外は重み付き LCS で section 内の対応付けを作る
 6. unmatched EN body → ``segment-missing``、JA body → ``segment-extra`` /
    ``segment-untranslated``
-7. 対応付いた pair は invariant token 欠落を ``segment-token-gap`` として出す
+7. 対応付いた pair は invariant token と数値の欠落を ``segment-token-gap`` として出す
 
-heading 自体は個別 diff せず section 境界としてだけ使う。純粋関数 —
+heading は section 境界として使い、heading 同士では数値の欠落だけを見る。純粋関数 —
 入力を mutate しない。
 
 mjs と byte-identical な diff payload を返す契約 — ``baseline.py`` の
@@ -46,6 +46,7 @@ from .align_diffs import (
 from .align_scoring import score_segment_match
 from .artifact_registry import NOOP_COVERAGE, is_artifact_excluded
 from .glossary_mask import classify_segment
+from .literals import number_counts
 from .normalize import normalize_segment_tokens
 from .segments_shared import GATE_ELIGIBLE_KINDS
 from .structure import compare_section_structure
@@ -91,7 +92,7 @@ def _split_into_sections(segments: Sequence[Any]) -> list[dict[str, Any]]:
     sections: list[dict[str, Any]] = []
     body: list[Any] = []
     section_path = ""
-    heading_text = ""
+    heading: Any = None
 
     for seg in segments:
         if _get_attr(seg, "segmentKind") == "heading":
@@ -99,12 +100,12 @@ def _split_into_sections(segments: Sequence[Any]) -> list[dict[str, Any]]:
                 {
                     "index": len(sections),
                     "sectionPath": section_path,
-                    "headingText": heading_text,
+                    "heading": heading,
                     "body": body,
                 }
             )
             section_path = _get_attr(seg, "sectionPath") or ""
-            heading_text = _get_attr(seg, "textNorm") or ""
+            heading = seg
             body = []
             continue
         body.append(seg)
@@ -112,7 +113,7 @@ def _split_into_sections(segments: Sequence[Any]) -> list[dict[str, Any]]:
         {
             "index": len(sections),
             "sectionPath": section_path,
-            "headingText": heading_text,
+            "heading": heading,
             "body": body,
         }
     )
@@ -456,6 +457,12 @@ def _detect_ambiguous_adjacent_tokenless_swap(
 # ---------------------------------------------------------------------------
 
 
+def _missing_numbers(en_seg: Any, ja_seg: Any) -> list[str]:
+    """JA での出現回数が EN より少ない数値を、EN での出現順に返す。"""
+    en_numbers = number_counts(_get_attr(en_seg, "textNorm") or "")
+    return list(en_numbers - number_counts(_get_attr(ja_seg, "textNorm") or ""))
+
+
 def _align_section(
     en_section: dict[str, Any],
     ja_section: dict[str, Any],
@@ -466,9 +473,14 @@ def _align_section(
 
     cross-section body swap 証拠が十分なら ``segment-shifted`` を 1 件だけ返す。
     それ以外は weighted LCS で対応付けし、missing / extra / untranslated /
-    token-gap を emit する。
+    token-gap を emit する。見出しの数値の欠落はどちらの場合も返す。
     """
     diffs: list[dict[str, Any]] = []
+    en_heading, ja_heading = en_section["heading"], ja_section["heading"]
+    if heading_numbers := _missing_numbers(en_heading, ja_heading):
+        diffs.append(
+            build_diff_token_gap(en_section, en_heading, ja_heading, None, None, heading_numbers)
+        )
     en_body = en_section["body"]
     ja_body = ja_section["body"]
 
@@ -535,6 +547,7 @@ def _align_section(
                     )
                 continue
             missing_tokens.append(token)
+        missing_tokens += [n for n in _missing_numbers(en_seg, ja_seg) if n not in missing_tokens]
 
         if missing_tokens:
             diffs.append(
