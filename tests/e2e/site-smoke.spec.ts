@@ -252,10 +252,13 @@ test.beforeEach(async ({ page }) => {
     }
   });
   page.on('requestfailed', (request) => {
+    const errorText = request.failure()?.errorText ?? 'unknown';
+    // 読み込み中のページから移動すると、ブラウザーが残りの読み込みを取り消してこのエラーになる。
+    if (errorText === 'net::ERR_ABORTED') {
+      return;
+    }
     if (checkedResourceTypes.has(request.resourceType())) {
-      issues.push({
-        message: `requestfailed: ${request.url()} (${request.failure()?.errorText ?? 'unknown'})`,
-      });
+      issues.push({ message: `requestfailed: ${request.url()} (${errorText})` });
     }
   });
   page.on('response', (response) => {
