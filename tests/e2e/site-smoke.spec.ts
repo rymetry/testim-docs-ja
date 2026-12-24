@@ -165,7 +165,7 @@ async function expectNoHorizontalOverflow(page: Page) {
 /** WCAG AA の下限。`large` は 24px 以上か、太字で 18.66px 以上の文字。 */
 const minimumContrast = { text: 4.5, large: 3, icon: 3 };
 
-/** WCAG 2 のコントラスト比を確かめる。背景は、要素自身か最も近い祖先の塗りつぶしから取る。 */
+/** WCAG 2 のコントラスト比を確かめる。背景は、祖先から要素自身までの塗りつぶしを重ねた色。 */
 async function expectReadable(
   locator: Locator,
   kind: keyof typeof minimumContrast,
@@ -180,31 +180,43 @@ async function expectReadable(
     const context = document.createElement('canvas').getContext('2d', {
       willReadFrequently: true,
     })!;
-    const toRgba = (color: string) => {
-      context.clearRect(0, 0, 1, 1);
-      context.fillStyle = color;
-      context.fillRect(0, 0, 1, 1);
-      return context.getImageData(0, 0, 1, 1).data;
-    };
-    const luminance = (color: string) => {
-      const [red, green, blue] = Array.from(toRgba(color).slice(0, 3), (channel) => {
+    const luminance = (layers: string[]) => {
+      for (const color of layers) {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+      }
+      const { data } = context.getImageData(0, 0, 1, 1);
+      const [red, green, blue] = Array.from(data.slice(0, 3), (channel) => {
         const value = channel / 255;
         return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
       });
       return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
     };
 
-    let filled: Element = element;
-    while (filled.parentElement && toRgba(getComputedStyle(filled).backgroundColor)[3] === 0) {
-      filled = filled.parentElement;
+    const background: string[] = [];
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      background.unshift(getComputedStyle(node).backgroundColor);
     }
+    background.unshift('white');
     const [darker, lighter] = [
-      luminance(getComputedStyle(element, pseudo).color),
-      luminance(getComputedStyle(filled).backgroundColor),
+      luminance(background),
+      luminance([...background, getComputedStyle(element, pseudo).color]),
     ].sort((a, b) => a - b);
     return (lighter + 0.05) / (darker + 0.05);
   }, pseudoElement);
   expect(contrast, `${locator} のコントラスト比`).toBeGreaterThanOrEqual(minimumContrast[kind]);
+}
+
+/** 読み込みが終わる前のクリックは効かないので、検索ダイアログが開くまで繰り返す。 */
+async function openSearch(page: Page) {
+  const searchInput = page.getByRole('combobox', { name: '検索クエリ' });
+  await expect(async () => {
+    if (!(await searchInput.isVisible())) {
+      await page.getByRole('button', { name: '検索', exact: true }).click({ timeout: 1_000 });
+    }
+    await expect(searchInput).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  return searchInput;
 }
 
 function acknowledgeExpectedDocument404(page: Page) {
@@ -310,9 +322,8 @@ test('ドキュメントページの目次の見出しとカテゴリ選択の�
 
 test('検索ダイアログの文字が背景と見分けられる', async ({ page }) => {
   await page.goto('/docs/overview/testim-overview');
-  await page.getByRole('button', { name: '検索' }).click();
 
-  const searchInput = page.getByRole('combobox', { name: '検索クエリ' });
+  const searchInput = await openSearch(page);
   await expectReadable(searchInput, 'text', '::placeholder');
   await expectReadable(page.locator('svg:has(+ [role="combobox"])'), 'icon');
   await expectReadable(page.getByRole('button', { name: 'すべて', pressed: true }), 'text');
@@ -463,13 +474,7 @@ test('検索中に画面を回転しても、選んだ見出しが固定ヘッ�
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/docs/advanced-editing/api-testing');
 
-  const input = page.getByRole('combobox', { name: '検索クエリ' });
-  await expect(async () => {
-    if (!(await input.isVisible())) {
-      await page.getByRole('button', { name: '検索', exact: true }).click({ timeout: 1_000 });
-    }
-    await expect(input).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+  const input = await openSearch(page);
   await page.setViewportSize({ width: 390, height: 844 });
 
   const option = page.getByRole('option', { name: /^API テスト.*パラメーターの使用$/ });
@@ -529,16 +534,14 @@ test('検索インデックスとキーボード操作が機能する', async ({
     (response) =>
       response.url().endsWith('/api/search.json') && response.request().method() === 'GET'
   );
-  await page.getByRole('button', { name: '検索' }).click();
+  await openSearch(page);
   const response = await searchResponse;
   expect(response.status()).toBe(200);
   await expect(page.getByRole('dialog', { name: 'ドキュメント検索' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'ドキュメント検索' })).toBeHidden();
 
-  await page.getByRole('button', { name: '検索' }).click();
-
-  const searchInput = page.getByRole('combobox', { name: '検索クエリ' });
+  const searchInput = await openSearch(page);
   await searchInput.fill('REST API');
   await expect(
     page.getByRole('option').filter({ hasText: 'Testim REST API' }).first()
