@@ -145,11 +145,11 @@ def build_diff_token_gap(
     section: dict[str, Any],
     en_seg: Any,
     ja_seg: Any,
-    en_local_index: int,
-    ja_local_index: int,
+    en_local_index: int | None,
+    ja_local_index: int | None,
     missing_tokens: list[str],
 ) -> dict[str, Any]:
-    """JA segment に EN invariant token が欠けている (mjs ``diffTokenGap`` 等価)。"""
+    """JA segment に EN の invariant token か数値が欠けている。heading の local index は None。"""
     return {
         "type": "segment-token-gap",
         "sectionPath": section["sectionPath"],

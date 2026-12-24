@@ -421,3 +421,44 @@ def test_equal_content_before_the_first_heading_raises_nothing():
     en = "<p>intro</p><ul><li>a</li></ul><h2>A</h2><p>x</p>"
     ja = "<p>導入</p><ul><li>あ</li></ul><h2>A</h2><p>x</p>"
     assert types(en, ja) == []
+
+
+def test_wrong_flag_in_code_block_is_reported_with_block_and_words():
+    en = "<pre>testim login</pre><pre>testim --label a --grid b</pre>"
+    ja = "<pre>testim login</pre><pre>testim --lable a --grid b</pre>"
+    assert [(i["type"], i["severity"], i["detail"]) for i in issues(en, ja)] == [
+        (
+            "code-block-content-mismatch",
+            "actionable",
+            'コードブロック #2: 最初の不一致 EN="--label a --grid", JA="--lable a --grid"',
+        )
+    ]
+
+
+def test_code_missing_at_the_end_of_a_block_is_reported():
+    (issue,) = issues("<pre>testim --headless</pre>", "<pre>testim</pre>")
+    assert issue["detail"] == 'コードブロック #1: 最初の不一致 EN="--headless", JA=""'
+
+
+def test_br_in_code_block_is_a_line_break():
+    en = "<pre>a() // first<br/>b()</pre>"
+    ja = "<pre>a() // 最初\nb()</pre>"
+    assert types(en, ja) == []
+    assert types(en, "<pre>a() // 最初\nc()</pre>") == ["code-block-content-mismatch"]
+
+
+def test_damaged_line_continuation_is_accepted_only_in_english():
+    en = "<pre>testim §§§LINEBREAK§§§<br/>  --token x</pre>"
+    assert types(en, "<pre>testim \\\n  --token x</pre>") == []
+    copied = "<pre>testim §§§LINEBREAK§§§\n  --token x</pre>"
+    assert types(en, copied) == ["code-block-content-mismatch"]
+
+
+def test_content_is_not_compared_when_block_counts_differ():
+    assert types("<pre>a</pre><pre>b</pre>", "<pre>b</pre>") == ["code-block-count-mismatch"]
+
+
+def test_code_block_in_table_is_left_to_the_cell_comparison():
+    en = "<table><tr><td><pre>a</pre></td></tr></table><pre>x</pre>"
+    ja = "<table><tr><td><pre>b</pre></td></tr></table><pre>x</pre>"
+    assert "code-block-content-mismatch" not in types(en, ja)

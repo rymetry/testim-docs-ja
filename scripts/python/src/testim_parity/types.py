@@ -26,6 +26,7 @@ ISSUE_SEVERITY: MappingProxyType[str, str] = MappingProxyType(
         "image-mismatch": "actionable",
         "image-order-mismatch": "actionable",
         "callout-nesting-mismatch": "actionable",
+        "code-block-content-mismatch": "actionable",
         "step-count-mismatch": "signal",
         "bullet-count-mismatch": "signal",
         "paragraph-count-mismatch": "signal",

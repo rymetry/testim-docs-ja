@@ -39,6 +39,7 @@ NON_ACKNOWLEDGEABLE_TYPES: frozenset[str] = frozenset(
         "segment-untranslated",
         "segment-token-gap",
         "segment-inconclusive",
+        "code-block-content-mismatch",
     }
 )
 

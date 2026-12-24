@@ -42,7 +42,8 @@
 | `section-structure-mismatch` | リスト形式変換 / 段落のリスト化 |
 | `heading-mismatch` | 見出しレベル変更 |
 | `segment-untranslated` | Testim UI 用語以外の英語 prose 残留 |
-| `segment-token-gap` | CLI flag / URL / 数値 token の欠落 |
+| `segment-token-gap` | CLI flag / URL / 数値の欠落 |
+| `code-block-content-mismatch` | コードブロック内のコマンド・フラグ・値の書き間違い |
 
 **これらの issue は必ず「JA を EN に追従させる」方向で解消する。baseline で許容してはならない。** 詳細は [WRITING_GUIDE.md §Source-First 構造契約](./WRITING_GUIDE.md) と [PARITY_GUIDE.md パリティ維持ガイド](./PARITY_GUIDE.md) を参照。Wave 2 (P2-2) で確立済の具体的翻訳 pattern は [§5.5 Source-first 翻訳パターン](#55-source-first-翻訳パターンwave-2-確立) を参照。
 
