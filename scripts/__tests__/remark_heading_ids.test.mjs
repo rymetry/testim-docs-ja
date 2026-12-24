@@ -111,20 +111,18 @@ describe('heading ids shared with lint:docs', () => {
   }
 });
 
-// 見出しの文言を変えたときに `{#...}` で固定した、公開済みの id の一覧。ページ内の順に並べる。
-// 英語原文のアンカーとは違うことがある (例: `parameters---packages-...`)。
-// 取り違えてもページ内にリンクがなければ lint:docs では見つからないので、ここで止める。
-describe('published heading ids', () => {
-  const published = JSON.parse(
-    readFileSync(new URL('./fixtures/published-heading-ids.json', import.meta.url), 'utf8')
+// 見出しの文言を変えたときに `{#...}` で固定した、公開済みの ID と今の文言の一覧。
+// ID は英語原文のアンカーと違うことがある (例: `parameters---packages-...`)。
+// ID の取り違えも、英語のまま残す機能名の抜けも、lint:docs と check:parity では見つからない。
+describe('published headings', () => {
+  const pages = JSON.parse(
+    readFileSync(new URL('./fixtures/published-headings.json', import.meta.url), 'utf8')
   );
-  for (const [slug, ids] of Object.entries(published)) {
-    it(slug, async () => {
-      const { headings } = await render(readPageBody(slug), SITE_MARKDOWN_OPTIONS);
-      assert.deepEqual(
-        headings.map((heading) => heading.slug).filter((id) => ids.includes(id)),
-        ids
-      );
+  for (const [page, published] of Object.entries(pages)) {
+    it(page, async () => {
+      const { headings } = await render(readPageBody(page), SITE_MARKDOWN_OPTIONS);
+      const pinned = headings.filter(({ slug }) => Object.hasOwn(published, slug));
+      assert.deepEqual(Object.fromEntries(pinned.map(({ slug, text }) => [slug, text])), published);
     });
   }
 });
@@ -132,7 +130,8 @@ describe('published heading ids', () => {
 // このページは、同じエラー名と警告名を冒頭の一覧と見出しの両方に書いている。
 // 片方だけの変更や、隣の項目の写し間違いは、ほかの検査では見つからない。
 describe('failure and warning names in why-did-my-test-fail', async () => {
-  const body = readPageBody('results/test-results/why-did-my-test-fail');
+  const page = 'results/test-results/why-did-my-test-fail';
+  const body = readPageBody(page);
   const { headings } = await render(body, SITE_MARKDOWN_OPTIONS);
   // 例: `4. フレームが見つからない（Frame not Found）`
   const named = headings
@@ -150,13 +149,12 @@ describe('failure and warning names in why-did-my-test-fail', async () => {
     );
   });
 
-  // 固定した ID は英語だけの見出しから作られたので、併記した英語から同じ ID ができる。
-  it('shows the English name that the published id was made from', async () => {
-    const source = named.map(({ number, english }) => `### ${number}. ${english}\n`).join('\n');
-    const { headings: fromEnglish } = await render(source, SITE_MARKDOWN_OPTIONS);
+  it('shows the English name exactly as the English page writes it', () => {
+    const snapshot = new URL(`../../snapshots/en/content/${page}.html`, import.meta.url);
+    const source = readFileSync(snapshot, 'utf8').matchAll(/<h3><a [^>]*><\/a>(.+?)<\/h3>/g);
     assert.deepEqual(
-      fromEnglish.map(({ slug }) => slug),
-      named.map(({ slug }) => slug)
+      named.map(({ number, english }) => `${number}. ${english}`),
+      Array.from(source, ([, heading]) => heading)
     );
   });
 });
