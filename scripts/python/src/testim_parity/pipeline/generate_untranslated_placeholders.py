@@ -1,7 +1,7 @@
 """``scripts/pipeline/generate_untranslated_placeholders.mjs`` の Python port。
 
 ``SIDEBAR_URLS.md`` の ``⏳`` マーク (未翻訳) page に対して、最小 placeholder
-markdown を ``src/content/docs/<category>/<slug>.md`` に書き出す。既存 file は
+markdown を ``src/content/docs/<slug>.md`` に書き出す。既存 file は
 上書きしない。
 """
 
@@ -56,9 +56,6 @@ def main(argv: list[str] | None = None) -> int:
             continue
         english = str(cat.get("english", ""))
         japanese = str(cat.get("japanese") or english)
-        category_folder = to_kebab(english)
-        category_dir = DOCS_DIR / category_folder
-        category_dir.mkdir(parents=True, exist_ok=True)
 
         order = 0
         for item in items:
@@ -70,7 +67,10 @@ def main(argv: list[str] | None = None) -> int:
                 continue
 
             basename_slug = slug.split("/")[-1] if "/" in slug else slug
-            file_path = category_dir / f"{basename_slug}.md"
+            file_path = (DOCS_DIR / f"{slug}.md").resolve()
+            if not file_path.is_relative_to(DOCS_DIR.resolve()):
+                print(f"URL leads out of {DOCS_DIR}: {item['url']}", file=sys.stderr)
+                return 1
             if file_path.exists():
                 continue
 
@@ -107,6 +107,7 @@ def main(argv: list[str] | None = None) -> int:
                 "",
             ]
 
+            file_path.parent.mkdir(parents=True, exist_ok=True)
             file_path.write_text("\n".join(fm_lines) + "\n".join(body_lines), encoding="utf-8")
             created += 1
             try:

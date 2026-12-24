@@ -72,7 +72,9 @@ jobs:
         run: uv sync --locked --all-extras
 
       - name: Refresh sidebar seed
+        id: sidebar
         run: npm run docs:sync-sidebar
+        continue-on-error: true
 
       - name: Fetch and diff snapshots
         id: snapshots
@@ -104,6 +106,21 @@ jobs:
       - name: Publish step summary
         if: always() && hashFiles('docs-update-summary.md') != ''
         run: cat docs-update-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report check outcomes
+        if: always()
+        run: |
+          if [ "$SIDEBAR_OUTCOME" = "failure" ]; then
+            echo "::warning::英語サイトの目次から docs/SIDEBAR_URLS.md を更新できませんでした — コミット済みの一覧で検査を続けます"
+            {
+              echo "## ⚠️ サイドバー一覧を更新できませんでした"
+              echo ""
+              echo "コミット済みの docs/SIDEBAR_URLS.md を使って検査を続けました。"
+              echo "原因は「Refresh sidebar seed」ステップのログを確認してください。"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+        env:
+          SIDEBAR_OUTCOME: ${{ steps.sidebar.outcome }}
 
       - name: Upload audit artifacts
         if: always()
