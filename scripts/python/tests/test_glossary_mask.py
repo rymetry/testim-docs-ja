@@ -88,7 +88,28 @@ class TestMaskSegmentText:
                 "Run config.を開く", "__GLOSSARY__を開く", "Run config.", id="symbol-then-japanese"
             ),
             pytest.param("PRO機能 を使う", "__GLOSSARY__ を使う", "PRO機能", id="japanese-last"),
-            pytest.param("形式は.apk", "形式は__GLOSSARY__", ".apk", id="end-of-text"),
+            pytest.param(
+                "設定は Run config.", "設定は __GLOSSARY__", "Run config.", id="end-of-text"
+            ),
+            pytest.param(
+                "このテスト構成を開く",
+                "この__GLOSSARY__を開く",
+                "テスト構成",
+                id="japanese-first-and-last",
+            ),
+            pytest.param(
+                "**Where Can You Improve?**",
+                "**__GLOSSARY__**",
+                "Where Can You Improve?",
+                id="symbol-next-to-symbol",
+            ),
+            pytest.param("foo/help", "foo__GLOSSARY__", "/help", id="letter-before-symbol"),
+            pytest.param(
+                "Filter (Where) を開く",
+                "__GLOSSARY__ を開く",
+                "Filter (Where)",
+                id="before-invariant",
+            ),
         ],
     )
     def test_masks_term_with_symbol_or_japanese_at_its_end(self, text, masked_text, entry):
@@ -96,7 +117,7 @@ class TestMaskSegmentText:
         assert out["maskedText"] == masked_text
         assert [m.get("entry") for m in out["masks"]] == [entry]
 
-    @pytest.mark.parametrize("text", ["/helpful", ".apks", "aRun config."])
+    @pytest.mark.parametrize("text", ["/helpful", ".apks", "aRun config.", "param12"])
     def test_does_not_mask_part_of_a_longer_word(self, text):
         assert mask_segment_text(text) == {"maskedText": text, "masks": []}
 
@@ -126,9 +147,16 @@ class TestClassifySegment:
         ja_result = classify_segment("これは完全に日本語のみで構成されたテキストです。")
         assert ja_result["isFullyMasked"] is True
 
-    def test_terms_ending_in_symbols_are_not_untranslated(self):
-        result = classify_segment("Expires (Max-Age) と Run config. を設定します。")
-        assert result == {"isFullyMasked": True, "residue": ""}
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "Expires (Max-Age) と Run config. を設定します。",
+            "Jiraテスト構成、Xrayテスト構成、Oktaテスト構成",
+            "テスト構成Ctrl+S、テスト構成Ctrl+P、テスト構成Ctrl+C",
+        ],
+    )
+    def test_terms_with_symbols_or_japanese_are_not_untranslated(self, text):
+        assert classify_segment(text) == {"isFullyMasked": True, "residue": ""}
 
 
 class TestCoverageAggregator:
@@ -300,9 +328,13 @@ class TestMaskRestoredPatterns:
         assert "js-exports-expression" in patterns
 
     def test_sfdc_ui_name_with_parens_hit_vs_miss(self) -> None:
-        hit = mask_segment_text("Use Count () to check the number of rows.")
+        hits = [
+            mask_segment_text("Use Count () to check the number of rows."),
+            mask_segment_text("Use Filter(Where) to narrow the scope."),
+        ]
         miss = mask_segment_text("Please filter the list carefully before submit.")
-        assert "sfdc-ui-name-with-parens" in [m.get("pattern") for m in hit["masks"]]
+        for hit in hits:
+            assert "sfdc-ui-name-with-parens" in [m.get("pattern") for m in hit["masks"]]
         assert "sfdc-ui-name-with-parens" not in [m.get("pattern") for m in miss["masks"]]
 
     def test_inline_js_throw_return_hit_vs_miss(self) -> None:

@@ -1401,7 +1401,7 @@ Testim UI に表示されるステップ名は英語のまま維持する。
 GLOSSARY 登録は禁止する (PR#267 round 2 review で false-negative を確認)。
 
 理由:
-- `testim_parity.glossary_mask` は、用語の両端のうち ASCII の英数字か `_` の側に `\b` を付け、case-insensitive でマッチ
+- `testim_parity.glossary_mask` は、前後に ASCII の英数字や `_` が続かない用語に case-insensitive でマッチ
 - `classifySegment` は residue が < 15 chars または < 3 words なら
   `isFullyMasked=true` に落とすが、これは「長い英文は検知継続」という意味では
   なく、**「短い英文は mask されれば silent pass」という意味**
