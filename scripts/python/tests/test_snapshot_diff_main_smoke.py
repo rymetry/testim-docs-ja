@@ -187,6 +187,8 @@ class TestDiffSidebar:
                 [_POLICY],
                 id="moved-to-another-section",
             ),
+            pytest.param([_POLICY], [_POLICY, _POLICY], [_POLICY], [], id="added-again"),
+            pytest.param([_POLICY, _POLICY], [_POLICY], [], [_POLICY], id="one-copy-removed"),
             pytest.param([_POLICY], [_POLICY], [], [], id="unchanged"),
         ],
     )
@@ -215,23 +217,32 @@ class TestDiffSidebar:
             "removedExternalLinks": removed,
         }
 
-    def test_sidebar_headings_without_a_page_are_not_external_links(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    @pytest.mark.parametrize(
+        ("url", "external"),
+        [
+            ("https://docs.tricentis.com/testim/___", False),
+            ("https://docs.tricentis.com/testim", False),
+            ("https://docs.tricentis.com/testim#top", False),
+            ("javascript:alert(1)", False),
+            ("https://docs.tricentis.com/testim-mobile/", True),
+            ("http://trust.tricentis.com/", True),
+        ],
+    )
+    def test_external_links_are_web_addresses_outside_the_testim_docs(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, url: str, external: bool
     ) -> None:
-        heading = {
-            "section": "Overview",
-            "title": "More",
-            "url": "https://docs.tricentis.com/testim/___",
-        }
+        entry = {"section": "Overview", "title": "More", "url": url}
         sidebar_path = tmp_path / "sidebar.json"
-        sidebar_path.write_text(json.dumps(_sidebar_with_links([heading])), encoding="utf-8")
+        sidebar_path.write_text(json.dumps(_sidebar_with_links([entry])), encoding="utf-8")
         monkeypatch.setattr(snapshot_diff, "_SIDEBAR_PATH", sidebar_path)
         monkeypatch.setattr(snapshot_diff, "ROOT_DIR", tmp_path)
         monkeypatch.setattr(
             snapshot_diff, "_get_head_content", lambda _: json.dumps(_sidebar_with_links([]))
         )
 
-        assert snapshot_diff._diff_sidebar()["changed"] is False
+        result = snapshot_diff._diff_sidebar()
+        assert result["addedExternalLinks"] == ([entry] if external else [])
+        assert result["changed"] is external
 
     def test_sidebar_git_error_returns_parse_error(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

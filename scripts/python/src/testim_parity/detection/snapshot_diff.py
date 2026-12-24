@@ -13,12 +13,18 @@ import json
 import re
 import subprocess
 import sys
+from collections import Counter
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
-from ..madcap_toc import extract_slug, extract_slugs_from_snapshot, match_all_tricentis_urls
+from ..madcap_toc import (
+    extract_slug,
+    extract_slugs_from_snapshot,
+    is_external_link,
+    match_all_tricentis_urls,
+)
 from ..project import (
     DOCS_DIR,
     ROOT_DIR,
@@ -254,20 +260,23 @@ def _build_source_url_index(*, section: str | None) -> dict[str, str]:
     return index
 
 
-def _external_links(snapshot: Mapping[str, Any]) -> set[tuple[str, str, str]]:
-    docs_root = f"{snapshot.get('baseUrl')}/"
-    return {
-        (section["title"], page["title"], page["url"])
+class ExternalLink(NamedTuple):
+    section: str
+    title: str
+    url: str
+
+
+def _external_links(snapshot: Mapping[str, Any]) -> Counter[ExternalLink]:
+    return Counter(
+        ExternalLink(section["title"], page["title"], page["url"])
         for section in snapshot.get("sections") or []
         for page in section.get("pages") or []
-        if not page.get("slug") and not page["url"].startswith(docs_root)
-    }
+        if not page.get("slug") and is_external_link(page["url"], snapshot["baseUrl"])
+    )
 
 
-def _external_link_entries(links: set[tuple[str, str, str]]) -> list[dict[str, str]]:
-    return [
-        {"section": section, "title": title, "url": url} for section, title, url in sorted(links)
-    ]
+def _external_link_entries(links: Counter[ExternalLink]) -> list[dict[str, str]]:
+    return [link._asdict() for link in sorted(links.elements())]
 
 
 def _diff_sidebar() -> dict[str, Any]:
