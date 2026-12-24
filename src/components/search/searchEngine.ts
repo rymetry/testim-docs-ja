@@ -12,7 +12,8 @@ const SEPARATORS = '\\n\\r\\p{Z}\\p{P}';
 
 const JAPANESE = new RegExp(`[${JAPANESE_LETTERS}]`, 'u');
 const STARTS_WITH_KATAKANA = new RegExp(`^[${KATAKANA}]`, 'u');
-const HIRAGANA_ONLY = /^[\p{Script=Hiragana}ー]+$/u;
+/** 助詞や活用語尾とみなすひらがなだけの語と、多くの説明文にあって内容を表さない「方」「方法」。 */
+const STOP_WORD = /^(?:[\p{Script=Hiragana}ー]+|方法?)$/u;
 /** これより短いカタカナ語は、1 文字違うと「ステップ」と「スキップ」のように別の単語になる。 */
 const LONG_KATAKANA_WORD = new RegExp(`^[${KATAKANA}]{5,}$`, 'u');
 /** 漢字 1 文字と、その送り仮名。 */
@@ -36,6 +37,8 @@ const WORD = new RegExp(
 );
 
 const BOOST = { title: 3, description: 2, keywords: 2 };
+/** 「グループ」の「ループ」のように、単語の途中で一致した箇所の点に掛ける。 */
+const MID_WORD_WEIGHT = 0.3;
 
 const defaultSegmenter: WordSegmenter | null =
   typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
@@ -51,11 +54,11 @@ function splitCompound(word: string, segmenter: WordSegmenter | null): string[] 
   return parts.every(({ length }) => length >= 3) ? parts : [word];
 }
 
-/** 検索語を単語に分け、助詞や活用語尾とみなすひらがなだけの語と、「作り方」の「方」を除く。 */
+/** 検索語を単語に分け、内容を表さない語を除く。 */
 function selectContentWords(query: string, segmenter: WordSegmenter | null): string[] {
   return (query.match(WORD) ?? [])
-    .filter((word) => !HIRAGANA_ONLY.test(word) && word !== '方')
-    .flatMap((word) => (COMPOUND.test(word) ? splitCompound(word, segmenter) : [word]));
+    .flatMap((word) => (COMPOUND.test(word) ? splitCompound(word, segmenter) : [word]))
+    .filter((word) => !STOP_WORD.test(word));
 }
 
 /** text に一致する正規表現を作る。日本語の前後の空白、語末の長音（短い語は除く）、記号の違いは無視する。 */
@@ -114,7 +117,11 @@ function toJapaneseWordPattern(word: string, flags: string): RegExp {
 /** 多くの項目に現れる単語ほど点を低くし、短い文字列の一致ほど点を高くする。 */
 function matchJapaneseWord(word: string, docs: SearchDocument[]): Matches {
   const pattern = toJapaneseWordPattern(word, 'u');
-  const scoreText = (text: string) => (pattern.test(text) ? 0.5 + word.length / text.length : 0);
+  const startPattern = new RegExp(`${toWordStart(word)}${toPattern(word)}`, 'u');
+  const scoreText = (text: string) => {
+    if (!pattern.test(text)) return 0;
+    return (0.5 + word.length / text.length) * (startPattern.test(text) ? 1 : MID_WORD_WEIGHT);
+  };
 
   const scores = docs
     .map(({ id, title, description, keywords }) => ({

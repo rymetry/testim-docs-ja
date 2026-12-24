@@ -222,8 +222,22 @@ describe('日本語の検索', () => {
 
   it('検索語で始まる単語を、検索語が途中にある単語より先に出す', () => {
     const docs = [heading('スクロール'), heading('チームのロールを変更する')];
+    const expected = ['チームのロールを変更する', 'スクロール'];
 
-    assert.deepEqual(titles(docs, 'ロール'), ['チームのロールを変更する', 'スクロール']);
+    assert.deepEqual(titles(docs, 'ロール'), expected);
+    assert.deepEqual(titles(docs, 'ロールの使い方'), expected);
+  });
+
+  it('「方法」だけが多く一致した項目を先に出さない', () => {
+    const docs = [
+      page('バグ報告', { description: 'Jira と連携する方法を説明します' }),
+      page('Testim と Jira の連携', { description: 'Jira のチケットを作成します' }),
+      page('プロジェクト設定', { description: '設定の方法を説明します' }),
+    ];
+
+    assert.equal(titles(docs, 'Jira と連携させる方法')[0], 'Testim と Jira の連携');
+    assert.deepEqual(titles(docs, '設定方法'), ['プロジェクト設定']);
+    assert.deepEqual(titles(docs, '方法').sort(), ['バグ報告', 'プロジェクト設定']);
   });
 
   it('多くの項目にある単語より、少ない項目にある単語を含む項目を先に出す', () => {
