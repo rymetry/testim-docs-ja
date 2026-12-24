@@ -107,13 +107,13 @@ class TestMaskSegmentText:
             pytest.param(
                 "iOs TESTIM.IO tEsTiM ApI",
                 "__GLOSSARY__ __GLOSSARY__ __GLOSSARY__ __GLOSSARY__",
-                [("Testim.io", 4, 13), ("Testim", 17, 23), ("API", 30, 33), ("iOS", 0, 3)],
+                [("Testim.io", 4, 13), ("Testim", 14, 20), ("API", 21, 24), ("iOS", 0, 3)],
                 id="longest-term-first",
             ),
             pytest.param(
                 "testim と github の連携",
                 "__GLOSSARY__ と __GLOSSARY__ の連携",
-                [("Testim", 0, 6), ("GitHub", 15, 21)],
+                [("Testim", 0, 6), ("GitHub", 9, 15)],
                 id="same-length-in-glossary-order",
             ),
         ],
@@ -145,6 +145,102 @@ class TestMaskSegmentText:
             f"tie-break order regressed: got {[m['entry'] for m in ios_masks]!r}"
         )
 
+    @pytest.mark.parametrize(
+        ("text", "masked_text", "entry"),
+        [
+            pytest.param("/help を実行", "__GLOSSARY__ を実行", "/help", id="symbol-first"),
+            pytest.param(
+                "値は Body (JSON) です", "値は __GLOSSARY__ です", "Body (JSON)", id="symbol-last"
+            ),
+            pytest.param(
+                "値はBody (JSON)です",
+                "値は__GLOSSARY__です",
+                "Body (JSON)",
+                id="between-japanese",
+            ),
+            pytest.param(
+                "Run config.を開く", "__GLOSSARY__を開く", "Run config.", id="symbol-then-japanese"
+            ),
+            pytest.param("PRO機能 を使う", "__GLOSSARY__ を使う", "PRO機能", id="japanese-last"),
+            pytest.param(
+                "設定は Run config.", "設定は __GLOSSARY__", "Run config.", id="end-of-text"
+            ),
+            pytest.param(
+                "このテスト構成を開く",
+                "この__GLOSSARY__を開く",
+                "テスト構成",
+                id="japanese-first-and-last",
+            ),
+            pytest.param(
+                "**Where Can You Improve?**",
+                "**__GLOSSARY__**",
+                "Where Can You Improve?",
+                id="symbol-next-to-symbol",
+            ),
+            pytest.param("foo/help", "foo__GLOSSARY__", "/help", id="letter-before-symbol"),
+            pytest.param("Run config.x", "__GLOSSARY__x", "Run config.", id="letter-after-symbol"),
+            pytest.param("xテスト構成2", "x__GLOSSARY__2", "テスト構成", id="between-ascii"),
+            pytest.param(
+                "Filter (Where) を開く",
+                "__GLOSSARY__ を開く",
+                "Filter (Where)",
+                id="before-invariant",
+            ),
+        ],
+    )
+    def test_masks_term_with_symbol_or_japanese_at_its_end(self, text, masked_text, entry):
+        out = mask_segment_text(text)
+        assert out["maskedText"] == masked_text
+        assert [m.get("entry") for m in out["masks"]] == [entry]
+
+    def test_masks_adjacent_terms(self):
+        out = mask_segment_text("/help Testim/help")
+        assert out["maskedText"] == "__GLOSSARY__ __GLOSSARY____GLOSSARY__"
+        assert [m.get("entry") for m in out["masks"]] == ["Testim", "/help", "/help"]
+
+    def test_masks_overlapping_terms(self):
+        out = mask_segment_text("Execute Driver Script Step (Mobile) を使う")
+        assert out["maskedText"] == "__GLOSSARY__ を使う"
+
+    @pytest.mark.parametrize(
+        ("text", "entries"),
+        [
+            pytest.param("foo/help API", ["/help", "API"], id="longest-first"),
+            pytest.param("API と /help", ["/help", "API"], id="longest-first-in-original-text"),
+            pytest.param("Build .ipa", ["Build .ipa"], id="inside-a-longer-term"),
+        ],
+    )
+    def test_records_terms_longest_first_and_once(self, text, entries):
+        assert [m.get("entry") for m in mask_segment_text(text)["masks"]] == entries
+
+    def test_masks_cli_flag_next_to_term(self):
+        out = mask_segment_text("--headless-mode/help")
+        assert out["maskedText"] == "__INVARIANT__"
+
+    def test_records_overlapping_patterns_once(self):
+        out = mask_segment_text("--list-mobile-apps を指定")
+        assert [m.get("pattern") for m in out["masks"]] == ["cli-flag"]
+
+    def test_masks_file_name_that_starts_with_term(self):
+        out = mask_segment_text("GitHub.yml を編集")
+        assert out["maskedText"] == "__INVARIANT__ を編集"
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "/helpful",
+            "/help2",
+            "/help_",
+            ".apks",
+            "aRun config.",
+            "3Run config.",
+            "_Run config.",
+            "param12",
+        ],
+    )
+    def test_does_not_mask_part_of_a_longer_word(self, text):
+        assert mask_segment_text(text) == {"maskedText": text, "masks": []}
+
 
 class TestClassifySegment:
     def test_empty_text(self):
@@ -160,6 +256,11 @@ class TestClassifySegment:
         result = classify_segment("Testim")
         assert result["isFullyMasked"] is True
 
+    def test_masked_terms_do_not_count_toward_residue_length(self):
+        # 用語の跡を空白 1 つと数え、前後の空白を除くと 14 文字になる
+        result = classify_segment("Testim ox yak Testim emu g")
+        assert result == {"isFullyMasked": True, "residue": ""}
+
     def test_untranslated_english_prose_detected(self):
         # 十分に長く (>= RESIDUE_MIN_LENGTH=15) かつ、glossary / invariant / URL
         # / code span のいずれにもマッチしないプレーン英文。
@@ -170,6 +271,37 @@ class TestClassifySegment:
         # 明らかに翻訳済み日本語文は isFullyMasked=True になる
         ja_result = classify_segment("これは完全に日本語のみで構成されたテキストです。")
         assert ja_result["isFullyMasked"] is True
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "expires (max-age) と run config. を設定します。",
+            "Jiraテスト構成、Xrayテスト構成、Oktaテスト構成",
+            "テスト構成Ctrl+S、テスト構成Ctrl+P、テスト構成Ctrl+C",
+            "Jiraテスト構成/generate、Xrayテスト構成/generate、Oktaテスト構成/generate",
+            "Before Step (Mobile) と After Step (Mobile) と Shared Step (Mobile)",
+            "config.app.yml、deploy.app.yml、release.app.yml を編集します。",
+            "{appname}.apk/{appname}.ipa/{appname}.app のいずれかを指定します。",
+            "debug 用の .apk と release 用の .apk を用意します。",
+        ],
+    )
+    def test_terms_with_symbols_or_japanese_are_not_untranslated(self, text):
+        assert classify_segment(text) == {"isFullyMasked": True, "residue": ""}
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "Body (JSON)-encoded requests only",
+            "approval/Testim/rejection workflow",
+            "approval(draft).docx/rejection workflow",
+            "One option—Body (JSON)—remains.",
+            "One option—テスト構成—remains.",
+            "One option—.docx—remains.",
+            "Navigate to Runs > Configuration List.",
+        ],
+    )
+    def test_untranslated_words_next_to_term_are_reported(self, text):
+        assert classify_segment(text)["isFullyMasked"] is False
 
 
 class TestCoverageAggregator:
@@ -341,9 +473,13 @@ class TestMaskRestoredPatterns:
         assert "js-exports-expression" in patterns
 
     def test_sfdc_ui_name_with_parens_hit_vs_miss(self) -> None:
-        hit = mask_segment_text("Use Filter (Where) to narrow the scope.")
+        hits = [
+            mask_segment_text("Use Count () to check the number of rows."),
+            mask_segment_text("Use Filter(Where) to narrow the scope."),
+        ]
         miss = mask_segment_text("Please filter the list carefully before submit.")
-        assert "sfdc-ui-name-with-parens" in [m.get("pattern") for m in hit["masks"]]
+        for hit in hits:
+            assert "sfdc-ui-name-with-parens" in [m.get("pattern") for m in hit["masks"]]
         assert "sfdc-ui-name-with-parens" not in [m.get("pattern") for m in miss["masks"]]
 
     def test_inline_js_throw_return_hit_vs_miss(self) -> None:

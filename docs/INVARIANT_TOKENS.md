@@ -113,7 +113,7 @@
 
 ## testim-step-name-with-parens
 
-Testim のステップ名・プロパティ名のうち、括弧や記号を含むもの（GLOSSARY のワード境界マッチが効かない）。
+Testim のステップ名・プロパティ名のうち、括弧や記号を含むもの。
 
 | 項目 | 値 |
 | --- | --- |
@@ -124,7 +124,7 @@ Testim のステップ名・プロパティ名のうち、括弧や記号を含�
 
 ## sfdc-ui-name-with-parens
 
-Testim for Salesforce の UI ラベル / セクション名のうち、括弧を含むもの（GLOSSARY のワード境界マッチが効かない）。
+Testim for Salesforce の UI ラベル / セクション名のうち、括弧を含むもの。
 
 | 項目 | 値 |
 | --- | --- |
@@ -159,7 +159,7 @@ JS コードスニペット内の `exports.xxx` 式。カスタム JS ステッ�
 
 ## sso-ui-prompt
 
-SSO プロバイダー UI の固定プロンプトテキスト。`\b` word boundary では末尾の `?` や `)` が非ワード文字のためマッチしないものを、固定文字列パターンとして登録する。
+SSO プロバイダー UI の固定プロンプトテキストを、固定文字列パターンとして登録する。
 
 | 項目 | 値 |
 | --- | --- |
@@ -167,7 +167,7 @@ SSO プロバイダー UI の固定プロンプトテキスト。`\b` word bound
 | regex | `(?:what's the name of your app\?|integrate any other application you don't find in the gallery \(non-gallery\)|choose integrate any other application you don't find in the gallery \(non-gallery\))` |
 | flags | `gi` |
 | example | `What's the name of your app?`, `integrate any other application you don't find in the gallery (non-gallery)` |
-| note | Azure AD セットアップ手順の固定 UI プロンプト。GLOSSARY の `\b` マッチが末尾の非ワード文字 (`?`, `)`) で失敗するため INVARIANT で登録 |
+| note | Azure AD セットアップ手順の固定 UI プロンプト |
 
 ## cli-placeholder
 

@@ -1401,7 +1401,7 @@ Testim UI に表示されるステップ名は英語のまま維持する。
 GLOSSARY 登録は禁止する (PR#267 round 2 review で false-negative を確認)。
 
 理由:
-- `parity_glossary_mask.maskSegmentText` は `\b word \b` で case-insensitive マッチ
+- `testim_parity.glossary_mask` は case-insensitive で用語を探す。用語の端が ASCII の英数字か `_` なら、そこが単語の境目のときだけマッチ
 - `classifySegment` は residue が < 15 chars または < 3 words なら
   `isFullyMasked=true` に落とすが、これは「長い英文は検知継続」という意味では
   なく、**「短い英文は mask されれば silent pass」という意味**
@@ -2892,7 +2892,7 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | when to run | When to run step の短縮表記 |
 | When to run step | プロパティ名（再掲） |
 | When to run step | Testim Properties の実行条件セクション |
-| Where Can You Improve | Reports の改善ポイント見出し（`?` 抜き版、bold 隣接 `?**` で `\b` boundary が失われる環境でも mask を成立させる） |
+| Where Can You Improve | Reports の改善ポイント見出し（`?` 抜き版） |
 | Where Can You Improve? | Reports の改善ポイント質問見出し |
 | Where to Run | Test Plans の実行先フィールド |
 | While | Testim のループ種別 |

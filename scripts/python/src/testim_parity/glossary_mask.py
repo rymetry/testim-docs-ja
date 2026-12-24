@@ -22,6 +22,8 @@ class _GlossaryTerm(NamedTuple):
     term: str
     folded: str
     pattern: re.Pattern[str]
+    # 記号や日本語で始まるか終わる用語だけが持つ。その端には ``\b`` を付けない。
+    edge_pattern: re.Pattern[str] | None
 
 
 # **挿入順を保持する** glossary cache。JS `Set` は挿入順を維持するが Python
@@ -174,8 +176,7 @@ def load_invariant_patterns(
     return patterns
 
 
-_GLOSSARY_PLACEHOLDER = "__GLOSSARY__"
-_INVARIANT_PLACEHOLDER = "__INVARIANT__"
+_PLACEHOLDERS = {"glossary": "__GLOSSARY__", "invariant-pattern": "__INVARIANT__"}
 
 
 def _get_sorted_glossary_regexes() -> list[_GlossaryTerm]:
@@ -202,60 +203,104 @@ def _get_sorted_glossary_regexes() -> list[_GlossaryTerm]:
         # 同一セマンティクス)。Python default の Unicode 境界では CJK 文字が
         # ``\w`` 扱いになるため、``"Testimの設定"`` のように英語 term が JA 文字
         # と接する境界で ``\b`` が発火せず、mjs と結果が divergence する。
-        regex = re.compile(rf"\b{escaped}\b", re.IGNORECASE | re.ASCII)
-        compiled.append(_GlossaryTerm(term=term, folded=term.casefold(), pattern=regex))
+        flags = re.IGNORECASE | re.ASCII
+        head = r"\b" if re.match(r"\w", term, re.ASCII) else ""
+        tail = r"\b" if re.search(r"\w\Z", term, re.ASCII) else ""
+        compiled.append(
+            _GlossaryTerm(
+                term=term,
+                folded=term.casefold(),
+                pattern=re.compile(rf"\b{escaped}\b", flags),
+                edge_pattern=None if head and tail else re.compile(f"{head}{escaped}{tail}", flags),
+            )
+        )
     _sorted_glossary_regexes_cache = compiled
     return compiled
+
+
+def _blank(match: re.Match[str]) -> str:
+    return "_" * len(match.group(0))
+
+
+def _span(match: re.Match[str]) -> dict[str, int]:
+    return {"start": match.start(), "end": match.end()}
+
+
+def _is_inside(span: dict[str, int], masks: list[dict[str, Any]]) -> bool:
+    return any(
+        m["span"]["start"] <= span["start"] and span["end"] <= m["span"]["end"] for m in masks
+    )
+
+
+def _replace_masked_spans(text: str, masks: list[dict[str, Any]]) -> str:
+    """``masks`` の範囲を placeholder に置き換える。重なる範囲は 1 つにまとめる。"""
+    parts: list[str] = []
+    end = 0
+    for mask in sorted(masks, key=lambda m: (m["span"]["start"], -m["span"]["end"])):
+        start = mask["span"]["start"]
+        if start >= end:
+            parts += [text[end:start], _PLACEHOLDERS[mask["source"]]]
+        end = max(end, mask["span"]["end"])
+    return "".join(parts) + text[end:]
+
+
+def _find_masks(text: str) -> list[tuple[dict[str, Any], bool]]:
+    """用語と invariant pattern の一致を、元の文での ``span`` を付けて返す。
+
+    長い用語から順に隠しながら探し、残りに invariant pattern を適用する。記号や日本語で
+    始まるか終わる用語は、元の文からも探す。先に隠すと、隣や重なりにある用語と
+    invariant pattern が一致しなくなるので、隠さない。
+
+    2 つ目の値は、元の文から探して見つけた一致なら ``True``。
+    """
+    patterns = load_invariant_patterns()
+    found: list[tuple[dict[str, Any], bool]] = []
+
+    # 一致した部分を同じ長さの ``_`` で埋めるので、位置は元の文と変わらない。
+    rest = text
+    # ``_`` で埋めた部分の中には ``\b`` の境界がなく、``_`` だけの用語もないので、
+    # 新しい一致は生まれない。用語を含むかどうかは元の文だけで判定できる。
+    folded = text.casefold()
+    # ``_get_sorted_glossary_regexes()`` は sort + compile を session 1 回に
+    # amortize する cache。同順序・同 flag の組が返るため観測出力は変わらない
+    # (PR #386 round 3 の python-fast 高速化)。
+    for term, folded_term, pattern, edge_pattern in _get_sorted_glossary_regexes():
+        if folded_term not in folded:
+            continue
+        for match in pattern.finditer(rest):
+            found.append(({"source": "glossary", "entry": term, "span": _span(match)}, False))
+        rest = pattern.sub(_blank, rest)
+        if edge_pattern is None:
+            continue
+        for match in edge_pattern.finditer(text):
+            if not _is_inside(_span(match), [mask for mask, _ in found]):
+                found.append(({"source": "glossary", "entry": term, "span": _span(match)}, True))
+
+    for entry in patterns:
+        regex: re.Pattern[str] = entry["regex"]
+        for match in regex.finditer(rest):
+            if len(match.group(0)) == 0:
+                continue
+            mask = {"source": "invariant-pattern", "pattern": entry["id"], "span": _span(match)}
+            found.append((mask, False))
+        rest = regex.sub(_blank, rest)
+
+    return found
 
 
 def mask_segment_text(text: str) -> dict[str, Any]:
     """glossary 用語 + invariant pattern をマスクし、マスク済みテキストと記録を返す。
 
-    順序は「長い用語優先 (複合語マッチを先に勝たせる)」→「invariant pattern は残余
-    に適用」。各マッチは ``source``、``entry`` / ``pattern``、``span`` を coverage
+    各マッチは ``source``、``entry`` / ``pattern``、元の文での ``span`` を coverage
     集計用に記録する。
     """
     if not isinstance(text, str) or len(text) == 0:
         return {"maskedText": text, "masks": []}
 
-    patterns = load_invariant_patterns()
-    masks: list[dict[str, Any]] = []
-
-    masked = text
-    # ``__GLOSSARY__`` の中には ``\b`` の境界がなく、これを含む用語もないので、
-    # 置き換えで新しい一致は生まれない。用語を含むかどうかは元の文だけで判定できる。
-    folded = text.casefold()
-    # ``_get_sorted_glossary_regexes()`` は sort + compile を session 1 回に
-    # amortize する cache。同順序・同 flag の組が返るため観測出力は変わらない
-    # (PR #386 round 3 の python-fast 高速化)。
-    for term, folded_term, pattern in _get_sorted_glossary_regexes():
-        if folded_term not in folded:
-            continue
-        for match in pattern.finditer(masked):
-            masks.append(
-                {
-                    "source": "glossary",
-                    "entry": term,
-                    "span": {"start": match.start(), "end": match.end()},
-                }
-            )
-        masked = pattern.sub(_GLOSSARY_PLACEHOLDER, masked)
-
-    for entry in patterns:
-        regex: re.Pattern[str] = entry["regex"]
-        for match in regex.finditer(masked):
-            if len(match.group(0)) == 0:
-                continue
-            masks.append(
-                {
-                    "source": "invariant-pattern",
-                    "pattern": entry["id"],
-                    "span": {"start": match.start(), "end": match.end()},
-                }
-            )
-        masked = regex.sub(_INVARIANT_PLACEHOLDER, masked)
-
-    return {"maskedText": masked, "masks": masks}
+    found = _find_masks(text)
+    edge_masks = [mask for mask, is_edge in found if is_edge]
+    masks = [m for m, is_edge in found if is_edge or not _is_inside(m["span"], edge_masks)]
+    return {"maskedText": _replace_masked_spans(text, masks), "masks": masks}
 
 
 _RESIDUE_MIN_WORDS = 3
@@ -300,14 +345,18 @@ def classify_segment(text: str) -> dict[str, Any]:
     for pattern in _PRE_STRIP_PATTERNS:
         pre_stripped = pattern.sub(" ", pre_stripped)
 
-    masked = mask_segment_text(pre_stripped)["maskedText"]
+    found = _find_masks(pre_stripped)
+    chars = list(_CJK_CHAR_RE.sub(" ", pre_stripped))
+    # 記号や日本語の端は、``{name}.apk`` のように語の途中にも現れる。空白を残して文字だけを
+    # 消し、語の区切りを増やしも減らしもしない。
+    for mask, is_edge in found:
+        start, end = mask["span"]["start"], mask["span"]["end"]
+        if is_edge:
+            chars[start:end] = [c if c.isspace() else "" for c in chars[start:end]]
+        else:
+            chars[start:end] = [" "] + [""] * (end - start - 1)
+    english_portion = "".join(chars).strip()
 
-    residue = masked
-    residue = re.sub(re.escape(_GLOSSARY_PLACEHOLDER), " ", residue)
-    residue = re.sub(re.escape(_INVARIANT_PLACEHOLDER), " ", residue)
-    residue = residue.strip()
-
-    english_portion = _CJK_CHAR_RE.sub(" ", residue).strip()
     if len(english_portion) < _RESIDUE_MIN_LENGTH:
         return {"isFullyMasked": True, "residue": ""}
     words = [w for w in re.split(r"\s+", english_portion) if _WORD_ASCII_RE.search(w)]
