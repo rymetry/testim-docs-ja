@@ -303,6 +303,22 @@ def mask_segment_text(text: str) -> dict[str, Any]:
     return {"maskedText": _replace_masked_spans(text, masks), "masks": masks}
 
 
+def find_registered_spans(text: str) -> list[tuple[int, int]]:
+    """用語と invariant pattern が一致した範囲を、重なるものも含めてすべて返す。
+
+    ``mask_segment_text`` は長い用語から順に隠すので、隠した部分に重なる用語や
+    invariant pattern を返さない。登録の有無だけを調べるときは、こちらを使う。
+    """
+    folded = text.casefold()
+    regexes = [
+        term.edge_pattern or term.pattern
+        for term in _get_sorted_glossary_regexes()
+        if term.folded in folded
+    ]
+    regexes += [entry["regex"] for entry in load_invariant_patterns()]
+    return [match.span() for regex in regexes for match in regex.finditer(text)]
+
+
 _RESIDUE_MIN_WORDS = 3
 _RESIDUE_MIN_LENGTH = 15
 # ``parity_glossary_mask.mjs:155`` と **意図的に同一** の狭い CJK レンジ。

@@ -21,7 +21,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 import frontmatter
 from bs4 import BeautifulSoup, Tag
 
-from ..glossary_mask import load_invariant_patterns, mask_segment_text
+from ..glossary_mask import find_registered_spans
 from ..ja_render import ATX_HEADING_RE, CALLOUT_CLOSE_RE, CALLOUT_OPEN_RE, fenced_lines
 from ..preprocess_en import preprocess_en_html
 from ..project import DOCS_DIR, PROJECT_ROOT, file_path_to_slug
@@ -29,7 +29,6 @@ from ..segments_en import CALLOUT_NORMALIZATION_SLUGS, extract_segments_from_doc
 from ..segments_ja import extract_segments_from_markdown
 from ..segments_shared import GATE_ELIGIBLE_KINDS
 from ..sidebar import get_section_slug_set
-from .notation import JP
 
 __all__ = [
     "SourceAnchors",
@@ -77,7 +76,8 @@ _HEADING_LEVEL_RE = re.compile(r"^#{1,6}[ \t]+(.+)")
 # 先頭に \s* を置くと空白の連続で二次時間になるので、id だけを取り出す形にしている。
 _EXPLICIT_HEADING_ID_RE = re.compile(r"\{#([^}\s]+)\}\s*$")
 
-_JAPANESE_RE = re.compile(JP)
+# 「・」や「ー」は英語の間にも置けるので含めない。
+_JAPANESE_LETTER_RE = re.compile(r"[ぁ-ゖァ-ヺ一-鿿]")
 _LINK_LABEL_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")
 _ENGLISH_WORD_RE = re.compile(r"[A-Za-z]{2,}|\b[AaI]\b")
 
@@ -507,14 +507,9 @@ def check_feature_names(body: str, body_start: int, reporter: _Reporter) -> None
 
 def _unregistered_english_words(text: str) -> list[str]:
     """日本語を含まない ``text`` から、用語集と INVARIANT_TOKENS にない英単語を返す。"""
-    if _JAPANESE_RE.search(text):
+    if _JAPANESE_LETTER_RE.search(text):
         return []
-    spans = [
-        (mask["span"]["start"], mask["span"]["end"]) for mask in mask_segment_text(text)["masks"]
-    ]
-    # マスクは用語集を先に当てるので、用語を含むパターンは一致しなくなる。元の文からも探す
-    for entry in load_invariant_patterns():
-        spans += [match.span() for match in entry["regex"].finditer(text)]
+    spans = find_registered_spans(text)
     return [
         word.group()
         for word in _ENGLISH_WORD_RE.finditer(text)
@@ -526,7 +521,8 @@ def check_untranslated_headings(body: str, body_start: int, reporter: _Reporter)
     """英語のままの見出しを報告する。名前だけの見出しは、用語集に登録して通す。"""
     for index, heading in _heading_lines(body):
         text = _LINK_LABEL_RE.sub(r"\1", _EXPLICIT_HEADING_ID_RE.sub("", heading))
-        words = _unregistered_english_words(_INLINE_CODE_RE.sub("", text).replace("*", ""))
+        shown = " ".join(_INLINE_CODE_RE.sub("", text).replace("*", "").split())
+        words = _unregistered_english_words(shown)
         if words:
             reporter.err(
                 "heading-untranslated",

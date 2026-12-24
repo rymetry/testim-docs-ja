@@ -42,7 +42,7 @@ def _make_doc(*, fm: dict[str, Any] | None = None, body: str | None = None) -> s
             else:
                 base[key] = value
     fm_lines = "\n".join(f"{k}: '{v}'" for k, v in base.items())
-    body_str = "## Section\n\nSome content.\n" if body is None else body
+    body_str = "## 概要\n\nSome content.\n" if body is None else body
     return f"---\n{fm_lines}\n---\n\n{body_str}"
 
 
@@ -232,10 +232,12 @@ class TestUntranslatedHeading:
             "Using Parameters",
             "Test Configuration Hooks Run Parameters",
             "Coded email validation examples",
+            "Salesforce APEX Action Example",
+            "Running Tests (Web)",
             "**Adding** a [grid](/docs/integrations/grid-management)",
             "[Adding a grid](/docs/integrations/grid-management)",
             "Adding a grid {#grid-の追加}",
-            "Adding a grid（web）",
+            "Adding a grid（Web・Mobile）",
             "Using `testim.config`",
             "Adding a grid ##",
         ],
@@ -262,7 +264,8 @@ class TestUntranslatedHeading:
             "**Secrets Manager** {#open-the-page}",
             "[Secrets Manager](https://example.com/open/the/page)",
             "`--some-new-flag`",
-            "**Secrets** Manager",
+            "**Secrets**  Manager",
+            "Tricentis Testim Copilot",  # 登録名の Tricentis Testim と Testim Copilot が重なる
             "Secrets",
             "Help Assistant",
             "Hooks Visualization",
@@ -277,6 +280,14 @@ class TestUntranslatedHeading:
     def test_japanese_and_registered_names_allowed(self, heading: str) -> None:
         issues = lint_content(_make_doc(body=f"## {heading}\n"), _TEST_PATH)
         assert _rules(issues, "heading-untranslated") == []
+
+    def test_every_heading_in_page_checked(self) -> None:
+        body = "## 概要\n\n## Adding a grid\n\n## Secrets Manager\n\n### Editing a grid\n"
+        issues = _rules(lint_content(_make_doc(body=body), _TEST_PATH), "heading-untranslated")
+        assert [(i["line"], i["message"].split('"')[1]) for i in issues] == [
+            (11, "Adding a grid"),
+            (15, "Editing a grid"),
+        ]
 
     def test_heading_like_line_in_code_ignored(self) -> None:
         issues = lint_content(_make_doc(body="```bash\n# Install the package\n```\n"), _TEST_PATH)

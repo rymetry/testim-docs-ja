@@ -1603,7 +1603,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | APEX Action | APEX アクションの短縮表記 |
 | APEX Action | Apex Action の大文字バリアント |
 | Apex Action | Testim for Salesforce のステップ名 |
-| APEX Action Example | APEX アクション例のセクション名 |
 | APEX Action Result Log | APEX アクション結果ログ UI |
 | api | API（小文字） |
 | API | API |
@@ -2524,7 +2523,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | Run Validation | デフォルトステップ名 |
 | Run Validation | デフォルトステップ名（Title Case） |
 | Running | Xcode Build for > Running |
-| Running Tests | テスト実行ドキュメント名 |
 | runs | メインメニュー項目（小文字） |
 | Runs | メインメニュー項目 |
 | Runs | Runs 画面名 / ナビゲーション項目 |
