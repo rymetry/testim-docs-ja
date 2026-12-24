@@ -4,7 +4,7 @@ description: >-
   Testim で LambdaTest Grid を追加し、CLI、CI、Scheduler、Test Plan、Test
   Editor から実行する方法を説明します。
 category: 統合
-order: 12028
+order: 12030
 updated: '2025-09-22'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/grid-management/lambdatest-integration.htm'
 keywords:

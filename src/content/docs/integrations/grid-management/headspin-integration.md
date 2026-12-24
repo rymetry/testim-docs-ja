@@ -3,7 +3,7 @@ title: HeadSpin Integration
 description: >-
   Testim で HeadSpin Grid を追加し、HeadSpin API Token を取得して設定する方法を説明します。
 category: 統合
-order: 12031
+order: 12033
 updated: '2025-09-22'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/grid-management/headspin-integration.htm'
 keywords:

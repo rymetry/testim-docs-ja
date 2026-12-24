@@ -4,7 +4,7 @@ description: >-
   Tricentis Device Cloud の無料 trial 開始手順と、TDC 対応 mobile
   configuration を使って CLI、CI、Scheduler、Test Plan から実行する方法を説明します。
 category: 統合
-order: 12023
+order: 12025
 updated: '2025-09-22'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/grid-management/tricentis-device-cloud.htm'
 keywords:

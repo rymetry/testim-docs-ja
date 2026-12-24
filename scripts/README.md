@@ -794,6 +794,7 @@ npm run test:py                                       # Python 全 test (default
 npm run test:py:quick                                 # fast gate only
 (cd scripts/python && uv run pytest -m corpus -n auto)    # corpus matrix (全ページ × segments_en / align)
 (cd scripts/python && uv run pytest -m 'recall or boundary or real_repo' -o addopts=)
+BASIC_AUTH_ENABLED=true npm run build && npm run test:ssr  # 認証付きビルドのサーバー関数
 ```
 
 ### Python テスト構成 (`scripts/python/tests/`)
@@ -865,7 +866,8 @@ npm run test:py:quick                                 # fast gate only
 | `test:py:corpus`              | `pytest -m corpus -n auto --dist load`                                | 全ページ × 2 suite 並列          |
 | `test:py:corpus:regen`        | `uv run python -m testim_parity.tools.emit_corpus_oracle`             | committed golden 再生成          |
 | `test:py:corpus:drift`        | drift check (committed vs live Python)                                | 暫定 drift gate                  |
-| `test:mjs`                    | `node --test scripts/__tests__/*.test.mjs`                            | Node 回帰テスト                  |
+| `test:mjs`                    | `node --experimental-strip-types --test scripts/__tests__/*.test.mjs` | Node 回帰テスト                  |
+| `test:ssr`                    | `node --test tests/ssr/*.test.mjs`                                    | 認証付きビルド後の動作確認       |
 | `format`                      | `prettier --write`                                                    | コードフォーマット               |
 
 ---

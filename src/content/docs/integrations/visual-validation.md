@@ -2,7 +2,7 @@
 title: Applitools 統合
 description: AI 駆動のビジュアルテストを有効にするための Applitools Eyes 統合方法について説明します。API キーの作成と設定手順を提供します。
 category: 統合
-order: 12017
+order: 12018
 updated: '2025-09-19'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/visual-validation/index.htm'
 keywords:

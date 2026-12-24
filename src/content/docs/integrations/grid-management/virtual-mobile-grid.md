@@ -4,7 +4,7 @@ description: >-
   Virtual Mobile Grid の trial 開始手順、実行前の前提条件、CLI、CI、Scheduler、Test
   Plan、Test Editor からの実行方法、および app の差し替え方法を説明します。
 category: 統合
-order: 12024
+order: 12026
 updated: '2025-09-22'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/grid-management/virtual-mobile-grid.htm'
 keywords:

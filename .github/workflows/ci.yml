@@ -122,6 +122,8 @@ jobs:
         run: npm run build
         env:
           BASIC_AUTH_ENABLED: 'true'
+      - name: Verify the built SSR function
+        run: npm run test:ssr
 
   e2e:
     runs-on: ubuntu-latest

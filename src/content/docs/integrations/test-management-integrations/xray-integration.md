@@ -4,7 +4,7 @@ description: >-
   Testim と Xray for
   Jira を統合してテスト結果を自動的に同期する方法を説明します。統合設定、テストケースのマッピング、結果の表示方法を網羅しています。
 category: 統合
-order: 12042
+order: 12044
 updated: '2025-09-19'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/test-management-integrations/xray-integration.htm'
 keywords:
