@@ -347,16 +347,14 @@ def classify_segment(text: str) -> dict[str, Any]:
 
     found = _find_masks(pre_stripped)
     chars = list(_CJK_CHAR_RE.sub(" ", pre_stripped))
-    for mask, is_edge in found:
-        start, end = mask["span"]["start"], mask["span"]["end"]
-        if not is_edge:
-            chars[start:end] = [" "] + [""] * (end - start - 1)
     # 記号や日本語の端は、``{name}.apk`` のように語の途中にも現れる。空白を残して文字だけを
     # 消し、語の区切りを増やしも減らしもしない。
     for mask, is_edge in found:
         start, end = mask["span"]["start"], mask["span"]["end"]
         if is_edge:
             chars[start:end] = [c if c.isspace() else "" for c in chars[start:end]]
+        else:
+            chars[start:end] = [" "] + [""] * (end - start - 1)
     english_portion = "".join(chars).strip()
 
     if len(english_portion) < _RESIDUE_MIN_LENGTH:
