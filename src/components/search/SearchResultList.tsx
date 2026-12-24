@@ -124,7 +124,7 @@ export function SearchResultList({
       {flatResults.length > 0 && (
         <>
           <div
-            className="px-4 pt-3 pb-1 text-xs text-slate-400 sm:px-6"
+            className="px-4 pt-3 pb-1 text-xs text-slate-500 sm:px-6"
             aria-live="polite"
             aria-atomic="true"
           >
@@ -187,8 +187,8 @@ export function SearchResultList({
                       onMouseEnter={() => setSelectedIndex(flatIndex)}
                       onClick={() => onNavigate(`/docs/${heading.slug}#${heading.headingSlug}`)}
                     >
-                      <span className="shrink-0 text-xs text-slate-400">{heading.parentTitle}</span>
-                      <span className="shrink-0 text-xs text-slate-300">#</span>
+                      <span className="shrink-0 text-xs text-slate-600">{heading.parentTitle}</span>
+                      <span className="shrink-0 text-xs text-slate-600">#</span>
                       <span className="min-w-0 truncate text-sm font-semibold text-slate-700">
                         {highlightText(heading.title, heading.terms)}
                       </span>
