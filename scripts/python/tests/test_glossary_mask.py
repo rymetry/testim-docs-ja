@@ -74,6 +74,13 @@ class TestMaskSegmentText:
             {"source": "glossary", "entry": "Visual Editor", "span": {"start": 0, "end": 13}},
         ]
 
+    def test_unicode_case_folding_adds_no_match_and_moves_no_span(self):
+        out = mask_segment_text("Teſtim ß TESTIM")
+        assert out["maskedText"] == "Teſtim ß __GLOSSARY__"
+        assert out["masks"] == [
+            {"source": "glossary", "entry": "Testim", "span": {"start": 9, "end": 15}},
+        ]
+
     def test_equal_length_tie_preserves_insertion_order(self):
         """同長タイが insertion order を保持することを保証する (codex Round 4 指摘)。
 
