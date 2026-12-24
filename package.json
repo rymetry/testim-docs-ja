@@ -26,7 +26,8 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro check && astro build",
+    "build": "astro check && npm run build:site --",
+    "build:site": "astro build",
     "preview": "astro preview",
     "astro": "astro",
     "check": "astro check",
