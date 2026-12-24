@@ -59,6 +59,74 @@ class TestMaskSegmentText:
             glossary_masks = [m for m in out["masks"] if m["source"] == "glossary"]
             assert glossary_masks, f"expected glossary mask for {text!r}, got none"
 
+    @pytest.mark.parametrize(
+        ("text", "masked_text", "masks"),
+        [
+            pytest.param(
+                "TESTIMとtestim",
+                "__GLOSSARY__と__GLOSSARY__",
+                [("Testim", 0, 6), ("Testim", 7, 13)],
+                id="another-case",
+            ),
+            pytest.param(
+                "Visual EDITOR",
+                "__GLOSSARY__",
+                [("Visual Editor", 0, 13)],
+                id="mixed-case",
+            ),
+            pytest.param(
+                "pRo機能x",
+                "__GLOSSARY__x",
+                [("PRO機能", 0, 5)],
+                id="term-with-japanese",
+            ),
+            pytest.param(
+                "Teſtim ß TESTIM",
+                "Teſtim ß __GLOSSARY__",
+                [("Testim", 9, 15)],
+                id="spans-count-original-letters",
+            ),
+            pytest.param(
+                "ßTestimſ",
+                "ß__GLOSSARY__ſ",
+                [("Testim", 1, 7)],
+                id="non-ascii-letter-is-a-boundary",
+            ),
+            pytest.param(
+                "Teſtim Visual Editor",
+                "Teſtim __GLOSSARY__",
+                [("Visual Editor", 7, 20)],
+                id="lookalike-does-not-hide-another-term",
+            ),
+            pytest.param(
+                "QuAgGa ß",
+                "QuAgGa ß",
+                [],
+                id="text-without-terms-is-unchanged",
+            ),
+            pytest.param(
+                "iOs TESTIM.IO tEsTiM ApI",
+                "__GLOSSARY__ __GLOSSARY__ __GLOSSARY__ __GLOSSARY__",
+                [("Testim.io", 4, 13), ("Testim", 17, 23), ("API", 30, 33), ("iOS", 0, 3)],
+                id="longest-term-first",
+            ),
+            pytest.param(
+                "testim と github の連携",
+                "__GLOSSARY__ と __GLOSSARY__ の連携",
+                [("Testim", 0, 6), ("GitHub", 15, 21)],
+                id="same-length-in-glossary-order",
+            ),
+        ],
+    )
+    def test_masks_every_term_whatever_its_case(self, text, masked_text, masks):
+        assert mask_segment_text(text) == {
+            "maskedText": masked_text,
+            "masks": [
+                {"source": "glossary", "entry": entry, "span": {"start": start, "end": end}}
+                for entry, start, end in masks
+            ],
+        }
+
     def test_equal_length_tie_preserves_insertion_order(self):
         """同長タイが insertion order を保持することを保証する (codex Round 4 指摘)。
 
