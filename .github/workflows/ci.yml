@@ -146,9 +146,13 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-npm-
       - run: npm ci
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        # --with-deps の apt はフォントが主で、ミラーが遅いと CI が止まる。
+        # 日本語フォントはサイトが配信し、Chromium のライブラリは ubuntu-latest に入っている。
+        run: npx playwright install --only-shell chromium
+      - name: Build static site without type check
+        run: npm run build:site
       - name: Run production E2E tests
-        run: npm run test:e2e:build
+        run: npm run test:e2e
       - name: Upload Playwright failure artifacts
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -169,6 +173,12 @@ jobs:
         working-directory: scripts/python
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        # Python のテストと parity は画像 (約 550 MB) を使わない。
+        with: &without_images
+          sparse-checkout: |
+            /*
+            !/public/images/
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version-file: scripts/python/.python-version
@@ -184,7 +194,7 @@ jobs:
         # default addopts (6 marker exclude) を yaml 側で **明示的に重ねて指定** し
         # silent 無効化を防ぐ defense in depth。``slow`` marker は Phase 6b cutover
         # で retire 済 (align が corpus marker に合流した)。
-        run: uv run pytest -m 'not corpus and not cutover and not parity_smoke and not recall and not boundary and not real_repo' --cov=testim_parity --cov-report=term-missing --durations=30
+        run: uv run pytest -m 'not corpus and not cutover and not parity_smoke and not recall and not boundary and not real_repo' -n auto --cov=testim_parity --cov-report=term-missing --durations=30
       - name: pytest (cutover gate)
         # Phase 6b cutover required step: ``_PY_XFAIL_SLUGS`` / ``_PY_EXTRACTOR_DRIFT_SLUGS``
         # 等の exclusion frozenset が empty であることを assert する self-enforcing gate。
@@ -199,7 +209,8 @@ jobs:
         # が CI YAML に step が無く nightly のみだったため、PR 毎に block
         # できるよう required step として昇格させる。``-o addopts=`` で
         # default exclusion を override して marker を解禁する。
-        run: uv run pytest -o addopts= -m 'recall or boundary or real_repo' --tb=short --durations=30
+        # ``--dist loadfile`` は、ファイル内で cache した計算を worker 間で繰り返さないため。
+        run: uv run pytest -o addopts= -m 'recall or boundary or real_repo' -n auto --dist loadfile --tb=short --durations=30
       - name: en_source_patches schema validation
         # Phase 6b cutover round-2 review P2 対応: _en_source_patches_data.json
         # は mjs source 削除後 Python の sole source-of-truth なので、patch 編集時の
@@ -235,6 +246,7 @@ jobs:
         working-directory: scripts/python
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with: *without_images
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version-file: scripts/python/.python-version
@@ -286,6 +298,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with: *without_images
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
