@@ -22,6 +22,7 @@ class _GlossaryTerm(NamedTuple):
     term: str
     folded: str
     pattern: re.Pattern[str]
+    replacement: str
 
 
 # **挿入順を保持する** glossary cache。JS `Set` は挿入順を維持するが Python
@@ -176,6 +177,9 @@ def load_invariant_patterns(
 
 _GLOSSARY_PLACEHOLDER = "__GLOSSARY__"
 _INVARIANT_PLACEHOLDER = "__INVARIANT__"
+# ``__GLOSSARY__`` の端の ``_`` は英数字と同じ扱いになる。記号や日本語の端をそのまま
+# 置き換えると、隣の用語の ``\b`` が変わるので、この空白文字を挟み、最後に取り除く。
+_NON_WORD_EDGE = "\v"
 
 
 def _get_sorted_glossary_regexes() -> list[_GlossaryTerm]:
@@ -202,12 +206,21 @@ def _get_sorted_glossary_regexes() -> list[_GlossaryTerm]:
         # 同一セマンティクス)。Python default の Unicode 境界では CJK 文字が
         # ``\w`` 扱いになるため、``"Testimの設定"`` のように英語 term が JA 文字
         # と接する境界で ``\b`` が発火せず、mjs と結果が divergence する。
-        pattern = rf"\b{escaped}\b"
-        # 端が記号や日本語だと、``\b`` は隣が英数字か ``_`` のときしか成立しない。
-        if not re.fullmatch(r"\w(?:.*\w)?", term, re.ASCII):
-            pattern += rf"|(?<!\w){escaped}(?!\w)"
-        regex = re.compile(pattern, re.IGNORECASE | re.ASCII)
-        compiled.append(_GlossaryTerm(term=term, folded=term.casefold(), pattern=regex))
+        # 端が記号や日本語だと、``\b`` は隣が英数字か ``_`` のときしか成立しないので付けない。
+        starts_as_word = re.match(r"\w", term, re.ASCII) is not None
+        ends_as_word = re.search(r"\w\Z", term, re.ASCII) is not None
+        head = r"\b" if starts_as_word else ""
+        tail = r"\b" if ends_as_word else ""
+        compiled.append(
+            _GlossaryTerm(
+                term=term,
+                folded=term.casefold(),
+                pattern=re.compile(f"{head}{escaped}{tail}", re.IGNORECASE | re.ASCII),
+                replacement=("" if starts_as_word else _NON_WORD_EDGE)
+                + _GLOSSARY_PLACEHOLDER
+                + ("" if ends_as_word else _NON_WORD_EDGE),
+            )
+        )
     _sorted_glossary_regexes_cache = compiled
     return compiled
 
@@ -226,13 +239,13 @@ def mask_segment_text(text: str) -> dict[str, Any]:
     masks: list[dict[str, Any]] = []
 
     masked = text
-    # ``__GLOSSARY__`` の中には ``\b`` の境界も記号や日本語もなく、これを含む用語もないので、
-    # 置き換えで新しい一致は生まれない。用語を含むかどうかは元の文だけで判定できる。
+    # 置き換えても残りの文の ``\b`` は変わらず、``__GLOSSARY__`` を含む用語もないので、
+    # 新しい一致は生まれない。用語を含むかどうかは元の文だけで判定できる。
     folded = text.casefold()
     # ``_get_sorted_glossary_regexes()`` は sort + compile を session 1 回に
     # amortize する cache。同順序・同 flag の組が返るため観測出力は変わらない
     # (PR #386 round 3 の python-fast 高速化)。
-    for term, folded_term, pattern in _get_sorted_glossary_regexes():
+    for term, folded_term, pattern, replacement in _get_sorted_glossary_regexes():
         if folded_term not in folded:
             continue
         for match in pattern.finditer(masked):
@@ -243,7 +256,7 @@ def mask_segment_text(text: str) -> dict[str, Any]:
                     "span": {"start": match.start(), "end": match.end()},
                 }
             )
-        masked = pattern.sub(_GLOSSARY_PLACEHOLDER, masked)
+        masked = pattern.sub(replacement, masked)
 
     for entry in patterns:
         regex: re.Pattern[str] = entry["regex"]
@@ -259,7 +272,7 @@ def mask_segment_text(text: str) -> dict[str, Any]:
             )
         masked = regex.sub(_INVARIANT_PLACEHOLDER, masked)
 
-    return {"maskedText": masked, "masks": masks}
+    return {"maskedText": masked.replace(_NON_WORD_EDGE, ""), "masks": masks}
 
 
 _RESIDUE_MIN_WORDS = 3

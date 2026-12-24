@@ -173,6 +173,7 @@ class TestMaskSegmentText:
             ),
             pytest.param("foo/help", "foo__GLOSSARY__", "/help", id="letter-before-symbol"),
             pytest.param("Run config.x", "__GLOSSARY__x", "Run config.", id="letter-after-symbol"),
+            pytest.param("xテスト構成2", "x__GLOSSARY__2", "テスト構成", id="between-ascii"),
             pytest.param(
                 "Filter (Where) を開く",
                 "__GLOSSARY__ を開く",
@@ -185,6 +186,15 @@ class TestMaskSegmentText:
         out = mask_segment_text(text)
         assert out["maskedText"] == masked_text
         assert [m.get("entry") for m in out["masks"]] == [entry]
+
+    def test_masks_adjacent_terms(self):
+        out = mask_segment_text("/help Testim/help")
+        assert out["maskedText"] == "__GLOSSARY__ __GLOSSARY____GLOSSARY__"
+        assert [m.get("entry") for m in out["masks"]] == ["Testim", "/help", "/help"]
+
+    def test_masks_cli_flag_next_to_term(self):
+        out = mask_segment_text("--headless-mode/help")
+        assert out["maskedText"] == "__INVARIANT____GLOSSARY__"
 
     @pytest.mark.parametrize(
         "text",
@@ -234,6 +244,8 @@ class TestClassifySegment:
             "expires (max-age) と run config. を設定します。",
             "Jiraテスト構成、Xrayテスト構成、Oktaテスト構成",
             "テスト構成Ctrl+S、テスト構成Ctrl+P、テスト構成Ctrl+C",
+            "Jiraテスト構成/generate、Xrayテスト構成/generate、Oktaテスト構成/generate",
+            "Body (JSON)Jira、Body (JSON)Xray、Body (JSON)Okta",
         ],
     )
     def test_terms_with_symbols_or_japanese_are_not_untranslated(self, text):
