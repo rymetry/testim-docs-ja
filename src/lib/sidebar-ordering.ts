@@ -1,6 +1,5 @@
 export type SidebarOrdering = {
   categoryIndexByLabel: ReadonlyMap<string, number>;
-  /** 英語サイトのセクション名から日本語のカテゴリ名を引く。 */
   categoryLabelBySection: ReadonlyMap<string, string>;
   itemIndexBySlug: ReadonlyMap<string, number>;
 };

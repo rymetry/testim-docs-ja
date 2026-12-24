@@ -218,7 +218,6 @@ class TestDiffSidebar:
     def test_sidebar_headings_without_a_page_are_not_external_links(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """MadCap はリンクのない見出しを ``___`` という path で出力する。"""
         heading = {
             "section": "Overview",
             "title": "More",

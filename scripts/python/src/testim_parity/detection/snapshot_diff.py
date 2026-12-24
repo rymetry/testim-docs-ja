@@ -255,10 +255,6 @@ def _build_source_url_index(*, section: str | None) -> dict[str, str]:
 
 
 def _external_links(snapshot: Mapping[str, Any]) -> set[tuple[str, str, str]]:
-    """Testim のドキュメントの外を指すリンクを ``(section, title, url)`` で返す。
-
-    MadCap はリンクのない見出しも ``slug`` なしで出力する。その URL は ``baseUrl`` の下になる。
-    """
     docs_root = f"{snapshot.get('baseUrl')}/"
     return {
         (section["title"], page["title"], page["url"])

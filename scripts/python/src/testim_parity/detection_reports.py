@@ -779,7 +779,6 @@ def _format_snapshot_entry(entry: Mapping[str, Any]) -> str:
 
 
 def _code_span(text: str) -> str:
-    """上流の自由文を 1 行の code span にする。内容で span を閉じさせない。"""
     return f"`{' '.join(text.replace('`', "'").split())}`"
 
 
@@ -1337,7 +1336,6 @@ def build_actionable_report(
     sidebar = snapshot.get("sidebar") or {}
     added_external_links = sidebar.get("addedExternalLinks") or []
     removed_external_links = sidebar.get("removedExternalLinks") or []
-    # サイドバーだけに現れるページの増減は、parity の page coverage が報告する。
     snapshot_actionable_count = (
         len(snapshot_changes) + len(added_external_links) + len(removed_external_links)
     )

@@ -131,7 +131,6 @@ const policyLink = {
   nextPage: '/docs/overview/testim-overview/enhanced-mode-mobile',
 };
 
-/** 外部サイトへ接続しない。favicon の要求は route を通らないので、ページの側で止める。 */
 async function stubPolicySite(page: Page) {
   await page.context().route(`${policyLink.url}**`, (route) =>
     route.fulfill({

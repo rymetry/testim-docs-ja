@@ -8,18 +8,11 @@ export type SidebarSnapshot = {
   sections: { title: string; pages: SnapshotEntry[] }[];
 };
 
-/**
- * 英語サイトのサイドバーにある外部リンクを、日本語のサイドバーの同じ位置に加える。
- *
- * 直前のページに翻訳がなければ、翻訳のある手前のページの後に置く。
- * 対応する日本語のカテゴリがなければ、リンクが黙って消えないよう例外にする。
- */
 export function addExternalLinks(
   sections: NavSection[],
   snapshot: SidebarSnapshot,
   ordering: SidebarOrdering
 ): NavSection[] {
-  // MadCap はリンクのない見出しも slug なしで出力する。その URL は baseUrl の下になる。
   const isExternalLink = ({ slug, url }: SnapshotEntry) =>
     slug === null && /^https?:\/\//.test(url) && !url.startsWith(`${snapshot.baseUrl}/`);
   const categoryIndex = (label: string) => ordering.categoryIndexByLabel.get(label) ?? Infinity;
