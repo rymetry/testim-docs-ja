@@ -229,6 +229,27 @@ def test_align_segment_shifted_cross_section():
     assert "segment-shifted" in types
 
 
+def test_align_heading_number_is_compared_when_the_body_is_shifted():
+    en = [
+        _seg("heading", sectionPath="A", textNorm="step 4"),
+        _seg("paragraph", textNorm="alpha", tokensInvariant=["tok-a1", "tok-a2"]),
+        _seg("heading", sectionPath="B", textNorm="B"),
+        _seg("paragraph", textNorm="beta", tokensInvariant=["tok-b1", "tok-b2"]),
+    ]
+    ja = [
+        _seg("heading", sectionPath="A", textNorm="ステップ 5"),
+        _seg("paragraph", textNorm="ベータ", tokensInvariant=["tok-b1", "tok-b2"]),
+        _seg("heading", sectionPath="B", textNorm="B"),
+        _seg("paragraph", textNorm="アルファ", tokensInvariant=["tok-a1", "tok-a2"]),
+    ]
+    diffs = align_segments(en, ja, slug="x")["diffs"]
+    assert [(d["type"], d["sectionPath"]) for d in diffs] == [
+        ("segment-token-gap", "A"),
+        ("segment-shifted", "A"),
+        ("segment-shifted", "B"),
+    ]
+
+
 def test_align_token_gap_emits_segment_token_gap():
     """JA に EN invariant token が欠けていれば segment-token-gap を emit する。"""
     en = [

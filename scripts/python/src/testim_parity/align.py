@@ -462,6 +462,16 @@ def _missing_numbers(en_seg: Any, ja_seg: Any) -> list[str]:
     return list(en_numbers - number_counts(_get_attr(ja_seg, "textNorm") or ""))
 
 
+def _heading_number_diffs(
+    en_section: dict[str, Any], ja_section: dict[str, Any]
+) -> list[dict[str, Any]]:
+    en_heading, ja_heading = en_section["heading"], ja_section["heading"]
+    missing = _missing_numbers(en_heading, ja_heading)
+    if not missing:
+        return []
+    return [build_diff_token_gap(en_section, en_heading, ja_heading, None, None, missing)]
+
+
 def _align_section(
     en_section: dict[str, Any],
     ja_section: dict[str, Any],
@@ -475,11 +485,6 @@ def _align_section(
     token-gap を emit する。
     """
     diffs: list[dict[str, Any]] = []
-    en_heading, ja_heading = en_section["heading"], ja_section["heading"]
-    if heading_numbers := _missing_numbers(en_heading, ja_heading):
-        diffs.append(
-            build_diff_token_gap(en_section, en_heading, ja_heading, None, None, heading_numbers)
-        )
     en_body = en_section["body"]
     ja_body = ja_section["body"]
 
@@ -628,6 +633,7 @@ def align_segments(
             structure_diffs = compare_section_structure(en_sections[i], ja_sections[i])
             diffs.extend(structure_diffs)
 
+        diffs.extend(_heading_number_diffs(en_sections[i], ja_sections[i]))
         diffs.extend(section_diffs)
 
     ambiguous = _detect_ambiguous_adjacent_tokenless_swap(en_sections, ja_sections, diffs)
