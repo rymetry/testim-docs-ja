@@ -89,7 +89,7 @@ Issue #417 / PR #432 で決定した設計。詳細な計測値は PR #432 を�
 
 Section-anchored exact diff engine。EN snapshot (HTML) と JA Markdown を canonical segment に分解し、weighted LCS で比較する。JA Markdown は `ja_render.render_ja_markdown` で HTML にレンダリングし、EN と同じ `segments_en.extract_segments_from_html` で抽出する。
 
-**segment kind**: `paragraph` / `ordered-list` / `unordered-list` / `callout-body` / `table` / `details-summary` の 6 種 (凍結)。
+**structure comparator の block kind**: `paragraph` / `ordered-list` / `unordered-list` / `callout-body` / `table` / `details-summary` の 6 種 (凍結)。
 
 **issue type (5+1)**:
 
