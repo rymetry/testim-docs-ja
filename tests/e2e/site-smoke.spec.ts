@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
 
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 import astroConfig from '../../astro.config.mjs';
+import { SITE } from '../../src/lib/site';
 
 type RuntimeIssue = { message: string; url?: string };
 
@@ -161,6 +162,63 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
 }
 
+/** WCAG AA の下限。`large` は 24px 以上か、太字で 18.66px 以上の文字。 */
+const minimumContrast = { text: 4.5, large: 3, icon: 3 };
+
+/** WCAG 2 のコントラスト比を確かめる。背景は、祖先から要素自身までの塗りつぶしを重ねた色。 */
+async function expectReadable(
+  locator: Locator,
+  kind: keyof typeof minimumContrast,
+  pseudoElement?: string
+) {
+  const contrast = await locator.evaluate(async (element, pseudo) => {
+    const transitions = document
+      .getAnimations()
+      .filter((animation) => animation instanceof CSSTransition);
+    await Promise.allSettled(transitions.map((transition) => transition.finished));
+
+    const context = document.createElement('canvas').getContext('2d', {
+      willReadFrequently: true,
+    })!;
+    const luminance = (layers: string[]) => {
+      for (const color of layers) {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+      }
+      const { data } = context.getImageData(0, 0, 1, 1);
+      const [red, green, blue] = Array.from(data.slice(0, 3), (channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+
+    const background: string[] = [];
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      background.unshift(getComputedStyle(node).backgroundColor);
+    }
+    background.unshift('white');
+    const [darker, lighter] = [
+      luminance(background),
+      luminance([...background, getComputedStyle(element, pseudo).color]),
+    ].sort((a, b) => a - b);
+    return (lighter + 0.05) / (darker + 0.05);
+  }, pseudoElement);
+  expect(contrast, `${locator} のコントラスト比`).toBeGreaterThanOrEqual(minimumContrast[kind]);
+}
+
+/** 読み込みが終わる前のクリックは効かないので、検索ダイアログが開くまで繰り返す。 */
+async function openSearch(page: Page) {
+  const searchInput = page.getByRole('combobox', { name: '検索クエリ' });
+  await expect(async () => {
+    if (!(await searchInput.isVisible())) {
+      await page.getByRole('button', { name: '検索', exact: true }).click({ timeout: 1_000 });
+    }
+    await expect(searchInput).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  return searchInput;
+}
+
 function acknowledgeExpectedDocument404(page: Page) {
   const issues = runtimeIssues.get(page) ?? [];
   const matchingIndexes = issues.flatMap((issue, index) =>
@@ -215,13 +273,95 @@ test('トップページから代表ドキュメントへ遷移できる', async
   const response = await page.goto('/');
 
   expect(response?.status()).toBe(200);
-  await expect(page).toHaveTitle(/Tricentis Testim.*\| Tricentis Testim/);
+  await expect(page).toHaveTitle(SITE.title);
+  for (const name of ['og:title', 'twitter:title']) {
+    await expect(page.locator(`meta[property="${name}"], meta[name="${name}"]`)).toHaveAttribute(
+      'content',
+      SITE.title
+    );
+  }
   await expect(
     page.getByRole('heading', { name: /Tricentis Testim.*ユーザー制作日本語翻訳ドキュメント/ })
   ).toBeVisible();
+  // フォントの読み込み中に移動すると、取り消された読み込みがエラーに数えられる。
+  await page.evaluate(() => document.fonts.ready);
   await page.getByRole('link', { name: 'ドキュメントを読む' }).click();
   await expect(page).toHaveURL(/\/docs\/overview\/testim-overview\/?$/);
+  await expect(page).toHaveTitle(`Testim 概要 | ${SITE.title}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test('トップページのカードは 3 枚で、Documentation が 2 列分の幅に広がる', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 900 });
+  await page.goto('/');
+
+  await expect(page.locator('main h2')).toHaveText([
+    'Documentation',
+    'Tricentis Service Status',
+    'GitHub Repository',
+  ]);
+  const [documentation, status, repository] = await page
+    .locator('main a:has(h2)')
+    .evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().toJSON()));
+  expect(status.top).toBe(repository.top);
+  expect(documentation.left).toBe(status.left);
+  expect(documentation.right).toBe(repository.right);
+});
+
+test('トップページのボタンとアイコンが背景と見分けられる', async ({ page }) => {
+  await page.goto('/');
+
+  const button = page.getByRole('link', { name: 'ドキュメントを読む' });
+  const buttonBackground = () =>
+    button.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const restingBackground = await buttonBackground();
+  await button.hover();
+  await expect.poll(buttonBackground).not.toBe(restingBackground);
+  await expectReadable(button, 'text');
+
+  const externalLinkIcons = page.locator('main h2 + svg');
+  await expect(externalLinkIcons).toHaveCount(2);
+  const footerIcons = page.locator('footer a[aria-label]');
+  await expect(footerIcons).toHaveCount(3);
+  for (const icon of [...(await externalLinkIcons.all()), ...(await footerIcons.all())]) {
+    await expectReadable(icon, 'icon');
+  }
+});
+
+test('ドキュメントページの目次の見出しとカテゴリ選択の矢印が背景と見分けられる', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/docs/administration/api-access');
+  await expectReadable(page.getByRole('heading', { name: '目次' }), 'text');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectReadable(page.locator('select + svg'), 'icon');
+});
+
+test('検索ダイアログの文字が背景と見分けられる', async ({ page }) => {
+  await page.goto('/docs/overview/testim-overview');
+
+  const searchInput = await openSearch(page);
+  await expectReadable(searchInput, 'text', '::placeholder');
+  await expectReadable(page.locator('svg:has(+ [role="combobox"])'), 'icon');
+  await expectReadable(page.getByRole('button', { name: 'すべて', pressed: true }), 'text');
+
+  await searchInput.fill('設定');
+  await expectReadable(page.getByText(/件の結果$|件を表示$/), 'text');
+  const headingResult = page.getByRole('option').filter({ hasText: '#' }).first();
+  await headingResult.hover();
+  await expect(headingResult).toHaveAttribute('aria-selected', 'true');
+  await expectReadable(headingResult.locator('span').first(), 'text');
+  await expectReadable(headingResult.getByText('#', { exact: true }), 'text');
+
+  const category = page
+    .getByRole('group', { name: 'カテゴリフィルター' })
+    .getByRole('button')
+    .nth(1);
+  await category.click();
+  await expect(category).toHaveAttribute('aria-pressed', 'true');
+  await expectReadable(category, 'text');
 });
 
 test('デスクトップのサイドバーからドキュメントへ遷移できる', async ({ page }) => {
@@ -353,13 +493,7 @@ test('検索中に画面を回転しても、選んだ見出しが固定ヘッ�
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/docs/advanced-editing/api-testing');
 
-  const input = page.getByRole('combobox', { name: '検索クエリ' });
-  await expect(async () => {
-    if (!(await input.isVisible())) {
-      await page.getByRole('button', { name: '検索', exact: true }).click({ timeout: 1_000 });
-    }
-    await expect(input).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+  const input = await openSearch(page);
   await page.setViewportSize({ width: 390, height: 844 });
 
   const option = page.getByRole('option', { name: /^API テスト.*パラメーターの使用$/ });
@@ -419,16 +553,14 @@ test('検索インデックスとキーボード操作が機能する', async ({
     (response) =>
       response.url().endsWith('/api/search.json') && response.request().method() === 'GET'
   );
-  await page.getByRole('button', { name: '検索' }).click();
+  await openSearch(page);
   const response = await searchResponse;
   expect(response.status()).toBe(200);
   await expect(page.getByRole('dialog', { name: 'ドキュメント検索' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'ドキュメント検索' })).toBeHidden();
 
-  await page.getByRole('button', { name: '検索' }).click();
-
-  const searchInput = page.getByRole('combobox', { name: '検索クエリ' });
+  const searchInput = await openSearch(page);
   await searchInput.fill('REST API');
   await expect(
     page.getByRole('option').filter({ hasText: 'Testim REST API' }).first()
@@ -476,7 +608,9 @@ test('404ページが期待どおり表示される', async ({ page }) => {
   const response = await page.goto('/this-page-does-not-exist');
 
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1, name: '404' })).toBeVisible();
+  const statusCode = page.getByRole('heading', { level: 1, name: '404' });
+  await expect(statusCode).toBeVisible();
+  await expectReadable(statusCode, 'large');
   await expect(
     page.getByRole('heading', { level: 2, name: 'ページが見つかりません' })
   ).toBeVisible();
