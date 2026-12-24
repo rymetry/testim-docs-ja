@@ -120,6 +120,8 @@ describe('addExternalLinks', () => {
         Overview: [
           listedPage('overview/a'),
           listedLink('Heading without a page', `${BASE_URL}/___`),
+          listedLink('Docs root', BASE_URL),
+          listedLink('Docs root with an anchor', `${BASE_URL}#top`),
           listedLink('Script', 'javascript:alert(1)'),
           listedPage('overview/b'),
         ],
@@ -127,5 +129,12 @@ describe('addExternalLinks', () => {
       }),
       overview
     );
+  });
+
+  it('keeps a link to other documentation whose address starts like the docs root', () => {
+    const url = `${BASE_URL}-mobile/`;
+    assert.deepEqual(addToSidebar([], { Overview: [listedLink('Mobile', url)] }), [
+      { label: '概要', items: [link('Mobile', url)] },
+    ]);
   });
 });

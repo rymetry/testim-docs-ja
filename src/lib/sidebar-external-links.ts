@@ -14,7 +14,9 @@ export function addExternalLinks(
   ordering: SidebarOrdering
 ): NavSection[] {
   const isExternalLink = ({ slug, url }: SnapshotEntry) =>
-    slug === null && /^https?:\/\//.test(url) && !url.startsWith(`${snapshot.baseUrl}/`);
+    slug === null &&
+    /^https?:\/\//.test(url) &&
+    !`${url.split(/[?#]/)[0]}/`.startsWith(`${snapshot.baseUrl}/`);
   const categoryIndex = (label: string) => ordering.categoryIndexByLabel.get(label) ?? Infinity;
 
   const result = sections.map(({ label, items }) => ({ label, items: [...items] }));
