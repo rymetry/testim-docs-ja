@@ -84,6 +84,12 @@ describe('日本語の検索', () => {
     ]);
   });
 
+  it('複合語の接頭辞だけが同じ項目は出さない', () => {
+    const docs = [heading('再生ボタン'), heading('実行の時間')];
+
+    assert.deepEqual(titles(docs, '再実行時間'), ['実行の時間']);
+  });
+
   it('続けて書いた複合語は、間に助詞が入った項目でも見つかる', () => {
     const docs = [heading('テスト結果の表示'), heading('データをテストに渡す'), heading('結果')];
 
@@ -143,7 +149,10 @@ describe('日本語の検索', () => {
   it('漢字 3 文字の語がどこにもなければ、含まれる 2 文字の語で見つかる', () => {
     const docs = [heading('変数の一覧'), heading('テストの再実行'), heading('テストの実行')];
 
-    assert.deepEqual(titles(docs, '変数名'), ['変数の一覧']);
+    for (const segmenter of [undefined, NO_SEGMENTER]) {
+      assert.deepEqual(titles(docs, '変数名', { segmenter }), ['変数の一覧']);
+    }
+    assert.deepEqual(titles([heading('文字の入力')], '文字数'), ['文字の入力']);
     assert.deepEqual(titles([...docs, heading('機能一覧')], '新機能'), ['機能一覧']);
     assert.deepEqual(titles(docs, '再実行'), ['テストの再実行']);
   });
@@ -226,6 +235,22 @@ describe('日本語の検索', () => {
 
     assert.deepEqual(titles(docs, 'ロール'), expected);
     assert.deepEqual(titles(docs, 'ロールの使い方'), expected);
+  });
+
+  it('カタカナ語に続く漢字の単語は、単語の途中とみなさない', () => {
+    const docs = [heading('設定ファイルの一覧'), heading('テスト設定')];
+
+    assert.deepEqual(titles(docs, '設定'), ['テスト設定', '設定ファイルの一覧']);
+  });
+
+  it('題名に検索語を含む項目を、途中の一致でも、説明文に含むだけの項目より先に出す', () => {
+    const docs = [
+      page('アプリを起動', { description: 'ログインの後にアプリを起動します' }),
+      heading('コンソールログ'),
+      heading('ログイン'),
+    ];
+
+    assert.deepEqual(titles(docs, 'ログ'), ['ログイン', 'コンソールログ', 'アプリを起動']);
   });
 
   it('「方法」だけが多く一致した項目を先に出さない', () => {
@@ -401,6 +426,26 @@ describe('英語の検索', () => {
   it('単語の先頭だけの入力と、つづりの誤りでも見つかる', () => {
     assert.deepEqual(titles(docs, 'jenk'), ['Jenkins 統合']);
     assert.deepEqual(titles(docs, 'jenkns'), ['Jenkins 統合']);
+    assert.deepEqual(titles([heading('Playwright')], 'Playwirght'), ['Playwright']);
+  });
+
+  it('つづりの近い別の単語より、入力したとおりの単語を含む項目を先に出す', () => {
+    const docs = [
+      heading('Use AI for Testim'),
+      heading('AI in Testim'),
+      heading('API テスト', { keywords: ['API', 'HTTP'] }),
+    ];
+
+    assert.equal(titles(docs, 'API test')[0], 'API テスト');
+  });
+
+  it('入力の途中の単語も、一致した単語の数に入れる', () => {
+    const docs = [
+      heading('Grid'),
+      page('テストの並列実行', { description: 'Selenium Grid で Parallel に実行します' }),
+    ];
+
+    assert.deepEqual(titles(docs, 'grid paral'), ['テストの並列実行', 'Grid']);
   });
 
   it('大文字と小文字が違っても、検索語と同じ題名の項目を先頭に出す', () => {
@@ -482,6 +527,14 @@ describe('Intl.Segmenter がないブラウザ', () => {
     assert.deepEqual(titles(docs, 'REST API', { segmenter: NO_SEGMENTER }), [
       'Testim REST API',
       'REST client',
+    ]);
+  });
+
+  it('複合語は分けずに、そのまま含む項目を出す', () => {
+    const docs = [heading('テストデータファイルの管理'), heading('テストのファイル')];
+
+    assert.deepEqual(titles(docs, 'テストデータファイル', { segmenter: NO_SEGMENTER }), [
+      'テストデータファイルの管理',
     ]);
   });
 
@@ -582,11 +635,15 @@ describe('一致した語の強調', () => {
     assert.equal(highlight('実行後に行を数える', '行'), '実行後に[行]を数える');
     assert.equal(highlight('行の実行', '行'), '[行]の実行');
     assert.equal(highlight('操作と作成', '作り方'), '操作と[作]成');
+    assert.equal(highlight('行の後に実行', '行 '), '[行]の後に実行');
+    assert.equal(highlight('実行の詳細', '行の詳細'), '実行の[詳細]');
+    assert.equal(highlight('MySQL の検証', 'SQL の検証'), 'MySQL の[検証]');
   });
 
   it('英語は大文字と小文字を区別せず、単語ごとに強調する', () => {
     assert.equal(highlight('Testim REST API', 'rest api'), 'Testim [REST] [API]');
     assert.equal(highlight('Rapid API', 'api'), 'Rapid [API]');
+    assert.equal(highlight('AI と Airtable', 'API'), '[AI] と Airtable');
   });
 
   it('一致がなければ元の文字列を 1 つで返す', () => {

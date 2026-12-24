@@ -18,7 +18,7 @@ const STOP_WORD = /^(?:[\p{Script=Hiragana}ー]+|方法?)$/u;
 const LONG_KATAKANA_WORD = new RegExp(`^[${KATAKANA}]{5,}$`, 'u');
 /** 漢字 1 文字と、その送り仮名。 */
 const SINGLE_KANJI = /^\p{Script=Han}\p{Script=Hiragana}?$/u;
-const KANJI_ONLY = /^\p{Script=Han}+$/u;
+const THREE_KANJI = /^\p{Script=Han}{3}$/u;
 const COMPOUND = new RegExp(`^(?:[${KATAKANA}]{6,}|\\p{Script=Han}{4,})$`, 'u');
 /** 空白と記号で区切ったまとまり。 */
 const CHUNK = new RegExp(`[^${SEPARATORS}]+`, 'gu');
@@ -75,19 +75,23 @@ function toPattern(text: string): string {
   return patterns.join(`[${SEPARATORS}]*`);
 }
 
-/** 単語の途中からの一致を除くために、単語の前に置く正規表現を作る。漢字 2 文字以上の語とひらがなの語は、途中からでも一致させる。 */
-function toWordStart(word: string): string {
-  if (SINGLE_KANJI.test(word)) return '(^|\\P{Script=Han})';
-  if (STARTS_WITH_KATAKANA.test(word)) return `(^|[^${KATAKANA}])`;
-  return JAPANESE.test(word) ? '' : `(^|[${SEPARATORS}${JAPANESE_LETTERS}])`;
+/**
+ * text をそのまま含む箇所に一致する正規表現を作る。
+ * 「行」が「実行」に、「API」が「Rapid」に一致しないように、漢字 1 文字の語と英数字の単語で始まる text は、単語の途中から一致させない。
+ */
+function toPhrasePattern(text: string, flags: string): RegExp {
+  const [firstWord = ''] = text.match(WORD) ?? [];
+  const wordStart = SINGLE_KANJI.test(firstWord)
+    ? '(^|\\P{Script=Han})'
+    : `(^|[${SEPARATORS}${JAPANESE_LETTERS}])`;
+  const canStartMidWord = JAPANESE.test(firstWord) && !SINGLE_KANJI.test(firstWord);
+  return new RegExp(`${canStartMidWord ? '' : wordStart}${toPattern(text)}`, flags);
 }
 
 /** 検索語と同じ題名は 0、題名に含むか同じキーワードがあれば 1、説明文かキーワードに含めば 2、その他は 3。 */
 function createPhraseRank(query: string): (doc: SearchDocument) => number {
-  const pattern = toPattern(query);
-  const equal = new RegExp(`^[${SEPARATORS}]*${pattern}[${SEPARATORS}]*$`, 'iu');
-  const [firstWord = ''] = query.match(WORD) ?? [];
-  const included = new RegExp(`${toWordStart(firstWord)}${pattern}`, 'iu');
+  const equal = new RegExp(`^[${SEPARATORS}]*${toPattern(query)}[${SEPARATORS}]*$`, 'iu');
+  const included = toPhrasePattern(query, 'iu');
 
   return ({ title, description, keywords }) => {
     if (equal.test(title)) return 0;
@@ -109,18 +113,15 @@ function mergeMatches(matchesOfWords: Matches[]): Matches {
   return merged;
 }
 
-/** 「行」が「実行」に一致しないように、漢字 1 文字の語だけは単語の先頭からの一致に限る。 */
-function toJapaneseWordPattern(word: string, flags: string): RegExp {
-  return new RegExp(`${SINGLE_KANJI.test(word) ? toWordStart(word) : ''}${toPattern(word)}`, flags);
-}
-
 /** 多くの項目に現れる単語ほど点を低くし、短い文字列の一致ほど点を高くする。 */
 function matchJapaneseWord(word: string, docs: SearchDocument[]): Matches {
-  const pattern = toJapaneseWordPattern(word, 'u');
-  const startPattern = new RegExp(`${toWordStart(word)}${toPattern(word)}`, 'u');
+  const pattern = toPhrasePattern(word, 'u');
+  const wordStartPattern = STARTS_WITH_KATAKANA.test(word)
+    ? new RegExp(`(^|[^${KATAKANA}])${toPattern(word)}`, 'u')
+    : pattern;
   const scoreText = (text: string) => {
     if (!pattern.test(text)) return 0;
-    return (0.5 + word.length / text.length) * (startPattern.test(text) ? 1 : MID_WORD_WEIGHT);
+    return (0.5 + word.length / text.length) * (wordStartPattern.test(text) ? 1 : MID_WORD_WEIGHT);
   };
 
   const scores = docs
@@ -144,7 +145,7 @@ export function createSearchEngine(
   segmenter: WordSegmenter | null = defaultSegmenter
 ): SearchEngine {
   const miniSearch = new MiniSearch<IndexedSearchDocument>({
-    fields: ['title', 'description', 'keywords'],
+    fields: Object.keys(BOOST),
     tokenize: (text) =>
       (text.match(WORD) ?? []).filter(
         (word) => !JAPANESE.test(word) || STARTS_WITH_KATAKANA.test(word)
@@ -152,24 +153,29 @@ export function createSearchEngine(
   });
   miniSearch.addAll(docs.map((doc) => ({ ...doc, keywords: doc.keywords.join(' ') })));
 
-  /** 単語の先頭か、つづりの近い単語に一致した項目を返す。 */
+  /** 単語の先頭か、つづりの近い単語に一致した項目を返す。つづりが近いだけの単語は、一致した単語の数に入れない。 */
   const matchIndexedWord = (word: string): Matches =>
     new Map(
-      miniSearch
-        .search(word, { prefix: true, fuzzy: 0.2, boost: BOOST })
-        .map(({ id, score, terms }) => [id, { wordCount: 1, score, terms }])
+      miniSearch.search(word, { prefix: true, fuzzy: 0.2, boost: BOOST }).map((result) => {
+        const isExact = result.terms.some((term) => term.startsWith(word.toLowerCase()));
+        return [
+          result.id,
+          { wordCount: isExact ? 1 : 0, score: result.score, terms: result.terms },
+        ];
+      })
     );
 
-  /** どこにもない単語は、カタカナ語ならつづりの近い単語、「変数名」なら「変数」、「作る」なら「作」で始まる単語で探す。 */
+  /** どこにもない単語は、カタカナ語ならつづりの近い単語、漢字 3 文字の「変数名」なら「変数」と「数名」、「作る」なら「作」で始まる単語で探す。 */
   const matchWord = (word: string): Matches => {
     if (!JAPANESE.test(word)) return matchIndexedWord(word);
     const matches = matchJapaneseWord(word, docs);
     if (matches.size > 0) return matches;
     if (LONG_KATAKANA_WORD.test(word)) return matchIndexedWord(word);
-    const [stem] = KANJI_ONLY.test(word)
-      ? splitCompound(word, segmenter)
-      : (word.match(/^\p{Script=Han}/u) ?? []);
-    return stem ? matchJapaneseWord(stem, docs) : matches;
+
+    const stems = THREE_KANJI.test(word)
+      ? [word.slice(0, 2), word.slice(1)]
+      : (word.match(/^\p{Script=Han}(?=\p{Script=Hiragana})/u) ?? []);
+    return mergeMatches(stems.map((stem) => matchJapaneseWord(stem, docs)));
   };
 
   const search: SearchEngine['search'] = (query, category) => {
@@ -207,7 +213,7 @@ export function splitByMatch(text: string, terms: string[]): { text: string; isM
     if (terms.includes(word[0].toLowerCase())) mark(word);
   }
   for (const term of terms.filter((term) => JAPANESE.test(term))) {
-    for (const match of text.matchAll(toJapaneseWordPattern(term, 'giu'))) mark(match);
+    for (const match of text.matchAll(toPhrasePattern(term, 'giu'))) mark(match);
   }
 
   const parts: { text: string; isMatch: boolean }[] = [];
