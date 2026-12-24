@@ -12,6 +12,8 @@ const LIST_PATH = path.join(ROOT, 'docs/SIDEBAR_URLS.md');
 const SECTION_START = /(?=^##\s)/m;
 const PAGE_LINE = /^-\s+\S+\s+https:\/\/\S+\/content\/(\S+?)(?:\/index)?\.htm\s*$/;
 const STRING_LITERAL = /"(?:[^"\\\n]|\\.)*"/g;
+const POLICY_LINK = 'https://security.tricentis.com/';
+const PAGE_BEFORE_POLICY_LINK = 'overview/testim-overview/use-ai-in-with-testim';
 const CREDENTIALS = { user: 'reviewer', pass: 'secret' };
 
 function deployOutsideRepository(t) {
@@ -72,6 +74,12 @@ function listedSections(list) {
     .filter((slugs) => slugs.length > 0);
 }
 
+function expectedSidebar(list) {
+  return listedSections(list).map((slugs) =>
+    slugs.flatMap((slug) => (slug === PAGE_BEFORE_POLICY_LINK ? [slug, POLICY_LINK] : [slug]))
+  );
+}
+
 async function loadSidebarReader(deployedDir) {
   const entry = await import(pathToFileURL(path.join(deployedDir, 'dist/server/entry.mjs')).href);
   return async (pathname, status = 200) => {
@@ -89,16 +97,17 @@ async function loadSidebarReader(deployedDir) {
       .split('<section')
       .slice(1)
       .map((section) =>
-        [...section.matchAll(/href="\/docs\/([^"]+)"/g)].map(([, linked]) => linked)
+        [...section.matchAll(/href="(?:\/docs\/)?([^"]+)"/g)].map(([, linked]) => linked)
       );
   };
 }
 
 it('orders the review site sidebar as docs/SIDEBAR_URLS.md does on every page', async (t) => {
   const readSidebar = await loadSidebarReader(deployOutsideRepository(t));
-  const expected = listedSections(fs.readFileSync(LIST_PATH, 'utf8'));
+  const list = fs.readFileSync(LIST_PATH, 'utf8');
+  const expected = expectedSidebar(list);
 
-  for (const slug of expected.flat()) {
+  for (const slug of listedSections(list).flat()) {
     assert.deepEqual(await readSidebar(`/docs/${slug}`), expected, slug);
   }
   assert.deepEqual(await readSidebar('/no-such-page', 404), expected);
@@ -108,8 +117,8 @@ it('reorders the review site sidebar when the list changes', async (t) => {
   const deployedDir = deployOutsideRepository(t);
   const list = fs.readFileSync(LIST_PATH, 'utf8');
   const reordered = moveIntegrationsUpAndReverseItsPages(list);
-  const expected = listedSections(reordered);
-  assert.notDeepEqual(expected, listedSections(list));
+  const expected = expectedSidebar(reordered);
+  assert.notDeepEqual(expected, expectedSidebar(list));
   replaceEmbeddedList(deployedDir, list, reordered);
 
   const readSidebar = await loadSidebarReader(deployedDir);

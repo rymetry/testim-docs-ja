@@ -124,6 +124,23 @@ async function createRedirectResolver(request: APIRequestContext) {
   };
 }
 
+const policyLink = {
+  title: 'Tricentis AI policies',
+  url: 'https://security.tricentis.com/',
+  previousPage: '/docs/overview/testim-overview/use-ai-in-with-testim',
+  nextPage: '/docs/overview/testim-overview/enhanced-mode-mobile',
+};
+
+/** 外部サイトへ接続しない。favicon の要求は route を通らないので、ページの側で止める。 */
+async function stubPolicySite(page: Page) {
+  await page.context().route(`${policyLink.url}**`, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<title>stub</title><link rel="icon" href="data:,">',
+    })
+  );
+}
+
 async function expectNoHorizontalOverflow(page: Page) {
   const dimensions = await page.evaluate(() => ({
     clientWidth: document.documentElement.clientWidth,
@@ -204,6 +221,32 @@ test('デスクトップのサイドバーからドキュメントへ遷移で�
   await navigation.getByRole('link', { name: 'Web とモバイルテスト', exact: true }).click();
   await expect(page).toHaveURL(/\/docs\/overview\/testim-overview\/testim-automate\/?$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Web とモバイルテスト' })).toBeVisible();
+});
+
+test('デスクトップのサイドバーの外部リンクが英語サイトと同じ位置にあり、新しいタブで開く', async ({
+  page,
+}) => {
+  await stubPolicySite(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/docs/overview/testim-overview');
+
+  const navigation = page.getByRole('navigation', { name: 'ドキュメントナビゲーション' });
+  const destinations = await navigation
+    .getByRole('link')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+  const index = destinations.indexOf(policyLink.url);
+  expect(destinations.slice(index - 1, index + 2)).toEqual([
+    policyLink.previousPage,
+    policyLink.url,
+    policyLink.nextPage,
+  ]);
+
+  const opened = page.waitForEvent('popup');
+  await navigation
+    .getByRole('link', { name: `${policyLink.title} （外部サイト）`, exact: true })
+    .click();
+  await expect(await opened).toHaveURL(policyLink.url);
+  await expect(page).toHaveURL(/\/docs\/overview\/testim-overview\/?$/);
 });
 
 test('APIドキュメントのMarkdown拡張と主要画像が本番ビルドで描画される', async ({ page }) => {
@@ -391,6 +434,26 @@ test('モバイルのカテゴリナビゲーションからドキュメント�
   await navigation.selectOption('/docs/administration/api-access');
   await expect(page).toHaveURL(/\/docs\/administration\/api-access\/?$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Testim REST API' })).toBeVisible();
+});
+
+test('モバイルのカテゴリナビゲーションから外部サイトを開ける', async ({ page }) => {
+  await stubPolicySite(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/docs/overview/testim-overview');
+
+  const navigation = page.getByRole('combobox', { name: 'カテゴリナビゲーション' });
+  const destinations = await navigation
+    .locator('optgroup[label="概要"] > option')
+    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+  const index = destinations.indexOf(policyLink.url);
+  expect(destinations.slice(index - 1, index + 2)).toEqual([
+    policyLink.previousPage,
+    policyLink.url,
+    policyLink.nextPage,
+  ]);
+
+  await navigation.selectOption({ label: `${policyLink.title}（外部サイト）` });
+  await expect(page).toHaveURL(policyLink.url);
 });
 
 test('404ページが期待どおり表示される', async ({ page }) => {

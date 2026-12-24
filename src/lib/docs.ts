@@ -1,8 +1,10 @@
-import type { NavItem } from '../types/navigation';
+import type { NavPage, NavSection } from '../types/navigation';
 import type { CollectionEntry } from 'astro:content';
 import { getCollection } from 'astro:content';
 // SSR の関数には docs/ が含まれないため、実行時に読まずビルド時に埋め込む。
 import sidebarMarkdown from '../../docs/SIDEBAR_URLS.md?raw';
+import sidebarSnapshot from '../../snapshots/en/sidebar.json';
+import { addExternalLinks } from './sidebar-external-links';
 import { FALLBACK_CATEGORY_ORDER, parseSidebarOrdering } from './sidebar-ordering';
 
 export type DocEntry = CollectionEntry<'docs'>;
@@ -28,18 +30,13 @@ export async function getDocs(): Promise<DocEntry[]> {
   return docs.sort((a, b) => a.data.order - b.data.order);
 }
 
-export function buildNavigation(docs: DocEntry[]): NavItem[] {
+export function buildNavigation(docs: DocEntry[]): NavSection[] {
   const groups = new Map<
     string,
     {
       label: string;
       order: number;
-      items: {
-        title: string;
-        slug: string;
-        description: string;
-        order: number;
-      }[];
+      items: (NavPage & { order: number })[];
     }
   >();
 
@@ -50,6 +47,7 @@ export function buildNavigation(docs: DocEntry[]): NavItem[] {
     const sidebarItemIndex = SIDEBAR_ORDERING.itemIndexBySlug.get(urlSlug);
 
     const item = {
+      kind: 'page' as const,
       title: doc.data.title,
       slug: urlSlug,
       description: doc.data.description,
@@ -69,10 +67,12 @@ export function buildNavigation(docs: DocEntry[]): NavItem[] {
     }
   });
 
-  return Array.from(groups.values())
+  const sections = Array.from(groups.values())
     .sort((a, b) => a.order - b.order)
     .map((section) => ({
       label: section.label,
       items: section.items.sort((a, b) => a.order - b.order),
     }));
+
+  return addExternalLinks(sections, sidebarSnapshot, SIDEBAR_ORDERING);
 }
