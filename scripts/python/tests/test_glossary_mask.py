@@ -200,6 +200,10 @@ class TestMaskSegmentText:
         out = mask_segment_text("--headless-mode/help")
         assert out["maskedText"] == "__INVARIANT__"
 
+    def test_records_overlapping_patterns_once(self):
+        out = mask_segment_text("--list-mobile-apps を指定")
+        assert [m.get("pattern") for m in out["masks"]] == ["cli-flag"]
+
     def test_masks_file_name_that_starts_with_term(self):
         out = mask_segment_text("GitHub.yml を編集")
         assert out["maskedText"] == "__INVARIANT__ を編集"
@@ -255,14 +259,18 @@ class TestClassifySegment:
             "Jiraテスト構成/generate、Xrayテスト構成/generate、Oktaテスト構成/generate",
             "Before Step (Mobile) と After Step (Mobile) と Shared Step (Mobile)",
             "config.app.yml、deploy.app.yml、release.app.yml を編集します。",
+            "{appname}.apk/{appname}.ipa/{appname}.app のいずれかを指定します。",
         ],
     )
     def test_terms_with_symbols_or_japanese_are_not_untranslated(self, text):
         assert classify_segment(text) == {"isFullyMasked": True, "residue": ""}
 
-    def test_untranslated_words_next_to_term_are_reported(self):
-        result = classify_segment("Body (JSON)-encoded requests only")
-        assert result["isFullyMasked"] is False
+    @pytest.mark.parametrize(
+        "text",
+        ["Body (JSON)-encoded requests only", "approval/Testim/rejection workflow"],
+    )
+    def test_untranslated_words_next_to_term_are_reported(self, text):
+        assert classify_segment(text)["isFullyMasked"] is False
 
 
 class TestCoverageAggregator:
