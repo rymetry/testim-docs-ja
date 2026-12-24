@@ -1,5 +1,5 @@
 ---
-title: LambdaTest Integration
+title: LambdaTest 統合
 description: >-
   Testim で LambdaTest Grid を追加し、CLI、CI、Scheduler、Test Plan、Test
   Editor から実行する方法を説明します。
@@ -25,7 +25,7 @@ LambdaTest integration では、Testim は現在 [selenium testing](https://www.
 
 **LambdaTest Grid を追加するには:**
 
-1. [グリッドの追加](/docs/integrations/grid-management#adding-a-grid) の手順に従い、**Grid Type** で **LambdaTest** を選択します。
+1. [Grid の追加](/docs/integrations/grid-management#adding-a-grid) の手順に従い、**Grid Type** で **LambdaTest** を選択します。
 2. **Next** をクリックします。
 3. 次のフィールドを入力します。
 

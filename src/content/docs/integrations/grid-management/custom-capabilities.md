@@ -1,5 +1,5 @@
 ---
-title: Custom Test Capabilities
+title: テストの Custom capabilities
 description: >-
   すべての Grid で利用できる advanced test parameter を Custom capabilities として作成、
   テストへ追加し、CLI や Scheduler で利用する方法を説明します。
@@ -75,7 +75,7 @@ command line interface (CLI) では、Custom capabilities 付きでテストを�
 この 2 つのパラメーターは同時には使用できません。
 
 :::info
-CLI を使って SauceLabs や BrowserStack Grid でケイパビリティを扱う方法の詳細は、[SauceLabs と BrowserStack 向け CLI 用テストケイパビリティ](/docs/integrations/grid-management/saucelabs-browserstack-options) を参照してください。
+CLI を使って SauceLabs や BrowserStack Grid でケイパビリティを扱う方法の詳細は、[SauceLabs と BrowserStack の CLI 用テスト capabilities](/docs/integrations/grid-management/saucelabs-browserstack-options) を参照してください。
 :::
 
 ## Custom capabilities を使ってテストを schedule する

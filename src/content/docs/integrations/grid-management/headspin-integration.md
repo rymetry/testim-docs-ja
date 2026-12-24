@@ -1,5 +1,5 @@
 ---
-title: HeadSpin Integration
+title: HeadSpin 統合
 description: >-
   Testim で HeadSpin Grid を追加し、HeadSpin API Token を取得して設定する方法を説明します。
 category: 統合
@@ -20,7 +20,7 @@ keywords:
 
 **HeadSpin Grid を追加するには:**
 
-1. [グリッドの追加](/docs/integrations/grid-management#adding-a-grid) の手順に従い、**Grid Type** で **Testim HeadSpin Mobile** を選択します。
+1. [Grid の追加](/docs/integrations/grid-management#adding-a-grid) の手順に従い、**Grid Type** で **Testim HeadSpin Mobile** を選択します。
 2. **Next** をクリックします。
 3. 次のフィールドを入力します。
 

@@ -1,5 +1,5 @@
 ---
-title: Test capabilities for SauceLabs & BrowserStack in CLI
+title: SauceLabs と BrowserStack の CLI 用テスト capabilities
 description: >-
   SauceLabs と BrowserStack の Grid で JSON file を使って capability を CLI
   から渡す方法と、mobile 実行時の override rule を説明します。
@@ -40,7 +40,7 @@ capabilities は次のような用途に利用できます。
 - `build` と `project` オプションによるテスト結果マッピングのカスタマイズ
 - リセット戦略の制御
 
-## Override rules for a capability (mobile)
+## capability の上書きルール（モバイル） {#override-rules-for-a-capability-mobile}
 
 JSON capabilities ファイルの設定は、次の設定を上書きします。
 
