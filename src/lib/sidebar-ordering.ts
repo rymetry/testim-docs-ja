@@ -1,6 +1,6 @@
 export type SidebarOrdering = {
   categoryIndexByLabel: ReadonlyMap<string, number>;
-  categoryLabelBySection: ReadonlyMap<string, string>;
+  categoryLabelByEnglishSection: ReadonlyMap<string, string>;
   itemIndexBySlug: ReadonlyMap<string, number>;
 };
 
@@ -48,7 +48,7 @@ export function parseSidebarOrdering(text: string): SidebarOrdering {
     /^-\s+(?:✅🔍|✅|⏳)\s+(https:\/\/docs\.tricentis\.com\/testim\/content\/[^\s]+\.htm)\s*$/;
 
   const categoryIndexByLabel = new Map<string, number>();
-  const categoryLabelBySection = new Map<string, string>();
+  const categoryLabelByEnglishSection = new Map<string, string>();
   const itemIndexBySlug = new Map<string, number>();
   let currentCategory: string | null = null;
   let globalItemIndex = 0;
@@ -70,7 +70,7 @@ export function parseSidebarOrdering(text: string): SidebarOrdering {
       const label = extractJapaneseLabel(rawLabel);
       currentCategory = label === 'Home' ? null : label;
       if (currentCategory) {
-        categoryLabelBySection.set(extractEnglishTitle(rawLabel), currentCategory);
+        categoryLabelByEnglishSection.set(extractEnglishTitle(rawLabel), currentCategory);
         if (!categoryIndexByLabel.has(currentCategory)) {
           categoryIndexByLabel.set(currentCategory, categoryIndexByLabel.size);
         }
@@ -101,5 +101,5 @@ export function parseSidebarOrdering(text: string): SidebarOrdering {
     throw new Error('[docs] parseSidebarOrdering: no pages found in SIDEBAR_URLS.md');
   }
 
-  return { categoryIndexByLabel, categoryLabelBySection, itemIndexBySlug };
+  return { categoryIndexByLabel, categoryLabelByEnglishSection, itemIndexBySlug };
 }

@@ -24,7 +24,7 @@ export function addExternalLinks(
   for (const { title, pages } of snapshot.sections) {
     if (!pages.some(isExternalLink)) continue;
 
-    const label = ordering.categoryLabelBySection.get(title);
+    const label = ordering.categoryLabelByEnglishSection.get(title);
     if (label === undefined) {
       throw new Error(
         `[docs] addExternalLinks: "${title}" has an external link in snapshots/en/sidebar.json but no category in SIDEBAR_URLS.md`
