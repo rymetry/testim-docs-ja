@@ -458,7 +458,6 @@ def _detect_ambiguous_adjacent_tokenless_swap(
 
 
 def _missing_numbers(en_seg: Any, ja_seg: Any) -> list[str]:
-    """JA での出現回数が EN より少ない数値を、EN での出現順に返す。"""
     en_numbers = number_counts(_get_attr(en_seg, "textNorm") or "")
     return list(en_numbers - number_counts(_get_attr(ja_seg, "textNorm") or ""))
 
@@ -473,7 +472,7 @@ def _align_section(
 
     cross-section body swap 証拠が十分なら ``segment-shifted`` を 1 件だけ返す。
     それ以外は weighted LCS で対応付けし、missing / extra / untranslated /
-    token-gap を emit する。見出しの数値の欠落はどちらの場合も返す。
+    token-gap を emit する。
     """
     diffs: list[dict[str, Any]] = []
     en_heading, ja_heading = en_section["heading"], ja_section["heading"]

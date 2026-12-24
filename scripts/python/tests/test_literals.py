@@ -1,5 +1,3 @@
-"""``literals`` の unit test。各正規化は、外すと誤検知が出る実ページの形で確認する。"""
-
 from __future__ import annotations
 
 import pytest

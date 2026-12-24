@@ -1,5 +1,3 @@
-"""実ページのコマンドと数値の誤りで ``check:parity`` が失敗することを確認する (issue #488)。"""
-
 from __future__ import annotations
 
 import io

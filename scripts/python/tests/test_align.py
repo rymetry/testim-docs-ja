@@ -570,9 +570,6 @@ def test_primary_pin_slug_ja_file_yields_extractable_segments() -> None:
     )
 
 
-# --- numbers ----------------------------------------------------------------
-
-
 def _number_gaps(en, ja):
     result = align_segments(en, ja, slug="x")
     return [(d["type"], d["segmentKind"], d.get("missingTokens")) for d in result["diffs"]]

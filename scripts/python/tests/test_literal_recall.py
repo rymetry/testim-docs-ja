@@ -1,5 +1,3 @@
-"""全ページのコードと数値を 1 か所ずつ書き換え、検査が見逃すものを数える (issue #488)。"""
-
 from __future__ import annotations
 
 import re
@@ -44,7 +42,6 @@ def _pages() -> Iterator[tuple[str, str, str]]:
 
 
 def _with_one_number_changed(ja_text: str, number: str) -> str:
-    """``number`` を 1 か所だけ別の数値にする。URL や別の数値の一部は回数が変わらないので避ける。"""
     before = number_counts(ja_text)
     for found in re.finditer(re.escape(number), ja_text):
         changed = f"{ja_text[: found.end()]}7{ja_text[found.end() :]}"
@@ -95,7 +92,6 @@ def test_changed_number_is_missed_only_where_japanese_repeats_it() -> None:
 
 
 def _with_one_word_mistyped(code: str) -> str:
-    """``//`` コメントのない最初の行で、英単語の隣り合う 2 文字を入れ替える。"""
     start = 0
     for line in code.splitlines(keepends=True):
         word = re.search(r"(?!([A-Za-z])\1)[A-Za-z]{2}", line)

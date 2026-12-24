@@ -284,11 +284,6 @@ def test_ud028_ud029_link_patches_hit_every_slug_and_pick_the_right_row() -> Non
     assert "pixel-validation-and-pixel-wait-for.htm#adding-" not in steps
 
 
-# ---------------------------------------------------------------------------
-# UD-030..UD-033: wrong command / number in the English text
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("slug", "repaired"),
     [

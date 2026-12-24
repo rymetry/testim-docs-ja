@@ -30,9 +30,8 @@ __all__ = [
 
 
 # mjs `Object.freeze(new Set([...]))` 等価。Python 側は ``frozenset`` で immutable 化。
-# segment-missing / segment-untranslated / segment-token-gap /
-# code-block-content-mismatch は hard gap で抑制禁止。source-page-missing-local /
-# segment-inconclusive も含む。
+# segment-missing / segment-untranslated / segment-token-gap は hard gap で
+# 抑制禁止。source-page-missing-local / segment-inconclusive も含む。
 NON_ACKNOWLEDGEABLE_TYPES: frozenset[str] = frozenset(
     {
         "source-page-missing-local",

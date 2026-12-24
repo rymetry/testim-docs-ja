@@ -423,9 +423,6 @@ def test_equal_content_before_the_first_heading_raises_nothing():
     assert types(en, ja) == []
 
 
-# --- code block content --------------------------------------------------------
-
-
 def test_wrong_flag_in_code_block_is_reported_with_block_and_words():
     en = "<pre>testim login</pre><pre>testim --label a --grid b</pre>"
     ja = "<pre>testim login</pre><pre>testim --lable a --grid b</pre>"
