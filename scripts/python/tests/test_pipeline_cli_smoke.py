@@ -170,6 +170,20 @@ class TestGenerateUntranslatedPlaceholders:
         assert url in capsys.readouterr().err
         assert list(tmp_path.rglob("*.md")) == [sidebar]
 
+    def test_a_url_that_returns_to_the_docs_directory_creates_nothing_outside(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        url = "https://docs.tricentis.com/testim/content/../outside/../docs/page.htm"
+        sidebar = tmp_path / "SIDEBAR_URLS.md"
+        sidebar.write_text(f"## Overview（概要）\n\n- ⏳ {url}\n", encoding="utf-8")
+        docs_dir = tmp_path / "docs"
+        monkeypatch.setattr(generate_untranslated_placeholders, "_SIDEBAR_FILE", sidebar)
+        monkeypatch.setattr(generate_untranslated_placeholders, "DOCS_DIR", docs_dir)
+
+        assert generate_untranslated_placeholders.main([]) == 0
+
+        assert set(tmp_path.rglob("*")) == {sidebar, docs_dir, docs_dir / "page.md"}
+
     def test_section_filter_valid_section(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

@@ -67,8 +67,8 @@ def main(argv: list[str] | None = None) -> int:
                 continue
 
             basename_slug = slug.split("/")[-1] if "/" in slug else slug
-            file_path = DOCS_DIR / f"{slug}.md"
-            if not file_path.resolve().is_relative_to(DOCS_DIR.resolve()):
+            file_path = (DOCS_DIR / f"{slug}.md").resolve()
+            if not file_path.is_relative_to(DOCS_DIR.resolve()):
                 print(f"URL leads out of {DOCS_DIR}: {item['url']}", file=sys.stderr)
                 return 1
             if file_path.exists():

@@ -45,10 +45,6 @@ class TestResolveUrl:
             == "https://docs.tricentis.com/testim/Data/Tocs/Main.js"
         )
 
-    def test_path_from_the_site_root(self):
-        url = "https://docs.tricentis.com/testim/content/overview/changelog.htm"
-        assert resolve_url("/testim/content/overview/changelog.htm") == url
-
     def test_override_base(self):
         assert resolve_url("/x", base_url="https://example.com") == "https://example.com/x"
 
@@ -121,7 +117,6 @@ class TestBuildSections:
         [
             ("/content/overview/changelog.htm#latest", "overview/changelog"),
             ("content/overview/changelog.htm", "overview/changelog"),
-            ("/testim/content/overview/changelog.htm", "overview/changelog"),
             ("/content/home.htm", None),
             ("/content/home.htm#intro", None),
             ("https://docs.tricentis.com/tosca/content/overview/changelog.htm", None),

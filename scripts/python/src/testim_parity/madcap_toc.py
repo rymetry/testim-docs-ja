@@ -104,7 +104,7 @@ def resolve_url(url_path: str, base_url: str = DEFAULT_BASE_URL) -> str:
     上流の TOC が壊れた外部 URL を含んでも同期を止めないよう、解析できない値もそのまま返す。
     """
     try:
-        return urljoin(f"{base_url}/", url_path.lstrip("/").removeprefix("testim/"))
+        return urljoin(f"{base_url}/", url_path.lstrip("/"))
     except ValueError:
         return url_path
 
