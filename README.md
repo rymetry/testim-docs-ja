@@ -45,7 +45,7 @@ Tricentis または Testim が提供する公式日本語版ではありませ�
 
 ### 前提条件
 
-- Node.js 22.12 以上、25 未満（`package.json` の `engines` は `>=22.12.0 <25`）
+- Node.js 22.23.4 以上、25 未満（`package.json` の `engines` は `>=22.23.4 <25`）
 - npm
 - Python 3.14.4 と uv（`npm run lint`、原文同期、パリティ確認に必要）
 

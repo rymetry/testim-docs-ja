@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+
+import astroConfig from '../../astro.config.mjs';
 
 type RuntimeIssue = { message: string; url?: string };
 
@@ -13,6 +15,114 @@ const visualViewports = [
   { name: 'desktop-1440x900', width: 1440, height: 900 },
   { name: 'mobile-390x844', width: 390, height: 844 },
 ];
+const subpixelTolerance = 1;
+
+async function expectHeadingJustBelowHeader(page: Page, headingId: string) {
+  await expect(async () => {
+    const header = await page.getByRole('banner').boundingBox();
+    const heading = await page.locator(`[id="${headingId}"]`).boundingBox();
+    expect(Math.abs(header!.y), 'ヘッダーの画面上端からのずれ').toBeLessThanOrEqual(
+      subpixelTolerance
+    );
+
+    const headerBottom = header!.y + header!.height;
+    const gap = heading!.y - headerBottom;
+    expect(gap, 'ヘッダーの下端から見出しの上端までの距離').toBeGreaterThanOrEqual(
+      -subpixelTolerance
+    );
+    expect(gap, 'ヘッダーの下端から見出しの上端までの距離').toBeLessThanOrEqual(80);
+
+    expect(heading!.y + heading!.height, '見出しの下端').toBeLessThanOrEqual(
+      page.viewportSize()!.height + subpixelTolerance
+    );
+  }).toPass({ timeout: 5_000 });
+}
+
+const headingJumpPath = '/docs/advanced-editing/validations/add-network-validation';
+const headingIds = {
+  h2: 'リクエストボディとレスポンスボディのキャプチャ',
+  h3: 'ネットワーク検証の例',
+  h4: '単一のリクエストを検証する',
+};
+
+async function followInPageLink(page: Page) {
+  await page.locator('.callout').getByRole('link', { name: headingIds.h2 }).press('Enter');
+  await expectHeadingJustBelowHeader(page, headingIds.h2);
+}
+
+async function expectJumpsToLandJustBelowHeader(page: Page) {
+  for (const headingId of [headingIds.h3, headingIds.h4]) {
+    await page.goto(`${headingJumpPath}#${headingId}`);
+    await expectHeadingJustBelowHeader(page, headingId);
+  }
+
+  await page.goto(headingJumpPath);
+  await followInPageLink(page);
+}
+
+async function setTextSize(page: Page, percent: number) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.enable');
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: (16 * percent) / 100 } });
+}
+
+type Redirect = { status: number; location: string };
+
+// 設定からの欠落や転送先の誤りに気づけるよう、期待値を設定から作らずにここへ書く。
+const expectedRedirects = {
+  // Markdown の配置から自動で作られる転送の代表
+  '/docs/api-access': '/docs/administration/api-access',
+  // astro.config.mjs に手で書いた転送
+  '/docs/ai-data-usage-policy': '/docs/overview/testim-overview/use-ai-in-with-testim',
+  '/docs/applitools-integration': '/docs/integrations/visual-validation',
+  '/docs/browserstack-integration-1': '/docs/integrations/grid-management/browserstack-integration',
+  '/docs/browserstack-integration-copy':
+    '/docs/integrations/grid-management/lambdatest-integration',
+  '/docs/changelog': '/docs/overview/changelog',
+  '/docs/integrations/grid-management/browserstack-integration-1':
+    '/docs/integrations/grid-management/browserstack-integration',
+  '/docs/integrations/grid-management/browserstack-integration-copy':
+    '/docs/integrations/grid-management/lambdatest-integration',
+  '/docs/overview/testim-overview/use-ai-in-with-testim/ai-data-usage-policy':
+    '/docs/overview/testim-overview/use-ai-in-with-testim',
+};
+
+/** 転送は Vercel が処理し `astro preview` は行わないため、手元ではビルドが出力した規則に当てる。 */
+async function createRedirectResolver(request: APIRequestContext) {
+  if (isRemoteTarget) {
+    return async (path: string): Promise<Redirect | undefined> => {
+      const response = await request.get(path, { maxRedirects: 0 });
+      const { location } = response.headers();
+      const { origin } = new URL(response.url());
+      return location
+        ? {
+            status: response.status(),
+            location: new URL(location, response.url()).href.replace(origin, ''),
+          }
+        : undefined;
+    };
+  }
+
+  const { routes } = JSON.parse(await readFile('.vercel/output/config.json', 'utf8')) as {
+    routes: Array<{
+      handle?: string;
+      src?: string;
+      status?: number;
+      headers?: Record<string, string>;
+    }>;
+  };
+  // Vercel は規則を上から順に当てる。filesystem より後では、404 の規則が転送より先に一致しうる。
+  const rules = routes.slice(
+    0,
+    routes.findIndex(({ handle }) => handle === 'filesystem')
+  );
+  return async (path: string): Promise<Redirect | undefined> => {
+    const rule = rules.find(({ src }) => src && new RegExp(src).test(path));
+    return rule?.status && rule.headers?.Location
+      ? { status: rule.status, location: rule.headers.Location }
+      : undefined;
+  };
+}
 
 async function expectNoHorizontalOverflow(page: Page) {
   const dimensions = await page.evaluate(() => ({
@@ -137,6 +247,113 @@ test('見出しの明示的な ID 指定が id になり本文に表示されな
   await expect(page.locator('main')).not.toContainText('{#');
 });
 
+for (const width of [195, 320, 390, 640, 768, 1024, 1440]) {
+  test(`幅 ${width}px で移動先の見出しが固定ヘッダーに隠れない`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await expectJumpsToLandJustBelowHeader(page);
+  });
+}
+
+for (const { width, height } of [
+  { width: 390, height: 844 },
+  { width: 500, height: 370 },
+]) {
+  test(`文字サイズ 150%、${width}×${height} で移動先の見出しが見える`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await setTextSize(page, 150);
+    await expectJumpsToLandJustBelowHeader(page);
+  });
+}
+
+for (const { width, height, textSize } of [
+  { width: 390, height: 320, textSize: 100 },
+  { width: 195, height: 500, textSize: 100 },
+  { width: 390, height: 1000, textSize: 200 },
+]) {
+  test(`文字サイズ ${textSize}%、${width}×${height} で長い見出しの全体が見える`, async ({
+    page,
+  }) => {
+    const headingId =
+      'testim-for-salesforce-はウェブサイトや他のアプリケーション全体でのエンドツーエンドテストを可能にしますか';
+    await page.setViewportSize({ width, height });
+    if (textSize !== 100) {
+      await setTextSize(page, textSize);
+    }
+    await page.goto(`/docs/salesforce-testing/faq#${headingId}`);
+    await expectHeadingJustBelowHeader(page, headingId);
+  });
+}
+
+test('画面を回転した後も移動先の見出しが固定ヘッダーに隠れない', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto(headingJumpPath);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await followInPageLink(page);
+});
+
+test('検索中に画面を回転しても、選んだ見出しが固定ヘッダーに隠れない', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/docs/advanced-editing/api-testing');
+
+  const input = page.getByRole('combobox', { name: '検索クエリ' });
+  await expect(async () => {
+    if (!(await input.isVisible())) {
+      await page.getByRole('button', { name: '検索', exact: true }).click({ timeout: 1_000 });
+    }
+    await expect(input).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const option = page.getByRole('option', { name: /^API テスト.*パラメーターの使用$/ });
+  await expect(async () => {
+    await input.fill('パラメーターの使用');
+    await expect(option).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await option.click();
+  await expect(page).toHaveURL(/#using-parameters$/);
+  await page.keyboard.press('Escape');
+  await expectHeadingJustBelowHeader(page, 'using-parameters');
+});
+
+test('非表示のタブで読み込み中にヘッダーが高くなっても、見出しが隠れない', async ({ page }) => {
+  // 非表示のタブは描画されず、ResizeObserver が通知しない。
+  // スクロールバーの表示などで本文が狭まると、サイト名の行が増えてヘッダーが高くなる。
+  await page.addInitScript(() => {
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    document.addEventListener(
+      'readystatechange',
+      () => {
+        document.documentElement.style.paddingRight = '40px';
+      },
+      { once: true }
+    );
+  });
+  await page.setViewportSize({ width: 230, height: 844 });
+  await expectJumpsToLandJustBelowHeader(page);
+});
+
+test.describe('JavaScript が無効', () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const { width, height } of [
+    { width: 160, height: 844 },
+    { width: 500, height: 280 },
+  ]) {
+    test(`${width}×${height} で移動先の見出しをヘッダーが覆わない`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      for (const headingId of Object.values(headingIds)) {
+        await page.goto(`${headingJumpPath}#${headingId}`);
+        await expect(page.locator(`[id="${headingId}"]`)).toBeInViewport({ ratio: 0.99 });
+        await expect(page.getByRole('banner')).not.toBeInViewport();
+      }
+    });
+  }
+});
+
 test('検索インデックスとキーボード操作が機能する', async ({ page }) => {
   await page.goto('/docs/overview/testim-overview');
 
@@ -188,26 +405,54 @@ test('404ページが期待どおり表示される', async ({ page }) => {
   acknowledgeExpectedDocument404(page);
 });
 
-test('リダイレクト、robots、sitemapが有効である', async ({ request }) => {
-  if (isRemoteTarget) {
-    const redirect = await request.get('/docs/applitools-integration', { maxRedirects: 0 });
-    expect(redirect.status()).toBe(301);
-    expect(new URL(redirect.headers().location, 'https://example.invalid').pathname).toBe(
-      '/docs/integrations/visual-validation'
-    );
-  } else {
-    const deploymentConfig = JSON.parse(await readFile('.vercel/output/config.json', 'utf8')) as {
-      routes: Array<{ src?: string; status?: number; headers?: Record<string, string> }>;
-    };
-    expect(deploymentConfig.routes).toContainEqual(
-      expect.objectContaining({
-        src: '^/docs/applitools-integration$',
-        status: 301,
-        headers: { Location: '/docs/integrations/visual-validation' },
-      })
-    );
+test('旧 URL が末尾スラッシュの有無にかかわらず現在のページへ転送される', async ({ request }) => {
+  const destinations: Record<string, unknown> = { ...astroConfig.redirects, ...expectedRedirects };
+  // 2026 年 4 月までページの URL だった短い形の全件（後継のページがない writing-features を除く）。
+  // ページの改名や同名のページの追加で自動の転送が消えたら、astro.config.mjs の redirects に足す。
+  const shortAddresses = await readFile('tests/e2e/fixtures/published-short-addresses.txt', 'utf8');
+  const retired = isRemoteTarget
+    ? Object.keys(expectedRedirects)
+    : new Set([...shortAddresses.trim().split('\n'), ...Object.keys(destinations)]);
+
+  const resolveRedirect = await createRedirectResolver(request);
+  for (const address of retired) {
+    const location = destinations[address];
+    for (const path of [address, `${address}/`]) {
+      expect(await resolveRedirect(path), path).toEqual({ status: 301, location });
+    }
+    const page = await request.get(String(location), { maxRedirects: 0 });
+    expect(page.status(), `${address} -> ${location}`).toBe(200);
+  }
+});
+
+test('現在のページが末尾スラッシュの有無にかかわらず転送されずに開く', async ({ request }) => {
+  const canonical = 'https://testim-docs-ja.vercel.app/docs/overview/changelog/';
+  const sitemap = await (await request.get('/sitemap-0.xml')).text();
+  const pages = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), ([, url]) => url);
+  expect(pages).toContain(canonical);
+
+  if (!isRemoteTarget) {
+    // Vercel は vercel.json の転送を先に適用する。転送の一覧は astro.config.mjs だけに置く。
+    const vercelConfig = JSON.parse(await readFile('vercel.json', 'utf8'));
+    expect(vercelConfig).not.toHaveProperty('redirects');
+    expect(vercelConfig).not.toHaveProperty('trailingSlash');
+
+    const resolveRedirect = await createRedirectResolver(request);
+    for (const { pathname } of pages.map((page) => new URL(page))) {
+      for (const path of [pathname, pathname.replace(/\/$/, '')]) {
+        expect(await resolveRedirect(path), path).toBeUndefined();
+      }
+    }
   }
 
+  for (const path of ['/docs/overview/changelog/', '/docs/overview/changelog']) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
+    expect(await response.text(), path).toContain(`<link rel="canonical" href="${canonical}"`);
+  }
+});
+
+test('robots、sitemapが有効である', async ({ request }) => {
   const robots = await request.get('/robots.txt');
   expect(robots.status()).toBe(200);
   expect(await robots.text()).toContain('Sitemap:');
@@ -215,44 +460,6 @@ test('リダイレクト、robots、sitemapが有効である', async ({ request
   const sitemap = await request.get('/sitemap-index.xml');
   expect(sitemap.status()).toBe(200);
   expect(await sitemap.text()).toContain('<sitemapindex');
-});
-
-test('廃止したページの URL が親ページへ転送される', async ({ request }) => {
-  const parent = '/docs/overview/testim-overview/use-ai-in-with-testim';
-  const canonical = `${parent}/ai-data-usage-policy/`;
-  const withoutSlash = [`${parent}/ai-data-usage-policy`, '/docs/ai-data-usage-policy'];
-
-  if (isRemoteTarget) {
-    for (const retired of [canonical, ...withoutSlash]) {
-      const redirect = await request.get(retired, { maxRedirects: 0 });
-      expect(redirect.status(), retired).toBe(301);
-      expect(new URL(redirect.headers().location, 'https://example.invalid').pathname).toBe(parent);
-    }
-    const destination = await request.get(parent, { maxRedirects: 0 });
-    expect(destination.status(), parent).toBe(200);
-  } else {
-    const vercelConfig = JSON.parse(await readFile('vercel.json', 'utf8')) as {
-      redirects?: Array<{ source: string; destination: string; statusCode: number }>;
-    };
-    expect(vercelConfig.redirects).toContainEqual({
-      source: canonical,
-      destination: parent,
-      statusCode: 301,
-    });
-
-    const deploymentConfig = JSON.parse(await readFile('.vercel/output/config.json', 'utf8')) as {
-      routes: Array<{ src?: string; status?: number; headers?: Record<string, string> }>;
-    };
-    for (const retired of withoutSlash) {
-      expect(deploymentConfig.routes).toContainEqual(
-        expect.objectContaining({
-          src: `^${retired}$`,
-          status: 301,
-          headers: { Location: parent },
-        })
-      );
-    }
-  }
 });
 
 test('公開ページにセキュリティヘッダーが付与される', async ({ request }) => {

@@ -4,7 +4,7 @@ description: >-
   Testim で BrowserStack Grid を追加し、CLI、CI、Scheduler、Test Plan、Test
   Editor からテストを実行する方法を説明します。
 category: 統合
-order: 12027
+order: 12029
 updated: '2025-09-22'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/grid-management/browserstack-integration.htm'
 keywords:

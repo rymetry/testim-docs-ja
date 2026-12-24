@@ -4,7 +4,7 @@ description: >-
   Testim で独自の Selenium Grid を設定し、CLI、CI、Scheduler、Test Plan、
   Test Editor からリモート実行する方法を説明します。
 category: 統合
-order: 12025
+order: 12027
 updated: '2025-09-22'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/grid-management/custom-grid.htm'
 keywords:

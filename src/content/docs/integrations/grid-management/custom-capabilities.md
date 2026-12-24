@@ -4,7 +4,7 @@ description: >-
   すべての Grid で利用できる advanced test parameter を Custom capabilities として作成、
   テストへ追加し、CLI や Scheduler で利用する方法を説明します。
 category: 統合
-order: 12029
+order: 12031
 updated: '2025-11-21'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/grid-management/custom-capabilities.htm'
 keywords:

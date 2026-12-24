@@ -3,7 +3,7 @@ title: qTest 統合
 description: >-
   Testim と qTest を統合してテスト実行結果を qTest プロジェクトに自動的に表示する方法を説明します。統合設定、テストケースの接続、結果の表示方法を網羅しています。
 category: 統合
-order: 12039
+order: 12041
 updated: '2025-09-19'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/test-management-integrations/qtest-integration.htm'
 keywords:

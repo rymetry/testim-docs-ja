@@ -1,4 +1,5 @@
 // @ts-check
+import fs from 'node:fs';
 import { defineConfig } from 'astro/config';
 import vercel from '@astrojs/vercel';
 import { rehypeHeadingIds, unified } from '@astrojs/markdown-remark';
@@ -17,6 +18,8 @@ import expressiveCode from 'astro-expressive-code';
 import rehypeWrapTable from './src/lib/rehype-wrap-table.ts';
 import remarkHeadingIds, { rehypeUniqueHeadingIds } from './src/lib/remark-heading-ids.mjs';
 import { buildLegacyDocRedirects } from './src/lib/legacy-doc-redirects.mjs';
+import { parseSidebarOrdering } from './src/lib/sidebar-ordering.ts';
+import matchTrailingSlashInRedirects from './src/lib/match-trailing-slash-in-redirects.mjs';
 
 // .envファイルを手動で読み込む
 import { config } from 'dotenv';
@@ -29,6 +32,9 @@ const shouldLogConfigWarnings = process.env.NODE_ENV !== 'production';
 if (process.env.NODE_ENV !== 'production') {
   console.log(`[astro] output mode: ${isAuthEnabled ? 'server (SSR)' : 'static'}`);
 }
+
+// SSR の関数はリクエスト時に初めて一覧を解析する。ページのない一覧はビルドの時点で拒否する。
+parseSidebarOrdering(fs.readFileSync(new URL('./docs/SIDEBAR_URLS.md', import.meta.url), 'utf8'));
 
 // https://astro.build/config
 export default defineConfig({
@@ -46,8 +52,11 @@ export default defineConfig({
     }),
     '/docs/ai-data-usage-policy': '/docs/overview/testim-overview/use-ai-in-with-testim',
     '/docs/applitools-integration': '/docs/integrations/visual-validation',
+    '/docs/browserstack-integration-1':
+      '/docs/integrations/grid-management/browserstack-integration',
+    '/docs/browserstack-integration-copy':
+      '/docs/integrations/grid-management/lambdatest-integration',
     '/docs/changelog': '/docs/overview/changelog',
-    // アダプターが作る規則は末尾スラッシュ付きの URL に一致しない。その URL は vercel.json で転送する。
     '/docs/overview/testim-overview/use-ai-in-with-testim/ai-data-usage-policy':
       '/docs/overview/testim-overview/use-ai-in-with-testim',
     '/docs/integrations/grid-management/browserstack-integration-1':
@@ -166,6 +175,7 @@ export default defineConfig({
       useThemedScrollbars: false, // 既存 overflow-x-auto の scroll UX に干渉しないよう off
     }),
     react(),
+    matchTrailingSlashInRedirects(),
     ...(!isAuthEnabled
       ? [
           sitemap({

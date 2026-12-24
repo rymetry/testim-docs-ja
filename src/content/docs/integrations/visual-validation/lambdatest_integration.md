@@ -2,7 +2,7 @@
 title: LambdaTest SmartUI 統合
 description: LambdaTest SmartUI を使用したビジュアル検証の統合方法について説明します。必要な認証情報と設定手順を提供します。
 category: 統合
-order: 12016
+order: 12017
 updated: '2025-09-19'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/visual-validation/lambdatest_integration.htm'
 keywords:

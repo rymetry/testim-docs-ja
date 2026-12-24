@@ -2,7 +2,7 @@
 title: Testim と Trello の連携
 description: Testim から Trello に bug を公開するための接続手順を説明します。Testim Automate への認可と Trello への初回接続フローを確認できます。
 category: 統合
-order: 12035
+order: 12037
 updated: '2025-09-19'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/bug-tracker-settings/connecting-testim-to-trello.htm'
 keywords:

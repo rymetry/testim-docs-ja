@@ -4,7 +4,7 @@ description: >-
   Bitbucket repository と Testim branch を自動で mirror する Bitbucket
   integration の有効化手順と、branch / Pull Request / merge の挙動を説明します。
 category: 統合
-order: 12032
+order: 12034
 updated: '2025-09-22'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/bitbucket-integration.htm'
 keywords:

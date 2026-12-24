@@ -2,7 +2,7 @@
 title: Sealights 統合
 description: Sealights と Testim を統合してテスト最適化を実現する方法について説明します。CLI、スケジューラー、API での実行方法を提供します。
 category: 統合
-order: 12021
+order: 12023
 updated: '2025-09-19'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/sealights-integration.htm'
 keywords:

@@ -2,7 +2,7 @@
 title: Testim と GitHub の連携
 description: Testim から GitHub Issues に bug を報告するための接続手順を説明します。
 category: 統合
-order: 12037
+order: 12039
 updated: '2025-09-19'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/bug-tracker-settings/connecting-testim-to-github.htm'
 keywords:

@@ -2,7 +2,7 @@
 title: Applitools アプリ名のオーバーライド
 description: Applitools に送信されるアプリ名をテストデータまたはプロジェクト設定でオーバーライドする方法について説明します。
 category: 統合
-order: 12019
+order: 12020
 updated: '2025-09-19'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/visual-validation/override-applitools-app-name.htm'
 keywords:
