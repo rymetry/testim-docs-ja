@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from testim_parity.glossary_mask import load_glossary
 from testim_parity.project import PROJECT_ROOT
 from testim_parity.tools.lint_docs import (
     build_source_anchors,
@@ -226,6 +227,7 @@ class TestUntranslatedHeading:
             "Adding a grid",
             "1. Adding a grid",
             "Running a Test",
+            "Download to CSV",
             # 見出しの文が用語集に登録されていて、通っていたもの (#505 で登録を外した)
             "Cancel a File Upload in Progress",
             "Adding a CLI step",
@@ -271,6 +273,8 @@ class TestUntranslatedHeading:
             "**Secrets**  Manager",
             "Tricentis Testim Copilot",  # 登録名の Tricentis Testim と Testim Copilot が重なる
             "Secrets",
+            "Running Tests",
+            "Testim’s Activity",  # 用語集はまっすぐな「'」で書いてある
             "Help Assistant",
             "Hooks Visualization",
             "Application Under Test (AUT) Viewer",
@@ -283,6 +287,12 @@ class TestUntranslatedHeading:
     )
     def test_japanese_and_registered_names_allowed(self, heading: str) -> None:
         issues = lint_content(_make_doc(body=f"## {heading}\n"), _TEST_PATH)
+        assert _rules(issues, "heading-untranslated") == []
+
+    def test_every_glossary_term_allowed(self) -> None:
+        # ``**Tier A: …**`` は分類の行で、用語ではない
+        terms = [term for term in load_glossary() if not term.startswith("**Tier ")]
+        issues = lint_content(_make_doc(body="\n\n".join(f"## {t}" for t in terms)), _TEST_PATH)
         assert _rules(issues, "heading-untranslated") == []
 
     def test_every_heading_in_page_checked(self) -> None:

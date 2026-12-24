@@ -522,8 +522,8 @@ def check_untranslated_headings(body: str, body_start: int, reporter: _Reporter)
     for index, heading in _heading_lines(body):
         text = _LINK_LABEL_RE.sub(r"\1", _EXPLICIT_HEADING_ID_RE.sub("", heading))
         # コードの位置に「`」を残す。消すと前後の語がつながり、別の登録名に一致する
-        without_code = _INLINE_CODE_RE.sub("`", text)
-        words = _unregistered_english_words(" ".join(without_code.replace("*", "").split()))
+        shown = _INLINE_CODE_RE.sub("`", text).replace("*", "").replace("’", "'")
+        words = _unregistered_english_words(" ".join(shown.split()))
         if words:
             reporter.err(
                 "heading-untranslated",
