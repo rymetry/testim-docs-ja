@@ -116,6 +116,7 @@ describe('日本語の検索', () => {
     const docs = [heading('自動テスト'), heading('テストが動かない'), heading('動的な値')];
 
     assert.deepEqual(titles(docs, '動かない'), ['テストが動かない']);
+    assert.deepEqual(titles([heading('ご利用いただく前に')], '用いる'), []);
   });
 
   it('漢字 1 文字の名詞は、続く助詞の違いを無視する', () => {
@@ -153,6 +154,10 @@ describe('日本語の検索', () => {
       assert.deepEqual(titles(docs, '変数名', { segmenter }), ['変数の一覧']);
     }
     assert.deepEqual(titles([heading('文字の入力')], '文字数'), ['文字の入力']);
+    assert.deepEqual(titles([heading('複数の記録'), heading('数値の検証')], '複数値').sort(), [
+      '数値の検証',
+      '複数の記録',
+    ]);
     assert.deepEqual(titles([...docs, heading('機能一覧')], '新機能'), ['機能一覧']);
     assert.deepEqual(titles(docs, '再実行'), ['テストの再実行']);
   });
@@ -400,10 +405,20 @@ describe('日本語の検索', () => {
     assert.deepEqual(titles(docs, 'ブラウザー Testim').sort(), ['Testim 概要', 'ブラウザの設定']);
   });
 
-  it('短い語の長音は区別する', () => {
+  it('助詞の前でも、語末の長音の有無は区別しない', () => {
+    const docs = [heading('テキストとパラメーター'), heading('パラメーターでテキストを設定する')];
+
+    for (const query of ['パラメータでテ', 'パラメーターでテ']) {
+      assert.equal(titles(docs, query)[0], 'パラメーターでテキストを設定する');
+    }
+    assert.equal(titles([heading('ユーザの追加と削除')], 'ユーザーの追加').length, 1);
+  });
+
+  it('短い語と、単語の途中の長音は区別する', () => {
     const docs = [heading('ビュッフェ'), heading('ユーザの一覧')];
 
     assert.deepEqual(titles(docs, 'ビュー'), []);
+    assert.deepEqual(titles([heading('カードの追加')], 'カド'), []);
     assert.deepEqual(titles(docs, 'ユーザー'), ['ユーザの一覧']);
   });
 });
@@ -439,13 +454,25 @@ describe('英語の検索', () => {
     assert.equal(titles(docs, 'API test')[0], 'API テスト');
   });
 
+  it('どこにもない単語は、つづりの近い単語を、一致した単語の数に入れる', () => {
+    const docs = [
+      heading('Testim'),
+      page('CLI のインストール', { description: 'testim connect でログインします' }),
+    ];
+
+    assert.deepEqual(titles(docs, 'testim conect'), ['CLI のインストール', 'Testim']);
+  });
+
   it('入力の途中の単語も、一致した単語の数に入れる', () => {
     const docs = [
       heading('Grid'),
-      page('テストの並列実行', { description: 'Selenium Grid で Parallel に実行します' }),
+      page('テストの並列実行', { description: 'Selenium Grid で Parallels を使います' }),
+      heading('Parallel'),
     ];
 
-    assert.deepEqual(titles(docs, 'grid paral'), ['テストの並列実行', 'Grid']);
+    for (const query of ['grid paral', 'grid parallel']) {
+      assert.equal(titles(docs, query)[0], 'テストの並列実行');
+    }
   });
 
   it('大文字と小文字が違っても、検索語と同じ題名の項目を先頭に出す', () => {
@@ -566,6 +593,7 @@ describe('一致した語の強調', () => {
       highlight('フィルタービューの保存', 'フィルタービューを保存'),
       '[フィルタービュー]の[保存]'
     );
+    assert.equal(highlight('パラメーターのみ', 'パラメータのみ'), '[パラメーターのみ]');
   });
 
   it('検索語をそのまま含む箇所は、助詞も含めて 1 つにまとめる', () => {
@@ -638,6 +666,19 @@ describe('一致した語の強調', () => {
     assert.equal(highlight('行の後に実行', '行 '), '[行]の後に実行');
     assert.equal(highlight('実行の詳細', '行の詳細'), '実行の[詳細]');
     assert.equal(highlight('MySQL の検証', 'SQL の検証'), 'MySQL の[検証]');
+  });
+
+  it('漢字が 2 文字以上ある複合動詞は、漢字の後でも 1 つにまとめて強調する', () => {
+    assert.equal(highlight('ユーザー間切り替え', '切り替え'), 'ユーザー間[切り替え]');
+    assert.equal(highlight('選択要素の再割り当て', '割り当て'), '選択要素の再[割り当て]');
+  });
+
+  it('検索語の前後の記号も強調する', () => {
+    assert.equal(highlight('Validations（検証）', 'Validations（検証）'), '[Validations（検証）]');
+    assert.equal(highlight('Validations（検証）', 'Validations (検証)'), '[Validations（検証）]');
+    assert.equal(highlight('「保存」の手順', '「保存」'), '[「保存」]の手順');
+    assert.equal(highlight('「保存」、「削除」', '保存」'), '「[保存」]、「削除」');
+    assert.equal(highlight('保存、削除', '保存 '), '[保存]、削除');
   });
 
   it('英語は大文字と小文字を区別せず、単語ごとに強調する', () => {
