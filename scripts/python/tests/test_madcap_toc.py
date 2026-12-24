@@ -112,6 +112,28 @@ class TestBuildSections:
         # home は NON_DOC_SLUGS に含まれるため promote されない
         assert sections[0]["pages"] == []
 
+    def test_top_level_external_link_is_listed_in_its_own_section(self):
+        tree = {"n": [{"i": 1}, {"i": 2, "n": [{"i": 3}]}]}
+        lookup = {
+            1: {"url": "https://trust.tricentis.com/", "title": "Trust"},
+            2: {"url": "https://security.tricentis.com/", "title": "Security"},
+            3: {"url": "/content/security/sso.htm", "title": "SSO"},
+        }
+        assert [section["pages"] for section in build_sections(tree, lookup)] == [
+            [{"title": "Trust", "url": "https://trust.tricentis.com/", "slug": None}],
+            [
+                {"title": "Security", "url": "https://security.tricentis.com/", "slug": None},
+                {"title": "SSO", "url": "/content/security/sso.htm", "slug": "security/sso"},
+            ],
+        ]
+
+    @pytest.mark.parametrize(
+        "url", ["___", "/", "https://docs.tricentis.com/testim", "javascript:void(0)"]
+    )
+    def test_top_level_heading_without_a_link_has_no_entry(self, url: str):
+        lookup = {1: {"url": url, "title": "Heading"}}
+        assert build_sections({"n": [{"i": 1}]}, lookup)[0]["pages"] == []
+
     @pytest.mark.parametrize(
         ("url", "slug"),
         [
