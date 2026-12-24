@@ -19,7 +19,7 @@ keywords:
 ---
 
 Element Text 検証は、指定した要素の存在を前提にする点で Element Visible 検証と似ていますが、Element Text 検証ではその要素に表示される「特定のテキスト値」も指定して検証します。複数のテキスト要素をまとめて検証することもできます。\
-検証対象のテキストは、固定文字列のほか、正規表現（Regex）、短い JS 式、パラメーターなどで表せます。詳細は [Advanced text validation](/docs/advanced-editing/validations/validate-element-text#advanced-text-validation) を参照してください。
+検証対象のテキストは、固定文字列のほか、正規表現（Regex）、短い JS 式、パラメーターなどで表せます。詳細は [高度なテキスト検証](/docs/advanced-editing/validations/validate-element-text#advanced-text-validation) を参照してください。
 
 :::note
 （Web のみの補足）記録中に、アプリ上のテキストをキーボードショートカットで直接検証として記録できます。Ctrl + 'v' を押して検証したいテキストを選択します。
@@ -147,7 +147,7 @@ Ctrl キーを押しながら複数の要素をクリックして、複数テキ
 
 ![テキスト設定](/images/validations/validate-element-text/d8459d3-Testim_015b_r.png)
 
-## 高度なテキスト検証 {#advanced-text-validation}
+## 高度なテキスト検証（Mobile & Web） {#advanced-text-validation}
 
 テキスト文字列全体を完全一致で指定するのが難しい場合があります。**Expected Value** フィールドでは、次の組み合わせでテキスト検証を作成できます：
 

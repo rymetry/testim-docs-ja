@@ -21,7 +21,7 @@ Testim の最新情報をご覧ください。
 
 Testim コマンドラインインターフェース（CLI）で、テストの実行に加えて、プロジェクトとテストを管理できるようになりました。パイプラインやスクリプトから、ブランチ、テスト、スイート、テストプラン、実行、結果、モバイルアプリを操作できます。詳細については、[CLI からプロジェクトを管理する](/docs/cli/manage-projects-from-the-cli)を参照してください。
 
-### Sealights テストステージの統合 {#sealights-test-stage-integration}
+### Sealights テストステージ統合 {#sealights-test-stage-integration}
 
 **改善** — 2025 年 6 月
 
