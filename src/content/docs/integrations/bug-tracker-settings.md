@@ -2,7 +2,7 @@
 title: バグトラッカー設定
 description: Testim から bug / issue tracking system に issue を公開する方法と、接続できるバグトラッカーを説明します。
 category: 統合
-order: 12033
+order: 12035
 updated: '2025-09-19'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/bug-tracker-settings/index.htm'
 keywords:

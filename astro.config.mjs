@@ -1,4 +1,5 @@
 // @ts-check
+import fs from 'node:fs';
 import { defineConfig } from 'astro/config';
 import vercel from '@astrojs/vercel';
 import { rehypeHeadingIds, unified } from '@astrojs/markdown-remark';
@@ -17,6 +18,7 @@ import expressiveCode from 'astro-expressive-code';
 import rehypeWrapTable from './src/lib/rehype-wrap-table.ts';
 import remarkHeadingIds, { rehypeUniqueHeadingIds } from './src/lib/remark-heading-ids.mjs';
 import { buildLegacyDocRedirects } from './src/lib/legacy-doc-redirects.mjs';
+import { parseSidebarOrdering } from './src/lib/sidebar-ordering.ts';
 import matchTrailingSlashInRedirects from './src/lib/match-trailing-slash-in-redirects.mjs';
 
 // .envファイルを手動で読み込む
@@ -30,6 +32,9 @@ const shouldLogConfigWarnings = process.env.NODE_ENV !== 'production';
 if (process.env.NODE_ENV !== 'production') {
   console.log(`[astro] output mode: ${isAuthEnabled ? 'server (SSR)' : 'static'}`);
 }
+
+// SSR の関数はリクエスト時に初めて一覧を解析する。ページのない一覧はビルドの時点で拒否する。
+parseSidebarOrdering(fs.readFileSync(new URL('./docs/SIDEBAR_URLS.md', import.meta.url), 'utf8'));
 
 // https://astro.build/config
 export default defineConfig({

@@ -1,11 +1,13 @@
 import type { NavItem } from '../types/navigation';
 import type { CollectionEntry } from 'astro:content';
 import { getCollection } from 'astro:content';
-import { FALLBACK_CATEGORY_ORDER, getSidebarOrdering } from './sidebar-ordering';
+// SSR の関数には docs/ が含まれないため、実行時に読まずビルド時に埋め込む。
+import sidebarMarkdown from '../../docs/SIDEBAR_URLS.md?raw';
+import { FALLBACK_CATEGORY_ORDER, parseSidebarOrdering } from './sidebar-ordering';
 
 export type DocEntry = CollectionEntry<'docs'>;
 
-const SIDEBAR_ORDERING = getSidebarOrdering();
+const SIDEBAR_ORDERING = parseSidebarOrdering(sidebarMarkdown);
 
 function getCategoryOrder(groupKey: string, docOrder: number | undefined): number {
   const preferredIndex = SIDEBAR_ORDERING.categoryIndexByLabel.get(groupKey);

@@ -4,7 +4,7 @@ description: >-
   Testim と TTM for Jira（Tricentis Test Management for
   Jira）を統合してテスト結果を自動的に同期する方法を説明します。統合設定、手動マッピング、一括作成とマッピング機能を網羅しています。
 category: 統合
-order: 12041
+order: 12043
 updated: '2025-09-23'
 sourceUrl: 'https://docs.tricentis.com/testim/content/integrations/test-management-integrations/ttm-for-jira-integration.htm'
 keywords:
