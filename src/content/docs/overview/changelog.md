@@ -61,7 +61,7 @@ Labels に基づいてリストをフィルタリングする際、フィルタ�
 
 **2024**
 
-### PDF 実行レポートの生成 {#generate-pdf-run-report}
+### PDF 実行レポートの生成（Generate PDF run report） {#generate-pdf-run-report}
 
 **追加** — 2024 年 12 月
 

@@ -1,0 +1,69 @@
+{
+  "advanced-editing/api-testing": [
+    "adding-an-api-action-step",
+    "including-a-file-andor-text-field-with-an-api-call-using-form-data",
+    "cancel-a-file-upload-in-progress",
+    "replace-a-file-attachment",
+    "exclude-or-delete-an-entry-from-the-body-section",
+    "using-parameters",
+    "using-parameters-in-the-sent-http-request"
+  ],
+  "advanced-editing/cookies": ["getting-cookies-using-the-get-cookie-step"],
+  "advanced-editing/extract-sms-message": [
+    "parameters---packages-and-javascript-used-in-this-example"
+  ],
+  "advanced-editing/hooks": [
+    "creating-before-after-hooks",
+    "creating-hooks-via-the-test-configuration",
+    "creating-hooks-via-the-properties-panel",
+    "creating-hooks-via-the-configuration-list-screen",
+    "creating-hooks-via-the-default-configuration-setting",
+    "test-configuration-hooks-run-parameters",
+    "creating-hooks-via-the-config-file",
+    "viewing-before-after-each-step-hooks",
+    "viewing-before-after-test-hooks",
+    "viewing-hooks-that-did-not-run-due-to-success-failure-conditions",
+    "viewing-errors-related-to-hooks"
+  ],
+  "advanced-editing/loops": ["using-the-loop-iterator-parameter"],
+  "advanced-editing/parameters/configuration-file-parameters": [
+    "defining-parameters-in-a-configuration-file"
+  ],
+  "advanced-editing/validations/mongodb-validation": ["example-code"],
+  "advanced-editing/validations/mysql-validation": ["example-code"],
+  "advanced-editing/validations/validate-element-text": ["advanced-text-validation"],
+  "integrations/grid-management": [
+    "web-testing-grids",
+    "mobile-testing-grids",
+    "adding-a-grid",
+    "grid-configurations"
+  ],
+  "integrations/grid-management/saucelabs-browserstack-options": [
+    "override-rules-for-a-capability-mobile"
+  ],
+  "integrations/integrate-testim-to-your-ci/circle-ci-integration": ["yaml-file"],
+  "overview/changelog": [
+    "sealights-test-stage-integration",
+    "enhanced-merge-control",
+    "generate-pdf-run-report",
+    "enhanced-mode-for-testim-mobile",
+    "virtual-mobile-grid-for-testim-mobile",
+    "testim-for-salesforce-end-of-marketing"
+  ],
+  "results/test-results/why-did-my-test-fail": [
+    "1-element-not-visible",
+    "2-element-not-found",
+    "3-tab-not-found",
+    "4-frame-not-found",
+    "5-javascript-error",
+    "6-could-not-get-browser",
+    "7-browser-type-is-not-supported",
+    "8-page-is-not-available",
+    "9-failed-to-set-text",
+    "10-failed-to-click",
+    "11-concurrency-limit-reached",
+    "12-test-is-too-long-time-out",
+    "13-api-step-failed",
+    "1-could-not-resize-to-view-port-size"
+  ]
+}
