@@ -221,8 +221,8 @@ def _heading_lines(body: str) -> Iterator[tuple[int, str]]:
     # ``_強調_``・参照リンク・``:name`` ディレクティブ・空白で囲んだコードスパン、setext 見出し、
     # 引用やリスト内の見出し、HTML コメント/ブロック内の ``## ``、``~~~`` や 4 連以上のフェンス、
     # 行頭がインラインの 3 連バッククォートは
-    # サイトと id がずれる (現行コンテンツに該当なし)。使い始めたら fixture にケースを足し、
-    # ここを Markdown パーサーに置き換える。
+    # サイトと id がずれ、英語の見出しの検査も漏れや誤検出が起きる (現行コンテンツに該当なし)。
+    # 使い始めたら fixture にケースを足し、ここを Markdown パーサーに置き換える。
     in_code_block = False
     for index, line in enumerate(body.split("\n")):
         if _FENCE_LINE_RE.match(line.strip()):

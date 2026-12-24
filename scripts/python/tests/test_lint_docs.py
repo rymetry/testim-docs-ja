@@ -258,6 +258,7 @@ class TestUntranslatedHeading:
             "`--some-new-flag`",
             "Help Assistant",
             "Application Under Test (AUT) Viewer",
+            "FAQ",  # INVARIANT_TOKENS にだけある
             "2024",
         ],
     )
