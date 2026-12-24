@@ -816,13 +816,14 @@ npm run test:py:quick                                 # fast gate only
 
 ### Node 回帰テスト (`scripts/__tests__/`)
 
-| ファイル                              | 対象                                                                                |
-| ------------------------------------- | ----------------------------------------------------------------------------------- |
-| `legacy_doc_redirects.test.mjs`       | `src/lib/legacy-doc-redirects.mjs` (旧 URL の転送)                                  |
-| `noto_sans_jp_vendor_assets.test.mjs` | `public/fonts/noto-sans-jp/` (同梱フォントの出所と整合性)                           |
-| `remark_heading_ids.test.mjs`         | `src/lib/remark-heading-ids.mjs` (見出し ID の生成)                                 |
-| `sync_detection_issues.test.mjs`      | `.github/scripts/sync-detection-issues.cjs` (Issue 同期。Phase 6.1 で扱う)          |
-| `verify_skill_rules.test.mjs`         | `.claude/skills/verify-testim-docs-ja/scripts/rules.mjs` (画面確認スキルの判定規則) |
+| ファイル                                     | 対象                                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `legacy_doc_redirects.test.mjs`              | `src/lib/legacy-doc-redirects.mjs` (旧 URL の転送)                                  |
+| `match_trailing_slash_in_redirects.test.mjs` | `src/lib/match-trailing-slash-in-redirects.mjs` (末尾スラッシュ付きの旧 URL の転送) |
+| `noto_sans_jp_vendor_assets.test.mjs`        | `public/fonts/noto-sans-jp/` (同梱フォントの出所と整合性)                           |
+| `remark_heading_ids.test.mjs`                | `src/lib/remark-heading-ids.mjs` (見出し ID の生成)                                 |
+| `sync_detection_issues.test.mjs`             | `.github/scripts/sync-detection-issues.cjs` (Issue 同期。Phase 6.1 で扱う)          |
+| `verify_skill_rules.test.mjs`                | `.claude/skills/verify-testim-docs-ja/scripts/rules.mjs` (画面確認スキルの判定規則) |
 
 ---
 
