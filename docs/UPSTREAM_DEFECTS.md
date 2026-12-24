@@ -2,7 +2,7 @@
 
 # Upstream Defect Tracker
 
-- **Status**: Active（2026-11-16 更新、有効な補正34件）
+- **Status**: Active（2026-12-24 更新、有効な補正38件）
 - **Owner**: Testim JA Docs parity subsystem
 - **Related**: `scripts/python/src/testim_parity/_en_source_patches_data.json`, `docs/PARITY_GUIDE.md`
 
@@ -40,6 +40,10 @@ UD-NNN IDs are allocated **centrally** via updates to this table, not per-PR ad-
 | UD-027 | Data-driven config file の空のコードスニペット | `madcap-artifact` | applied | 2026-11-15 登録 |
 | UD-028 | Steps 一覧表の手順リンクが別ページを指す | `href-miswire` | applied | 2026-11-16 登録 |
 | UD-029 | 子ページへ移った節を指すデータ駆動テスト index のセクション参照 | `madcap-artifact` | applied | 2026-11-16 登録 |
+| UD-030 | Encrypted credentials の CLI 例にある壊れたパッケージ名 | `typo` | applied | 2026-12-24 登録 |
+| UD-031 | Local mobile test の見出し番号が Step 4 から Step 6 へ飛ぶ | `typo` | applied | 2026-12-24 登録 |
+| UD-032 | Convert lead to opportunity の callout にある余分な「1.」 | `typo` | applied | 2026-12-24 登録 |
+| UD-033 | Groups Parameters の「steps 4-5」が自分自身の手順 5 を含む | `madcap-artifact` | applied | 2026-12-24 登録 |
 
 UD-011 に対応する有効なレジストリ項目はない。今回の確認では、この ID の割当・再利用は行わない。
 
@@ -517,6 +521,58 @@ JA 翻訳は原文構造準拠を崩さないため、JA markdown 側で workaro
 - **Tricentis への報告状況**: _pending_。チケット参照の記録なし。
 - **削除手順**: [共通の削除確認手順](#共通の削除確認手順)に従い、本文・トークン・リンク・画像を保持したまま上流の修正を確認する。
 
+### UD-030: Encrypted credentials の CLI 例にある壊れたパッケージ名
+
+- **補正 ID**: `UD-030-encrypted-credentials-broken-package-name`
+- **欠陥分類**: `typo`
+- **登録日 / 確認期限**: 2026-12-24 / 2027-06-24
+- **対象 slug**:
+  - `administration/encrypted-credentials`
+- **欠陥 / 補正内容**: CLI の例の `npm i -g @testim/testim-cli` が `npm i -g @Testim notification/testim-cli` になっており、このままでは実行できない。補正では正しいパッケージ名に戻す。
+- **JA 側**: JA は正しいパッケージ名を書いている（変更なし）。補正がないと `code-block-content-mismatch` が出る。
+- **状態**: `applied`。2026-12-24 時点のコミット済みスナップショットで補正が一致する。
+- **Tricentis への報告状況**: _pending_。チケット参照の記録なし。
+- **削除手順**: [共通の削除確認手順](#共通の削除確認手順)に従い、本文・トークン・リンク・画像を保持したまま上流の修正を確認する。
+
+### UD-031: Local mobile test の見出し番号が Step 4 から Step 6 へ飛ぶ
+
+- **補正 ID**: `UD-031-local-mobile-test-step-6-heading`
+- **欠陥分類**: `typo`
+- **登録日 / 確認期限**: 2026-12-24 / 2027-06-24
+- **対象 slug**:
+  - `recording-tests/recording-a-mobile-test/recording-a-local-mobile-test`
+- **欠陥 / 補正内容**: 見出しが Step 1〜4 の次に Step 6 になっている。Step 5 は存在しない。補正では「Step 5 - Add additional steps and edit the properties」にする。アンカー名 `step-6-...` は変更しない。
+- **JA 側**: JA の見出しは「ステップ 5」（変更なし）。補正がないと、見出しの数値 6 が欠けているとして `segment-token-gap` が出る。
+- **状態**: `applied`。2026-12-24 時点のコミット済みスナップショットで補正が一致する。
+- **Tricentis への報告状況**: _pending_。チケット参照の記録なし。
+- **削除手順**: [共通の削除確認手順](#共通の削除確認手順)に従い、本文・トークン・リンク・画像を保持したまま上流の修正を確認する。
+
+### UD-032: Convert lead to opportunity の callout にある余分な「1.」
+
+- **補正 ID**: `UD-032-sfdc-convertlead-stray-number`
+- **欠陥分類**: `typo`
+- **登録日 / 確認期限**: 2026-12-24 / 2027-06-24
+- **対象 slug**:
+  - `salesforce-testing/salesforce-steps/sfdc-step-convertleadtoopportunity`
+- **欠陥 / 補正内容**: 冒頭の callout の文末が、リンクの後で `1..` になっている。同じ文を持つほかの Salesforce ステップのページは `.` で終わる。補正では余分な `1.` を削除する。
+- **JA 側**: JA に余分な数値はない（変更なし）。補正がないと `segment-token-gap` が出る。
+- **状態**: `applied`。2026-12-24 時点のコミット済みスナップショットで補正が一致する。
+- **Tricentis への報告状況**: _pending_。チケット参照の記録なし。
+- **削除手順**: [共通の削除確認手順](#共通の削除確認手順)に従い、本文・トークン・リンク・画像を保持したまま上流の修正を確認する。
+
+### UD-033: Groups Parameters の「steps 4-5」が自分自身の手順 5 を含む
+
+- **補正 ID**: `UD-033-parameters-for-groups-steps-4-5`
+- **欠陥分類**: `madcap-artifact`
+- **登録日 / 確認期限**: 2026-12-24 / 2027-06-24
+- **対象 slug**:
+  - `advanced-editing/parameters/parameters-for-groups`
+- **欠陥 / 補正内容**: 原因は UD-010 と同じ。元の手順 5（「Enter a value in the field below...」）がリストの外の段落になり、「Repeat steps 4-5」と書かれた項目自身が手順 5 になっている。補正では「Repeat step 4」にする。
+- **JA 側**: JA は値を入力する段落を手順 4 の続きとして置き、「ステップ 4 を繰り返します」と書いている（変更なし）。補正がないと `segment-token-gap` が出る。
+- **状態**: `applied`。2026-12-24 時点のコミット済みスナップショットで補正が一致する。
+- **Tricentis への報告状況**: _pending_。チケット参照の記録なし。
+- **削除手順**: [共通の削除確認手順](#共通の削除確認手順)に従い、本文・トークン・リンク・画像を保持したまま上流の修正を確認する。
+
 ## 共通の削除確認手順
 
 1. `npm run check:snapshots:fetch -- --slug=<slug>` で対象の全 slug を再取得する。
@@ -548,6 +604,11 @@ JA 翻訳は原文構造準拠を崩さないため、JA markdown 側で workaro
 - Phase B 以降は `npm run check:upstream-recovery` と `upstream-recovery-status.json` が自動 probe を毎 run 実行し、`sourceSyncHealth` managed issue + sticky PR comment で stale / overdue を surface する (`docs/PARITY_GUIDE.md §許容機構` 参照)
 
 ## Registry triage log
+
+### 2026-12-24 — UD-030 / UD-031 / UD-032 / UD-033 の登録
+
+- issue #488 の検査（コードブロックの内容と本文の数値の比較）が見つけた、英語原文側の誤り4件。日本語は正しいため、補正4件を追加した。
+- 結果: 有効な補正は 34 + 4 = 38 件。
 
 ### 2026-11-16 — UD-028 / UD-029 の登録
 

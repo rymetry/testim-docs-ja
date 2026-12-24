@@ -227,10 +227,10 @@ class TestStaleDetection:
         assert len(snap["byPatchIdStatus"]) == len(EN_SOURCE_PATCHES)
 
     def test_stale_scan_covers_expected_unique_slugs(self) -> None:
-        """slug-driven scan が 25 slug を覆うこと (回帰 guard)。"""
+        """slug-driven scan が 28 slug を覆うこと (回帰 guard)。"""
         unique_slugs = {s for p in EN_SOURCE_PATCHES for s in p["slugs"]}
-        assert len(unique_slugs) == 25, (
-            f"expected slug-driven scan to cover 25 unique slugs (got {len(unique_slugs)})"
+        assert len(unique_slugs) == 28, (
+            f"expected slug-driven scan to cover 28 unique slugs (got {len(unique_slugs)})"
         )
 
     def test_every_patch_has_valid_review_after(self) -> None:
@@ -282,6 +282,40 @@ def test_ud028_ud029_link_patches_hit_every_slug_and_pick_the_right_row() -> Non
     ]
     assert order == sorted(order)
     assert "pixel-validation-and-pixel-wait-for.htm#adding-" not in steps
+
+
+# ---------------------------------------------------------------------------
+# UD-030..UD-033: wrong command / number in the English text
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("slug", "repaired"),
+    [
+        (
+            "administration/encrypted-credentials",
+            "<code>npm i -g @testim/testim-cli &amp;&amp; testim --token",
+        ),
+        (
+            "recording-tests/recording-a-mobile-test/recording-a-local-mobile-test",
+            "</a>Step 5 - Add additional steps and edit the properties</h1>",
+        ),
+        (
+            "salesforce-testing/salesforce-steps/sfdc-step-convertleadtoopportunity",
+            "record during test execution</a>.</p>",
+        ),
+        (
+            "advanced-editing/parameters/parameters-for-groups",
+            "<p>Repeat <strong>step 4</strong> to add additional parameters.</p>",
+        ),
+    ],
+)
+def test_wrong_literal_in_english_is_repaired(slug: str, repaired: str) -> None:
+    raw = (SNAPSHOTS_ROOT / f"{slug}.html").read_bytes().decode("utf-8")
+    cov = create_en_source_patch_coverage()
+    patched = preprocess_en_html(raw, slug=slug, patch_coverage=cov)
+    assert patched.count(repaired) == raw.count(repaired) + 1
+    assert cov["snapshot"]()["mismatches"] == []
 
 
 # ---------------------------------------------------------------------------
