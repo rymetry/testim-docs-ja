@@ -77,7 +77,7 @@ Salesforce 環境で 2FA が有効な場合、テスト実行マシンの IP を
 8. **Properties** パネルの **Description** フィールドで、このステップの説明を必要に応じて編集します（既定値は “Run Salesforce Apex action”）。
 9. APEX コードを実行したい Salesforce 環境への接続情報を入力します。
 
-文字列（シングルまたはダブルクォートで囲む）またはパラメーター（クォートなし）を指定できます。パラメーターの使い方の詳細は後述の [Using Parameters](/docs/advanced-editing/salesforce-apex-action-step#パラメーターの使用) を参照してください。
+文字列（シングルまたはダブルクォートで囲む）またはパラメーター（クォートなし）を指定できます。パラメーターの使い方の詳細は後述の [パラメーターの使用](/docs/advanced-editing/salesforce-apex-action-step#パラメーターの使用) を参照してください。
 
 - **URL** フィールドに、対象 Salesforce 環境の URL を入力します。
 - **Username** フィールドに、Salesforce のユーザー名を入力します。

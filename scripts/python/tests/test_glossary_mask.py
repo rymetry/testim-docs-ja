@@ -7,6 +7,7 @@ import pytest
 from testim_parity.glossary_mask import (
     classify_segment,
     create_mask_coverage,
+    find_registered_spans,
     load_glossary,
     load_invariant_patterns,
     mask_segment_text,
@@ -240,6 +241,34 @@ class TestMaskSegmentText:
     )
     def test_does_not_mask_part_of_a_longer_word(self, text):
         assert mask_segment_text(text) == {"maskedText": text, "masks": []}
+
+
+class TestFindRegisteredSpans:
+    @pytest.mark.parametrize(
+        ("text", "names"),
+        [
+            pytest.param(
+                "Tricentis Testim Copilot", ["Tricentis Testim", "Testim Copilot"], id="overlap"
+            ),
+            pytest.param("Use /help or Body (JSON)", ["/help", "Body (JSON)"], id="symbol-at-end"),
+            pytest.param("Before VISUAL EDITOR", ["VISUAL EDITOR"], id="another-case"),
+            pytest.param(
+                "The Scroll (to element/on page)",
+                ["Scroll", "Scroll (to element/on page)"],
+                id="invariant-pattern-over-a-term",
+            ),
+        ],
+    )
+    def test_returns_every_registered_name(self, text, names):
+        found = [text[start:end] for start, end in find_registered_spans(text)]
+        assert set(names) <= set(found)
+
+    def test_returns_each_place_of_a_repeated_name(self):
+        assert {(0, 6), (11, 17)} <= set(find_registered_spans("Testim and Testim"))
+
+    @pytest.mark.parametrize("text", ["", "Adding", "Testimonial"])
+    def test_returns_nothing_for_unregistered_words(self, text):
+        assert find_registered_spans(text) == []
 
 
 class TestClassifySegment:

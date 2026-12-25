@@ -1,8 +1,8 @@
 """``scripts/tools/lint_docs.mjs`` の Python port。
 
 WRITING_GUIDE 準拠チェック — ``src/content/docs/**/*.md`` に対し、
-frontmatter / 内部リンク / feature name / code fence / callout / 画像存在の
-lint rule を適用する。
+frontmatter / 内部リンク / feature name / 英語のままの見出し / code fence /
+callout / 画像存在の lint rule を適用する。
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 import frontmatter
 from bs4 import BeautifulSoup, Tag
 
+from ..glossary_mask import find_registered_spans
 from ..ja_render import ATX_HEADING_RE, CALLOUT_CLOSE_RE, CALLOUT_OPEN_RE, fenced_lines
 from ..preprocess_en import preprocess_en_html
 from ..project import DOCS_DIR, PROJECT_ROOT, file_path_to_slug
@@ -40,6 +41,7 @@ __all__ = [
     "check_structure_signature",
     "check_link_fragment_intent",
     "check_links",
+    "check_untranslated_headings",
     "lint_content",
     "heading_ids",
     "heading_slug",
@@ -73,6 +75,11 @@ _HEADING_LEVEL_RE = re.compile(r"^#{1,6}[ \t]+(.+)")
 # src/lib/remark-heading-ids.mjs と同じ条件 (空白を含む {#...} は明示 id にならない)。
 # 先頭に \s* を置くと空白の連続で二次時間になるので、id だけを取り出す形にしている。
 _EXPLICIT_HEADING_ID_RE = re.compile(r"\{#([^}\s]+)\}\s*$")
+
+# 「・」や「ー」は英語の間にも置けるので含めない。
+_JAPANESE_LETTER_RE = re.compile(r"[ぁ-ゖァ-ヺ一-鿿]")
+_LINK_LABEL_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+_ENGLISH_WORD_RE = re.compile(r"[A-Za-z]{2,}|\b[AaI]\b")
 
 _CODE_FENCE_RE = re.compile(r"^```")
 # fence の開閉行 (strip 済み)。list marker と同じ行で開く fence (``- ```shell``) も含む。
@@ -194,7 +201,7 @@ def heading_slug(text: str) -> str:
 
     記号は消すだけで、半角スペースだけを ``-`` にする。連続・先頭・末尾の ``-`` はそのまま残す。
     """
-    s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    s = _LINK_LABEL_RE.sub(r"\1", text)
     s = s.strip().lower()
     return "".join(ch for ch in s if _is_slug_char(ch)).replace(" ", "-")
 
@@ -207,18 +214,16 @@ def heading_ids(body: str) -> set[str]:
     return set(_heading_id_list(body))
 
 
-def _heading_id_list(body: str) -> list[str]:
-    """:func:`heading_ids` と同じ id を、見出しの出現順に返す。"""
+def _heading_lines(body: str) -> Iterator[tuple[int, str]]:
+    """見出しの (0-based 行番号, 記号 ``#`` を除いた文言) を出現順に返す。``{#id}`` は残す。"""
     # shortcut: Markdown を行単位の正規表現で読む。見出し内のインライン HTML・文字参照・画像・
     # ``_強調_``・参照リンク・``:name`` ディレクティブ・空白で囲んだコードスパン、setext 見出し、
     # 引用やリスト内の見出し、HTML コメント/ブロック内の ``## ``、``~~~`` や 4 連以上のフェンス、
     # 行頭がインラインの 3 連バッククォートは
-    # サイトと id がずれる (現行コンテンツに該当なし)。使い始めたら fixture にケースを足し、
-    # ここを Markdown パーサーに置き換える。
-    ids: list[str] = []
-    occurrences: dict[str, int] = {}  # github-slugger と同じ重複カウンタ
+    # サイトと id がずれ、英語の見出しの検査も漏れや誤検出が起きる (現行コンテンツに該当なし)。
+    # 使い始めたら fixture にケースを足し、ここを Markdown パーサーに置き換える。
     in_code_block = False
-    for line in body.split("\n"):
+    for index, line in enumerate(body.split("\n")):
         if _FENCE_LINE_RE.match(line.strip()):
             in_code_block = not in_code_block
             continue
@@ -229,6 +234,14 @@ def _heading_id_list(body: str) -> list[str]:
         without_hashes = heading_text.rstrip("#")
         if without_hashes != heading_text and without_hashes[-1:] in ("", " ", "\t"):
             heading_text = without_hashes.rstrip()  # ATX の閉じ ``##``
+        yield index, heading_text
+
+
+def _heading_id_list(body: str) -> list[str]:
+    """:func:`heading_ids` と同じ id を、見出しの出現順に返す。"""
+    ids: list[str] = []
+    occurrences: dict[str, int] = {}  # github-slugger と同じ重複カウンタ
+    for _, heading_text in _heading_lines(body):
         explicit = _EXPLICIT_HEADING_ID_RE.search(heading_text)
         if explicit:
             # 明示 id は slug 化も重複回避も通らず、自動 id は付かない
@@ -488,6 +501,34 @@ def check_feature_names(body: str, body_start: int, reporter: _Reporter) -> None
             reporter.err(
                 "legacy-fa-icon",
                 '":fa-*:" は ReadMe.io 固有構文です。テキストまたは絵文字に置換してください',
+                _to_absolute_line(index + 1, body_start),
+            )
+
+
+def _unregistered_english_words(text: str) -> list[str]:
+    """日本語を含まない ``text`` から、用語集と INVARIANT_TOKENS にない英単語を返す。"""
+    if _JAPANESE_LETTER_RE.search(text):
+        return []
+    spans = find_registered_spans(text)
+    return [
+        word.group()
+        for word in _ENGLISH_WORD_RE.finditer(text)
+        if not any(start <= word.start() and word.end() <= end for start, end in spans)
+    ]
+
+
+def check_untranslated_headings(body: str, body_start: int, reporter: _Reporter) -> None:
+    """英語のままの見出しを報告する。名前だけの見出しは、用語集に登録して通す。"""
+    for index, heading in _heading_lines(body):
+        text = _LINK_LABEL_RE.sub(r"\1", _EXPLICIT_HEADING_ID_RE.sub("", heading))
+        # コードの位置に「`」を残す。消すと前後の語がつながり、別の登録名に一致する
+        shown = _INLINE_CODE_RE.sub("`", text).replace("*", "").replace("’", "'")
+        words = _unregistered_english_words(" ".join(shown.split()))
+        if words:
+            reporter.err(
+                "heading-untranslated",
+                f'Heading "{text.strip()}" is still in English. Translate it, or if it is only '
+                f"a name, add it to docs/GLOSSARY.md (not in the glossary: {', '.join(words)})",
                 _to_absolute_line(index + 1, body_start),
             )
 
@@ -761,6 +802,7 @@ def lint_content(
             body, body_start, reporter, slug=slug, source_anchors=source_anchors
         )
     check_feature_names(body, body_start, reporter)
+    check_untranslated_headings(body, body_start, reporter)
     check_code_blocks(body, body_start, reporter)
     check_callouts(body, body_start, reporter)
     check_images(body, body_start, reporter)

@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from testim_parity.glossary_mask import load_glossary
 from testim_parity.project import PROJECT_ROOT
 from testim_parity.tools.lint_docs import (
     build_source_anchors,
@@ -42,7 +43,7 @@ def _make_doc(*, fm: dict[str, Any] | None = None, body: str | None = None) -> s
             else:
                 base[key] = value
     fm_lines = "\n".join(f"{k}: '{v}'" for k, v in base.items())
-    body_str = "## Section\n\nSome content.\n" if body is None else body
+    body_str = "## 概要\n\nSome content.\n" if body is None else body
     return f"---\n{fm_lines}\n---\n\n{body_str}"
 
 
@@ -217,6 +218,97 @@ class TestFeatureNamePreservation:
             _make_doc(body="Use the Testim Extension to record tests.\n"), _TEST_PATH
         )
         assert _rules(issues, "feature-name-japanese") == []
+
+
+class TestUntranslatedHeading:
+    @pytest.mark.parametrize(
+        "heading",
+        [
+            "Adding a grid",
+            "1. Adding a grid",
+            "Running a Test",
+            "Download to CSV",
+            "Prerequisites",
+            # 見出しの文が用語集に登録されていて、通っていたもの (#505 で登録を外した)
+            "Cancel a File Upload in Progress",
+            "Adding a CLI step",
+            "Using Parameters",
+            "Test Configuration Hooks Run Parameters",
+            "Coded email validation examples",
+            "Salesforce APEX Action Example",
+            "**Adding** a [grid](/docs/integrations/grid-management)",
+            "[Adding a grid](/docs/integrations/grid-management)",
+            "[Web](https://example.com/web) and [Mobile](https://example.com/mobile)",
+            "Adding a grid {#grid-の追加}",
+            "Adding a grid（Web・Mobile）",
+            "Adding a grid ー Web",
+            "Using `testim.config`",
+            "`--label` or `-l`",
+            "Adding a `CLI` step",  # コードを除いた Adding a step は登録名
+            "Adding a grid ##",
+        ],
+    )
+    def test_english_description_reported(self, heading: str) -> None:
+        issues = lint_content(_make_doc(body=f"本文\n\n### {heading}\n"), _TEST_PATH)
+        (hit,) = _rules(issues, "heading-untranslated")
+        assert hit["level"] == "error"
+        assert hit["line"] == 11  # body は 9 行目から始まり、見出しは body の 3 行目
+
+    def test_message_names_the_words_to_translate_or_register(self) -> None:
+        issues = lint_content(_make_doc(body="## Adding a Testim Editor step\n"), _TEST_PATH)
+        (hit,) = _rules(issues, "heading-untranslated")
+        assert '"Adding a Testim Editor step"' in hit["message"]
+        assert "Adding" in hit["message"].split("glossary")[1]
+        assert "Testim" not in hit["message"].split("glossary")[1]
+
+    @pytest.mark.parametrize(
+        "heading",
+        [
+            "Grid の追加 {#adding-a-grid}",
+            "要素が表示されていない（Element not visible）",
+            "Testim の Grid",
+            "Network Requests パラメーター",
+            "Grid 設定",
+            "Secrets Manager",
+            "**Secrets Manager** {#open-the-page}",
+            "[Secrets Manager](https://example.com/open) / [Secrets](https://example.com/page)",
+            "`return` / `throw`",
+            "**Secrets**  Manager",
+            "Tricentis Testim Copilot",  # 登録名の Tricentis Testim と Testim Copilot が重なる
+            "Secrets",
+            "Running Tests",
+            "Testim’s Activity",  # 用語集はまっすぐな「'」で書いてある
+            "Help Assistant",
+            "Hooks Visualization",
+            "Application Under Test (AUT) Viewer",
+            "intersect-with-operand",
+            # INVARIANT_TOKENS にだけある。2 つ目は一部 (Scroll) が用語集にもある
+            "FAQ",
+            "Scroll (to element/on page)",
+            "2024",
+        ],
+    )
+    def test_japanese_and_registered_names_allowed(self, heading: str) -> None:
+        issues = lint_content(_make_doc(body=f"## {heading}\n"), _TEST_PATH)
+        assert _rules(issues, "heading-untranslated") == []
+
+    def test_every_glossary_term_allowed(self) -> None:
+        # ``**Tier A: …**`` は分類の行で、用語ではない
+        terms = [term for term in load_glossary() if not term.startswith("**Tier ")]
+        issues = lint_content(_make_doc(body="\n\n".join(f"## {t}" for t in terms)), _TEST_PATH)
+        assert _rules(issues, "heading-untranslated") == []
+
+    def test_every_heading_in_page_checked(self) -> None:
+        body = "## 概要\n\n## Adding a grid\n\n## Secrets Manager\n\n### Editing a grid\n"
+        issues = _rules(lint_content(_make_doc(body=body), _TEST_PATH), "heading-untranslated")
+        assert [(i["line"], i["message"].split('"')[1]) for i in issues] == [
+            (11, "Adding a grid"),
+            (15, "Editing a grid"),
+        ]
+
+    def test_heading_like_line_in_code_ignored(self) -> None:
+        issues = lint_content(_make_doc(body="```bash\n# Install the package\n```\n"), _TEST_PATH)
+        assert _rules(issues, "heading-untranslated") == []
 
 
 # ---------------------------------------------------------------------------
@@ -774,7 +866,7 @@ class TestEdgeCases:
     def test_fully_valid_document_no_errors(self) -> None:
         content = _make_doc(
             body=(
-                "## Section\n\n"
+                "## 概要\n\n"
                 "Some content with [link](/docs/overview/testim-overview).\n\n"
                 "```js\nconst x = 1;\n```\n"
             )

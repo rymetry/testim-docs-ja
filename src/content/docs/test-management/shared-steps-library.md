@@ -41,7 +41,7 @@ keywords:
 ![Filter Shared Steps ペインでステップカテゴリなどの条件を設定する画面](/images/test-management/shared-steps-library/7ff70ce-Testim_057_r.png)
 
 2. Filter Shared Steps ペインで、1 つ以上のフィルター条件を選択します。
-3. **Apply** をクリックします。フィルターが適用され、条件を満たす共有ステップのみが表示されます。このフィルタリングされたビューの保存の詳細については、[Saving a Filtered View](/docs/test-management/saving-a-filtered-view) を参照してください。
+3. **Apply** をクリックします。フィルターが適用され、条件を満たす共有ステップのみが表示されます。このフィルタリングされたビューの保存の詳細については、[フィルタービューの保存](/docs/test-management/saving-a-filtered-view) を参照してください。
 
 :::note
 Filter Shared Steps ペインの下部にある **Reset filters** をクリックしてから **Apply** をクリックすることで、フィルターを削除できます。

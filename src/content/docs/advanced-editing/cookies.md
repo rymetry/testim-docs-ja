@@ -131,7 +131,7 @@ Cookie の値は、手入力または Get Cookie で取得したパラメータ�
 
 ![Cookie 機能のスクリーンショット](/images/advanced-features/cookies/3d4b48c-Testim_218.png)
 
-6. **Parameter Name** に、事前に作成した Cookie パラメーター／変数の名前を入力します。詳細は [Getting Cookies using the Get Cookie step](/docs/advanced-editing/cookies#getting-cookies-using-the-get-cookie-step) を参照してください。
+6. **Parameter Name** に、事前に作成した Cookie パラメーター／変数の名前を入力します。詳細は [Get Cookie ステップを使って Cookie を取得する](/docs/advanced-editing/cookies#getting-cookies-using-the-get-cookie-step) を参照してください。
 7. **back arrow** をクリックしてメインの **Editor** 画面に戻ります。
 
 ![Cookie 機能のスクリーンショット](/images/advanced-features/cookies/98be8c7-Testim_219a.png)
