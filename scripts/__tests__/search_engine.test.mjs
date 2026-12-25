@@ -409,6 +409,65 @@ describe('日本語の検索', () => {
     assert.equal(titles(docs, 'Testim テスト スケジューラー')[0], 'スケジューラーの設定');
   });
 
+  it('一般的な語だけを含む項目が多くても、もう一方の語を題名に含むページを先に出す', () => {
+    const names = ['Jira', 'Slack', 'GitHub', 'TestRail', 'Xray'];
+    const docs = [
+      ...names.map((name) => page(name, { description: `${name} との連携を説明します` })),
+      page('REST API', { description: 'キーを作成して、結果を取得します' }),
+      ...names.map((name) => page(`${name} の設定`, { description: 'API のキーを使います' })),
+    ];
+
+    assert.equal(titles(docs, 'API 連携')[0], 'REST API');
+    assert.equal(titles(docs, 'API と連携する方法')[0], 'REST API');
+  });
+
+  it('珍しい単語だけの短い題名より、多くの単語に一致した項目を先に出す', () => {
+    const description = '並列で動かします';
+    const docs = [
+      ...['記録', '編集', '共有', '削除'].map((name) => heading(`テストの${name}`)),
+      ...['設定', '更新'].map((name) => heading(`CLI の${name}`)),
+      page('並列', { description }),
+      page('CLI の使用', { description }),
+    ];
+
+    assert.equal(titles(docs, 'CLI テスト 並列')[0], 'CLI の使用');
+  });
+
+  it('一致した単語の数が同じなら、少ない項目にある単語に一致した項目を先に出す', () => {
+    const docs = [
+      ...['A', 'B', 'C', 'D'].map((name) => heading(`Grid ${name}`)),
+      page('並列', { description: 'Grid の API です' }),
+      page('並列の設定', { description: '並列で実行します' }),
+    ];
+
+    assert.equal(titles(docs, 'Grid 並列 実行')[0], '並列の設定');
+  });
+
+  it('ひらがなだけの語でも、題名かキーワードと同じなら探す', () => {
+    const tutorial = page('Web テスト入門', { keywords: ['はじめに'] });
+
+    assert.deepEqual(titles([heading('Testim'), heading('まとめ')], 'テスト まとめ'), ['まとめ']);
+    assert.deepEqual(titles([heading('Testim'), tutorial], 'モバイル はじめに'), [
+      'Web テスト入門',
+    ]);
+    assert.deepEqual(titles([heading('Testim'), heading('CLI について')], 'Testim について'), [
+      'Testim',
+    ]);
+  });
+
+  it('カタカナの複合語は、短い断片を除いた語でも見つかる', () => {
+    const docs = [
+      heading('ショートカットの追加'),
+      heading('ショートカットキー'),
+      heading('キーの追加'),
+    ];
+
+    assert.deepEqual(titles(docs, 'ショートカットキー'), [
+      'ショートカットキー',
+      'ショートカットの追加',
+    ]);
+  });
+
   it('検索語をそのまま含む見出しを、単語を多く含むだけのページより先に出す', () => {
     const docs = [
       page('保存されなかったテストの復旧', { keywords: ['テスト', '保存'] }),
@@ -549,8 +608,8 @@ describe('英語の検索', () => {
       ['grid parallel を設定', 'Grid の設定', 'Grid で Parallel の数を設定する手順を説明します'],
       [
         'Testim Web test を設定',
-        'Testim - Web, Webhook',
-        'Web の Test の数を設定する手順を説明します',
+        'Web, Webhook',
+        'Testim と Web の Test の数を設定する手順を説明します',
       ],
       ['test を記録', 'Test, Tests, Testim', 'Test の表示を一覧から記録する手順を説明します'],
     ];
@@ -606,6 +665,18 @@ describe('英語の検索', () => {
     const docs = [heading('labIdオプション'), heading('Sealights labId')];
 
     assert.deepEqual(titles(docs, 'labid'), ['Sealights labId', 'labIdオプション']);
+  });
+
+  it('少ない項目にある単語を、日本語の検索ほど優先しない', () => {
+    const description = 'Run your tests in parallel';
+    const docs = [
+      ...['1', '2', '3', '4'].map((name) => heading(`Test ${name}`)),
+      page('Test Grid', { description }),
+      page('Parallel', { description: 'Run tests on a remote grid with many browsers' }),
+      page('Run tests', { description }),
+    ];
+
+    assert.equal(titles(docs, 'run tests grid')[0], 'Run tests');
   });
 
   it('検索語の一部と同じ題名でも、特別に先に出さない', () => {

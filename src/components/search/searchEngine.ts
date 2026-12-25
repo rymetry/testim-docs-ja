@@ -65,20 +65,20 @@ const defaultSegmenter: WordSegmenter | null =
 
 /**
  * 「結果表示」のような複合語を分ける。漢字の 1 文字の断片は接頭辞か接尾辞なので除く。
- * カタカナの短い断片は「サーバーレス」の「レス」のように「レスポンス」にも一致するので、出たときは分けない。
+ * カタカナの短い断片は「サーバーレス」の「レス」のように「レスポンス」にも一致するので除き、代わりに元の語も使う。
  */
 function splitCompound(word: string, segmenter: WordSegmenter | null): string[] {
   if (!segmenter) return [word];
   const parts = [...segmenter.segment(word)].map(({ segment }) => segment);
   if (!STARTS_WITH_KATAKANA.test(word)) return parts.filter(({ length }) => length >= 2);
-  return parts.every(({ length }) => length >= 3) ? parts : [word];
+  const longParts = parts.filter(({ length }) => length >= 3);
+  return longParts.length === parts.length ? parts : [word, ...longParts];
 }
 
-/** 検索語を単語に分け、内容を表さない語を除く。 */
-function selectContentWords(query: string, segmenter: WordSegmenter | null): string[] {
-  return (query.replace(COMPOUND_VERB_PREFIX, '$1 ').match(WORD) ?? [])
-    .flatMap((word) => (COMPOUND.test(word) ? splitCompound(word, segmenter) : [word]))
-    .filter((word) => !STOP_WORD.test(word));
+function splitWords(text: string, segmenter: WordSegmenter | null): string[] {
+  return (text.replace(COMPOUND_VERB_PREFIX, '$1 ').match(WORD) ?? []).flatMap((word) =>
+    COMPOUND.test(word) ? splitCompound(word, segmenter) : [word]
+  );
 }
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -126,7 +126,7 @@ function toPhrasePattern(text: string, flags: string): RegExp {
 function createTitleOverlap(
   query: string,
   words: string[],
-  segmenter: WordSegmenter | null
+  toContentWords: (text: string) => string[]
 ): (title: string) => boolean {
   const japanesePatterns = words
     .filter((word) => JAPANESE.test(word))
@@ -147,7 +147,7 @@ function createTitleOverlap(
       compactQuery.includes(compact(title)) &&
       toPhrasePattern(title, 'iu').test(query) &&
       // 「テスト」のような 1 語の題名は、多くの検索語に含まれるので除く。
-      selectContentWords(title, segmenter).length > 1
+      toContentWords(title).length > 1
     );
   };
 }
@@ -159,12 +159,12 @@ function createTitleOverlap(
 function createRank(
   query: string,
   words: string[],
-  segmenter: WordSegmenter | null
+  toContentWords: (text: string) => string[]
 ): (doc: SearchDocument) => number {
   const equal = new RegExp(`^[${SEPARATORS}]*${toPattern(query)}[${SEPARATORS}]*$`, 'iu');
   const included = toPhrasePattern(query, 'iu');
   const isJapanese = JAPANESE.test(query);
-  const overlapsTitle = createTitleOverlap(query, words, segmenter);
+  const overlapsTitle = createTitleOverlap(query, words, toContentWords);
 
   return ({ title, description, keywords }) => {
     if (equal.test(title)) return 0;
@@ -268,6 +268,10 @@ export function createSearchEngine(
   segmenter: WordSegmenter | null = defaultSegmenter
 ): SearchEngine {
   const docsById = new Map(docs.map((doc) => [doc.id, doc]));
+  const names = new Set(docs.flatMap(({ title, keywords }) => [title, ...keywords]));
+  /** 内容を表さない語を除く。「はじめに」のように、題名かキーワードと同じ語は残す。 */
+  const toContentWords = (text: string) =>
+    splitWords(text, segmenter).filter((word) => !STOP_WORD.test(word) || names.has(word));
   /** 英語だけの検索で出る項目と順番が変わらないように、MiniSearch の標準の区切り方のままにする。 */
   const latinIndex = createIndex(docs, MiniSearch.getDefault('tokenize'));
   /** 使うのは打ち間違えたときだけなので、検索ダイアログを開くのが遅くならないように、そのときに作る。 */
@@ -291,17 +295,20 @@ export function createSearchEngine(
   };
 
   const search: SearchEngine['search'] = (query, category) => {
-    const contentWords = selectContentWords(query, segmenter);
+    const contentWords = toContentWords(query);
     const words = contentWords.length > 0 ? contentWords : (query.match(CHUNK) ?? []);
     const japaneseWords = words.filter((word) => JAPANESE.test(word));
     const latinWords = words.filter((word) => !JAPANESE.test(word));
     const isJapanese = JAPANESE.test(query);
-    // 日本語の検索語は一致した単語の珍しさで並べるので、「AI」に一致した項目を「API」に一致したとみなさない。
+    // 日本語の検索語は一致した単語の珍しさも使って並べるので、「AI」に一致した項目を「API」に一致したとみなさない。
     const matches = mergeMatches([
       ...japaneseWords.map(matchJapaneseWordOrSimilar),
       matchIndexedWords(latinWords, latinIndex, isJapanese ? isUnknownLatinWord : undefined),
     ]);
-    const rank = createRank(query, words, segmenter);
+    const rank = createRank(query, words, toContentWords);
+    // 日本語の検索語では、一致した単語が多く、珍しいほど先に出す。英語だけの検索語は、公開中の順番を保つ。
+    const toRelevance = ({ rarity, score }: { rarity: number; score: number }) =>
+      isJapanese ? rarity * score : score;
     const phrases = query.match(PHRASE) ?? [];
 
     return [...matches]
@@ -313,9 +320,7 @@ export function createSearchEngine(
       })
       .sort(
         (left, right) =>
-          left.rank - right.rank ||
-          (isJapanese ? right.match.rarity - left.match.rarity : 0) ||
-          right.match.score - left.match.score
+          left.rank - right.rank || toRelevance(right.match) - toRelevance(left.match)
       )
       .map(({ doc, match }) => ({ ...doc, terms: [...match.terms, query, ...phrases] }));
   };
