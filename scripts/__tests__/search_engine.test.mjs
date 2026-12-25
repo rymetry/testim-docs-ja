@@ -307,13 +307,23 @@ describe('日本語の検索', () => {
     assert.equal(titles(docs, 'テスト 並列')[0], 'スクリーンショットの比較テストを並列で実行する');
   });
 
-  it('一致した単語の数が同じなら、すべての単語の関連度を合わせて並べる', () => {
+  it('同じ単語に一致した項目は、すべての単語の関連度を合わせて並べる', () => {
     const docs = [
       page('検証', { description: 'テストとログイン' }),
       page('ログインの検証', { description: 'テストを始める前に状態を確かめる方法を説明します' }),
     ];
 
     assert.deepEqual(titles(docs, 'ログイン テスト'), ['ログインの検証', '検証']);
+  });
+
+  it('同じ単語に一致した項目は、少ない項目にある単語を題名に含む項目を先に出す', () => {
+    const docs = [
+      page('テストの一覧', { description: '並列で動かす手順を説明します' }),
+      page('並列の一覧', { description: 'テストを動かす手順を説明します' }),
+      ...['記録', '編集', '共有', '削除'].map((name) => heading(`テストの${name}`)),
+    ];
+
+    assert.equal(titles(docs, 'テスト 並列')[0], '並列の一覧');
   });
 
   it('似たキーワードを多く持つだけのページを先に出さない', () => {
@@ -347,6 +357,56 @@ describe('日本語の検索', () => {
     ];
 
     assert.deepEqual(titles(docs, 'ログイン'), ['ログイン処理のベストプラクティス', 'メール検証']);
+  });
+
+  it('見出しの前後に単語を足して検索しても、その見出しを先に出す', () => {
+    const description =
+      'Testim でのテストの記録、CLI の使い方、ブラウザの設定と、その方法を説明します';
+    const pages = ['Web', 'モバイル', 'API'].map((name) => page(`${name} の概要`, { description }));
+    const cases = [
+      ['Testim テストを記録する', 'テストを記録する'],
+      ['Testim でテストを記録する方法', 'テストを記録する'],
+      ['テストを記録する Testim', 'テストを記録する'],
+      ['testim cliの使い方', 'CLI の使い方'],
+      ['Testim ブラウザーの設定', 'ブラウザの設定'],
+    ];
+
+    for (const [query, title] of cases) {
+      assert.equal(titles([...pages, heading(title)], query)[0], title, query);
+    }
+  });
+
+  it('検索語の単語をすべて題名に含む項目を、題名が検索語の一部と同じだけの項目より先に出す', () => {
+    const docs = [heading('テストの実行'), heading('CLI で実行するテストを、並列で動かす')];
+
+    assert.equal(titles(docs, '並列 CLI テストの実行')[0], 'CLI で実行するテストを、並列で動かす');
+  });
+
+  it('1 語だけの題名は、検索語に含まれていても先に出さない', () => {
+    const docs = [heading('テスト'), page('結果', { description: 'テストの共有' })];
+
+    assert.equal(titles(docs, 'テストの共有')[0], '結果');
+    assert.equal(titles(docs, 'Testim テスト 共有')[0], '結果');
+  });
+
+  it('題名が、検索語の単語の途中から一致する項目を先に出さない', () => {
+    const docs = [
+      heading('行の追加'),
+      page('ステップ', { description: 'Testim の実行と、条件の追加を説明します' }),
+    ];
+
+    assert.equal(titles(docs, 'Testim 実行の追加')[0], 'ステップ');
+  });
+
+  it('多くの項目にある単語をいくつも含む項目より、少ない項目にある単語を含む項目を先に出す', () => {
+    const docs = [
+      ...['記録', '編集', '共有', '削除', '復元', '比較'].map((name) =>
+        heading(`Testim でテストを${name}する`)
+      ),
+      heading('スケジューラーの設定'),
+    ];
+
+    assert.equal(titles(docs, 'Testim テスト スケジューラー')[0], 'スケジューラーの設定');
   });
 
   it('検索語をそのまま含む見出しを、単語を多く含むだけのページより先に出す', () => {
@@ -468,7 +528,7 @@ describe('英語の検索', () => {
     assert.equal(titles(docs, 'API test')[0], 'API テスト');
   });
 
-  it('どこにもない単語は、つづりの近い単語を、一致した単語の数に入れる', () => {
+  it('どこにもない単語は、つづりの近い単語を、一致した単語に入れる', () => {
     const docs = [
       heading('Testim'),
       page('CLI のインストール', { description: 'testim connect でログインします' }),
@@ -515,7 +575,22 @@ describe('英語の検索', () => {
     assert.equal(titles(docs, 'testim conect の使い方')[0], 'Testim');
   });
 
-  it('入力の途中の単語も、一致した単語の数に入れる', () => {
+  it('2 つの検索語が同じ単語に一致した項目は、珍しいほうの検索語に一致したとみなす', () => {
+    const docs = [
+      ...['A', 'B', 'C', 'D', 'E'].map((name) => heading(`Test ${name}`)),
+      heading('設定'),
+      heading('設定 2'),
+      heading('Testim'),
+    ];
+
+    assert.deepEqual(titles(docs, 'Testim test 設定する').slice(0, 3), [
+      'Testim',
+      '設定',
+      '設定 2',
+    ]);
+  });
+
+  it('入力の途中の単語も、一致した単語に入れる', () => {
     const docs = [
       heading('Grid'),
       page('テストの並列実行', { description: 'Selenium Grid で Parallels を使います' }),
@@ -531,6 +606,15 @@ describe('英語の検索', () => {
     const docs = [heading('labIdオプション'), heading('Sealights labId')];
 
     assert.deepEqual(titles(docs, 'labid'), ['Sealights labId', 'labIdオプション']);
+  });
+
+  it('検索語の一部と同じ題名でも、特別に先に出さない', () => {
+    const docs = [
+      heading('Run tests'),
+      page('CLI for Testim', { description: 'Run your tests in parallel from the Testim CLI' }),
+    ];
+
+    assert.equal(titles(docs, 'Testim CLI run tests')[0], 'CLI for Testim');
   });
 
   it('同じ単語を含む題名は、短い題名を先に出す', () => {

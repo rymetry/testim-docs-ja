@@ -3,8 +3,8 @@ import MiniSearch from 'minisearch';
 import type { IndexedSearchDocument, SearchDocument, SearchEngine } from './types';
 
 type WordSegmenter = Pick<Intl.Segmenter, 'segment'>;
-/** 項目の id と、その項目に一致した単語の数、関連度、強調する語。 */
-type Matches = Map<string, { wordCount: number; score: number; terms: string[] }>;
+/** 項目の id と、その項目に一致した単語の珍しさの合計、関連度、強調する語。 */
+type Matches = Map<string, { rarity: number; score: number; terms: string[] }>;
 
 const KATAKANA = '\\p{Script=Katakana}ー';
 const JAPANESE_LETTERS = `${KATAKANA}\\p{Script=Hiragana}\\p{Script=Han}`;
@@ -83,6 +83,10 @@ function selectContentWords(query: string, segmenter: WordSegmenter | null): str
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** toPattern が無視する違いを、すべて取り除く。 */
+const compact = (text: string) =>
+  text.toLowerCase().replace(new RegExp(`[${SEPARATORS}ー]+`, 'gu'), '');
+
 /** text に一致する正規表現を作る。日本語の前後の空白、カタカナ語の語末の長音（短い語は除く）、記号の違いは無視する。 */
 function toPattern(text: string): string {
   const patterns = (text.match(CHUNK) ?? []).map((chunk) => {
@@ -118,24 +122,68 @@ function toPhrasePattern(text: string, flags: string): RegExp {
   );
 }
 
-/** 検索語と同じ題名は 0、題名に含むか同じキーワードがあれば 1、説明文かキーワードに含めば 2、その他は 3。 */
-function createPhraseRank(query: string): (doc: SearchDocument) => number {
+/** 題名と検索語の一方が、もう一方をすべて含むかを判定する関数を返す。順序と助詞の違いは、題名が検索語を含むときだけ無視する。 */
+function createTitleOverlap(
+  query: string,
+  words: string[],
+  segmenter: WordSegmenter | null
+): (title: string) => boolean {
+  const japanesePatterns = words
+    .filter((word) => JAPANESE.test(word))
+    .map((word) => toPhrasePattern(word, 'u'));
+  const latinWords = words.filter((word) => !JAPANESE.test(word)).map((word) => word.toLowerCase());
+  const compactQuery = compact(query);
+
+  return (title) => {
+    const titleWords = new Set<string>(title.toLowerCase().match(WORD));
+    if (
+      japanesePatterns.every((pattern) => pattern.test(title)) &&
+      latinWords.every((word) => titleWords.has(word))
+    ) {
+      return true;
+    }
+    // 正規表現を題名の数だけ作ると遅いので、含む見込みのある題名だけを調べる。
+    return (
+      compactQuery.includes(compact(title)) &&
+      toPhrasePattern(title, 'iu').test(query) &&
+      // 「テスト」のような 1 語の題名は、多くの検索語に含まれるので除く。
+      selectContentWords(title, segmenter).length > 1
+    );
+  };
+}
+
+/**
+ * 検索語と同じ題名は 0、題名に含むか同じキーワードがあれば 1、説明文かキーワードに含めば 2、その他は 4。
+ * 日本語の検索語では、その他のうち、題名と検索語の一方がもう一方をすべて含む項目を 3 とする。
+ */
+function createRank(
+  query: string,
+  words: string[],
+  segmenter: WordSegmenter | null
+): (doc: SearchDocument) => number {
   const equal = new RegExp(`^[${SEPARATORS}]*${toPattern(query)}[${SEPARATORS}]*$`, 'iu');
   const included = toPhrasePattern(query, 'iu');
+  const isJapanese = JAPANESE.test(query);
+  const overlapsTitle = createTitleOverlap(query, words, segmenter);
 
   return ({ title, description, keywords }) => {
     if (equal.test(title)) return 0;
     if (included.test(title) || keywords.some((keyword) => equal.test(keyword))) return 1;
-    return [description, ...keywords].some((text) => included.test(text)) ? 2 : 3;
+    if ([description, ...keywords].some((text) => included.test(text))) return 2;
+    return isJapanese && overlapsTitle(title) ? 3 : 4;
   };
 }
+
+/** 一致する項目が少ない単語ほど大きい値を返す。 */
+const toRarity = (matchCount: number, docCount: number) =>
+  Math.log(1 + docCount / (matchCount + 1));
 
 function mergeMatches(matchesOfWords: Matches[]): Matches {
   const merged: Matches = new Map();
   for (const [id, match] of matchesOfWords.flatMap((matches) => [...matches])) {
-    const previous = merged.get(id) ?? { wordCount: 0, score: 0, terms: [] };
+    const previous = merged.get(id) ?? { rarity: 0, score: 0, terms: [] };
     merged.set(id, {
-      wordCount: previous.wordCount + match.wordCount,
+      rarity: previous.rarity + match.rarity,
       score: previous.score + match.score,
       terms: [...previous.terms, ...match.terms],
     });
@@ -160,16 +208,26 @@ function matchIndexedWords(
     fuzzy: (word) => allowsTypo(word) && 0.2,
     boost: BOOST,
   });
-  // 「testim」と「test」が同じ「testim」に一致したら、1 つと数える。
-  const countWords = (queryTerms: string[], terms: string[]) =>
-    new Set(
-      queryTerms.map((word) => terms.filter((term) => term.startsWith(word)).sort()[0] ?? word)
-    ).size;
+  const rarities = words.map((word) => {
+    const queryTerm = word.toLowerCase();
+    const matched = results.filter(({ queryTerms }) => queryTerms.includes(queryTerm));
+    return { queryTerm, rarity: toRarity(matched.length, index.documentCount) };
+  });
+  // 「testim」と「test」が同じ「testim」に一致したら、珍しいほうだけを数える。
+  const sumRarity = (queryTerms: string[], terms: string[]) => {
+    const rarityOfTerm = new Map<string, number>();
+    for (const { queryTerm, rarity } of rarities) {
+      if (!queryTerms.includes(queryTerm)) continue;
+      const term = terms.filter((term) => term.startsWith(queryTerm)).sort()[0] ?? queryTerm;
+      rarityOfTerm.set(term, Math.max(rarityOfTerm.get(term) ?? 0, rarity));
+    }
+    return [...rarityOfTerm.values()].reduce((sum, rarity) => sum + rarity, 0);
+  };
   return new Map(
     results.map(({ id, score, terms, queryTerms }) => [
       id,
       {
-        wordCount: countWords(queryTerms, terms),
+        rarity: sumRarity(queryTerms, terms),
         score,
         // 「Editor画面」のように日本語とつながった語は、英数字だけを強調する。
         terms: terms.map((term) => term.match(WORD)?.[0] ?? term),
@@ -198,10 +256,10 @@ function matchJapaneseWord(word: string, docs: SearchDocument[]): Matches {
         BOOST.keywords * Math.max(0, ...keywords.map(scoreText)),
     }))
     .filter(({ score }) => score > 0);
-  const rarity = Math.log(1 + docs.length / (scores.length + 1));
+  const rarity = toRarity(scores.length, docs.length);
 
   return new Map(
-    scores.map(({ id, score }) => [id, { wordCount: 1, score: score * rarity, terms: [word] }])
+    scores.map(({ id, score }) => [id, { rarity, score: score * rarity, terms: [word] }])
   );
 }
 
@@ -238,12 +296,12 @@ export function createSearchEngine(
     const japaneseWords = words.filter((word) => JAPANESE.test(word));
     const latinWords = words.filter((word) => !JAPANESE.test(word));
     const isJapanese = JAPANESE.test(query);
-    // 日本語の検索語は一致した単語の数で並べるので、「API」に一致した項目と「AI」に一致した項目を同じ数にしない。
+    // 日本語の検索語は一致した単語の珍しさで並べるので、「AI」に一致した項目を「API」に一致したとみなさない。
     const matches = mergeMatches([
       ...japaneseWords.map(matchJapaneseWordOrSimilar),
       matchIndexedWords(latinWords, latinIndex, isJapanese ? isUnknownLatinWord : undefined),
     ]);
-    const rank = createPhraseRank(query);
+    const rank = createRank(query, words, segmenter);
     const phrases = query.match(PHRASE) ?? [];
 
     return [...matches]
@@ -256,7 +314,7 @@ export function createSearchEngine(
       .sort(
         (left, right) =>
           left.rank - right.rank ||
-          (isJapanese ? right.match.wordCount - left.match.wordCount : 0) ||
+          (isJapanese ? right.match.rarity - left.match.rarity : 0) ||
           right.match.score - left.match.score
       )
       .map(({ doc, match }) => ({ ...doc, terms: [...match.terms, query, ...phrases] }));
