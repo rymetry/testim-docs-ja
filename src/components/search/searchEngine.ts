@@ -582,6 +582,7 @@ export function createSearchEngine(
       matchesOfAllWords.size > 0 ? isSearchedAsChunk(chunk) : !ONLY_PARTICLE.test(chunk)
     );
     const matches: Matches = new Map([
+      // まとまりがすべて残れば、同じ検索を繰り返さない。
       ...(usedChunks.length === chunks.length
         ? matchesOfChunks
         : matchIndexedWords(usedChunks, chunkIndex)),
@@ -597,12 +598,15 @@ export function createSearchEngine(
       .flatMap(([id, match]) => {
         const doc = docsById.get(id);
         return doc && (!category || doc.category === category)
-          ? [{ doc, match, rank: rank(doc) }]
+          ? [{ doc, match, hasWord: matchesOfAllWords.has(id), rank: rank(doc) }]
           : [];
       })
       .sort(
         (left, right) =>
-          left.rank - right.rank || toRelevance(right.match) - toRelevance(left.match)
+          // まとまりだけで見つかった「ホスト」を、「テスト メモ」の「テスト」を含む項目より先に出さない。
+          Number(right.hasWord) - Number(left.hasWord) ||
+          left.rank - right.rank ||
+          toRelevance(right.match) - toRelevance(left.match)
       )
       .map(({ doc, match }) => ({ ...doc, terms: [...match.terms, query, ...phrases] }));
     return mixOrder(results, [...matchesOfChunks.keys()]);
