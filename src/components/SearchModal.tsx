@@ -29,10 +29,13 @@ export default function SearchModal() {
   const { groups, flatResults, totalCount, selectedIndex, setSelectedIndex, searchError } =
     useSearchResults({ searchEngine, query, selectedCategory });
 
-  /** 開いているページの見出しへは再読み込みせずに移動するので、先にダイアログを閉じる。 */
+  /**
+   * 開いているページの見出しへは再読み込みせずに移動するので、先にダイアログを閉じる。
+   * ほかのページへ移動するときは、ブラウザの「戻る」で検索結果に戻れるように、開いたままにする。
+   */
   const navigateTo = useCallback(
     (href: string) => {
-      closeModal();
+      if (new URL(href, window.location.href).pathname === window.location.pathname) closeModal();
       window.location.href = href;
     },
     [closeModal]

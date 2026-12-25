@@ -640,7 +640,46 @@ test('開いているページの見出しを検索して Enter を押すと、�
   await expect(page.getByRole('heading', { name: 'Enhanced mode の利点' })).toBeInViewport();
 });
 
-test('先頭の結果にマウスを置いたまま、検索結果をスクロールできる', async ({ page }) => {
+test('ほかのページの結果を開くときは、「戻る」で検索結果に戻れるように、ダイアログを閉じない', async ({
+  page,
+}) => {
+  await page.goto('/docs/overview/testim-overview');
+  // 204 を返すと、ブラウザは今のページに残る。
+  await page.route('**/docs/administration/api-access', (route) => route.fulfill({ status: 204 }));
+
+  const searchInput = await openSearch(page);
+  await searchInput.fill('REST API');
+  const request = page.waitForRequest('**/docs/administration/api-access');
+  await page.getByRole('option').filter({ hasText: 'Testim REST API' }).first().click();
+  await request;
+
+  await expect(searchInput).toHaveValue('REST API');
+  await expect(page.getByRole('option', { selected: true })).toBeVisible();
+});
+
+test('結果の行は、マウスを動かしたときだけ選ばれ、止まったマウスの下に現れただけでは選ばれない', async ({
+  page,
+}) => {
+  await page.goto('/docs/overview/testim-overview');
+  await page.mouse.move(640, 400);
+  await expect(async () => {
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+
+  await page.getByRole('combobox', { name: '検索クエリ' }).fill('編集したテストを保存する');
+  const selected = page.getByRole('option', { selected: true });
+  await expect(selected).toHaveText(/#編集したテストを保存する$/);
+  const optionUnderMouse = page.locator('[role=option]:hover');
+  await expect(optionUnderMouse).toHaveAttribute('aria-selected', 'false');
+
+  await page.mouse.move(642, 402);
+  await expect(optionUnderMouse).toHaveAttribute('aria-selected', 'true');
+});
+
+test('検索結果をスクロールしてから、マウスでほかの行を選んでも、一覧の位置は変わらない', async ({
+  page,
+}) => {
   await page.goto('/docs/overview/testim-overview');
 
   const searchInput = await openSearch(page);
@@ -651,11 +690,16 @@ test('先頭の結果にマウスを置いたまま、検索結果をスクロ�
     .hover({ position: { x: 100, y: 20 } });
 
   const list = page.locator('div:has(> #search-listbox)');
-  const firstOption = page.getByRole('option').first();
+  const readScrollTop = () => list.evaluate((element) => element.scrollTop);
   await page.mouse.wheel(0, 100);
-  await expect(firstOption).toHaveAttribute('aria-selected', 'false');
+  await expect.poll(readScrollTop).toBe(100);
+
+  const { x, y, width, height } = (await list.boundingBox())!;
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await expect(page.locator('[role=option]:hover')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'false');
   await page.mouse.wheel(0, 100);
-  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(200);
+  await expect.poll(readScrollTop).toBe(200);
 });
 
 test('モバイルのカテゴリナビゲーションからドキュメントへ遷移できる', async ({ page }) => {
