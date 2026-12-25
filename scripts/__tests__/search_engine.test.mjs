@@ -65,6 +65,13 @@ describe('日本語の検索', () => {
     ]);
   });
 
+  it('入力の途中のかな 1 文字では、かなが途中にあるだけの項目を出さない', () => {
+    const docs = [heading('ログインして実行する'), heading('すべての要素を選ぶ')];
+
+    assert.deepEqual(titles(docs, 'て'), []);
+    assert.deepEqual(titles(docs, 'す'), ['すべての要素を選ぶ']);
+  });
+
   it('ひらがなだけの検索語は、文字列を含む項目だけを出す', () => {
     const docs = [
       heading('ここからどうする'),
@@ -73,6 +80,7 @@ describe('日本語の検索', () => {
 
     assert.deepEqual(titles(docs, 'どうすればいい'), []);
     assert.deepEqual(titles(docs, 'すべて'), ['すべての要素を選ぶ']);
+    assert.deepEqual(titles([...docs, heading('接続できない')], 'できない'), ['接続できない']);
     assert.deepEqual(titles(docs, 'すべて ここから').sort(), [
       'ここからどうする',
       'すべての要素を選ぶ',
@@ -266,6 +274,16 @@ describe('日本語の検索', () => {
     assert.equal(titles(docs, '別ステップ')[0], '別のステップ');
   });
 
+  it('付いた漢字 1 文字を除くと検索語と同じになる題名を、漢字が説明にある項目より先に出す', () => {
+    const docs = [
+      ...headingsWith('テストデータ'),
+      page('テストデータ'),
+      page('テストデータの条件', { description: 'テストデータの名前とデータの名を指定する' }),
+    ];
+
+    assert.equal(titles(docs, 'テストデータ名')[0], 'テストデータ');
+  });
+
   it('カタカナ語に付いた漢字 1 文字がない題名も、ほかの単語をすべて含めば先に出す', () => {
     const docs = [
       ...headingsWith('テスト'),
@@ -376,7 +394,7 @@ describe('日本語の検索', () => {
     const docs = [heading('テストの実行'), heading('行の追加'), heading('データ行')];
 
     assert.deepEqual(titles(docs, '行').sort(), ['データ行', '行の追加']);
-    assert.equal(titles([page('実行', { description: '行' }), ...docs], '行').at(-1), '実行');
+    assert.equal(titles([page('実行', { description: '行を選ぶ' }), ...docs], '行').at(-1), '実行');
     assert.deepEqual(titles(docs, '行を追加'), ['行の追加', 'データ行']);
     assert.equal(titles([heading('実行を追加する'), ...docs], '行を追加')[0], '行の追加');
   });
@@ -388,6 +406,36 @@ describe('日本語の検索', () => {
     assert.deepEqual(titles(docs, 'テストを作る'), ['テストの作成']);
     assert.deepEqual(titles([...docs, heading('作り直す')], '作り方'), ['作り直す']);
     assert.deepEqual(titles([heading('待つ'), heading('待機')], '待ち').sort(), ['待つ', '待機']);
+  });
+
+  it('どこにもない動詞と同じ漢字があるだけの項目を、ほかの単語と同じ題名の項目より先に出さない', () => {
+    const docs = [
+      ...headingsWith('ステップ'),
+      page('ステップ'),
+      page('見積品目エディター'),
+      heading('ステップが見つからない'),
+      page('変換', { description: 'リードを商談に変換するステップ' }),
+    ];
+
+    for (const query of ['ステップ 見る', 'ステップを見る', 'ステップを変える']) {
+      assert.equal(titles(docs, query)[0], 'ステップ', query);
+    }
+  });
+
+  it('漢字 1 文字の単語がどこかにあれば、その単語がない題名を先に出さない', () => {
+    const docs = [
+      ...headingsWith('ステップ'),
+      page('ステップ'),
+      page('値の一覧', { description: 'ステップの設定' }),
+    ];
+
+    assert.equal(titles(docs, 'ステップ 値')[0], '値の一覧');
+  });
+
+  it('どこにもない動詞と同じ漢字の単語も題名にある項目を、ほかの単語だけがある項目より先に出す', () => {
+    const docs = [...headingsWith('データ'), heading('CSV データの入力'), heading('入力')];
+
+    assert.equal(titles(docs, 'データを入れる')[0], 'CSV データの入力');
   });
 
   it('漢字 3 文字の語がどこにもなければ、含まれる 2 文字の語で見つかる', () => {
@@ -564,6 +612,27 @@ describe('日本語の検索', () => {
     ]);
   });
 
+  it('題名の末尾にかっこで補足が付いた見出しも、検索語と同じキーワードを持つページより先に出す', () => {
+    const docs = [
+      page('ローカルで実行', {
+        description: 'テストをローカルで実行する',
+        keywords: ['ローカル実行'],
+      }),
+      heading('ローカル実行（デバッグなし）'),
+    ];
+
+    assert.equal(titles(docs, 'ローカル実行')[0], 'ローカル実行（デバッグなし）');
+
+    const longer = page('ローカル実行（デバッグなし）の手順', {
+      description: 'ローカル実行（デバッグなし）',
+      keywords: ['ローカル実行（デバッグなし）'],
+    });
+    assert.equal(
+      titles([longer, ...docs], 'ローカル実行（デバッグなし）')[0],
+      'ローカル実行（デバッグなし）'
+    );
+  });
+
   it('検索語の空白の有無が違っても、そのまま含む見出しとして扱う', () => {
     const docs = [heading('ショットのスクリーン'), heading('ログのスクリーンショットを有効にする')];
 
@@ -590,7 +659,7 @@ describe('日本語の検索', () => {
 
   it('検索語をそのまま説明文やキーワードに含む項目を、単語を題名に含むだけの項目より先に出す', () => {
     const docs = [
-      heading('実行の結果', { description: '実行と結果' }),
+      heading('結果を見て実行する', { description: '実行と、その結果' }),
       page('通知', {
         description: 'スケジューラーの実行結果を、画面ごとに分けて順に知らせる',
       }),
@@ -601,7 +670,7 @@ describe('日本語の検索', () => {
 
     const found = titles(docs, '実行結果');
     assert.deepEqual(found.slice(0, 2).sort(), ['Slack', '通知']);
-    assert.deepEqual(found.slice(2), ['実行の結果']);
+    assert.deepEqual(found.slice(2), ['結果を見て実行する']);
     assert.deepEqual(titles(docs, 'APK'), ['Mobile Apps', 'API テスト']);
   });
 
@@ -1289,16 +1358,10 @@ describe('英語の検索', () => {
     }
   });
 
-  it('英単語がどこにもなければ、日本語は助詞が付いたまとまりでも探す', () => {
-    const docs = [
-      ...headingsWith('設定'),
-      heading('Smart Locators の設定'),
-      heading('Testim Labs について'),
-      heading('テストについて学ぶ'),
-    ];
+  it('一致する単語がどこにもなければ、助詞が付いたまとまりで探す', () => {
+    const docs = [heading('Testim Labs について'), heading('テストについて学ぶ')];
     const labsDocs = [...docs, heading('CLI について')];
 
-    assert.equal(titles(docs, 'SmartLocators の設定')[0], 'Smart Locators の設定');
     assert.deepEqual(titles(docs, 'TestimLabs について'), ['Testim Labs について']);
     for (const query of ['Labs について', 'Labz について']) {
       assert.deepEqual(titles(labsDocs, query), ['Testim Labs について'], query);
@@ -1449,6 +1512,46 @@ describe('英語の検索', () => {
   });
 });
 
+describe('空白と記号で区切った語の一致', () => {
+  /** 「へようこそ」はひらがなだけなので単語とはみなされず、並べ方の規則では「Testim」だけの長い題名として後になる。 */
+  const docs = [
+    ...headingsWith('Testim', 10),
+    ...['Salesforce', 'モバイルテスト', 'グリッドとブラウザ'].map((name) =>
+      heading(`Testim for ${name}${name === 'Salesforce' ? ' ' : 'の世界 '}へようこそ`)
+    ),
+  ];
+  const positions = (docs, query, options) =>
+    titles(docs, query, options).flatMap((title, index) =>
+      title.endsWith('へようこそ') ? [index + 1] : []
+    );
+
+  it('区切った語が一致する順の n 番目の項目を、遅くとも 3n - 1 番目に出す', () => {
+    assert.deepEqual(positions(docs, 'Testim へようこそ'), [2, 5, 8]);
+  });
+
+  it('選んだカテゴリの項目だけで順番を数える', () => {
+    const otherDocs = Array.from({ length: 5 }, (_, index) =>
+      heading(`Testim ${index} へようこそ`, { category: '設定' })
+    );
+
+    assert.deepEqual(
+      positions([...otherDocs, ...docs], 'Testim へようこそ', { category: 'ガイド' }),
+      [2, 5, 8]
+    );
+  });
+
+  it('先頭の項目は変えない', () => {
+    const [first] = titles(docs, 'Testim へようこそ');
+    assert.match(first, /^Testim の項目/);
+  });
+
+  it('検索語の単語を 1 つも含まない項目は混ぜない', () => {
+    const docs = [heading('Appium への移行'), heading('editor からの実行')];
+
+    assert.deepEqual(titles(docs, 'Notion からの移行'), ['Appium への移行']);
+  });
+});
+
 describe('カテゴリの絞り込み', () => {
   it('選んだカテゴリの項目だけを出す', () => {
     const docs = [
@@ -1595,11 +1698,8 @@ describe('一致した語の強調', () => {
     assert.equal(highlight('ファイルのアップロード', 'アップロド'), 'ファイルの[アップロード]');
   });
 
-  it('英単語がどこにもないときに、助詞が付いたまとまりで見つかった項目も、助詞は強調しない', () => {
-    assert.equal(
-      highlight('Smart Locators の設定', 'SmartLocators の設定'),
-      'Smart Locators の[設定]'
-    );
+  it('助詞が付いたまとまりで見つかった項目は、まとまりが助詞だけでなければ、助詞を強調しない', () => {
+    assert.equal(highlight('editor からの実行', 'Notion からの移行'), 'editor からの[実行]');
     assert.equal(
       highlight('Testim Labs について', 'TestimLabs について'),
       'Testim Labs [について]'
@@ -1612,6 +1712,12 @@ describe('一致した語の強調', () => {
 
   it('単語の途中まで入力した箇所も強調する', () => {
     assert.equal(highlight('モバイルテスト入門', 'モバイルテス'), '[モバイルテス]ト入門');
+    assert.equal(highlight('まず要素を選ぶ', 'ま'), '[ま]ず要素を選ぶ');
+  });
+
+  it('英単語の先頭だけを入力しても、単語の全体を強調する', () => {
+    assert.equal(highlight('Testim Automate の設定', 'auto'), 'Testim [Automate] の設定');
+    assert.equal(highlight('Testim Automate の設定', 'auto 設定'), 'Testim [Automate] の[設定]');
   });
 
   it('カタカナ語の一部だけが同じ箇所は強調しない', () => {

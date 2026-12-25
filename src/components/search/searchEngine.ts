@@ -21,13 +21,13 @@ const LONG_WORD_LENGTH = 5;
 const LONG_KATAKANA_WORD = new RegExp(`^[${KATAKANA}]{${LONG_WORD_LENGTH},}$`, 'u');
 /** 漢字 1 文字と、その送り仮名。 */
 const SINGLE_KANJI = /^\p{Script=Han}\p{Script=Hiragana}?$/u;
+const SINGLE_HIRAGANA = /^\p{Script=Hiragana}$/u;
 const KANJI = /\p{Script=Han}/gu;
 const COMPOUND = new RegExp(`^(?:[${KATAKANA}]{6,}|\\p{Script=Han}{4,})$`, 'u');
 /** 空白と記号で区切ったまとまり。 */
 const CHUNK = new RegExp(`[^${SEPARATORS}]+`, 'gu');
 /** 漢字 1 文字の後のひらがなのうち、送り仮名ではないもの。「分からない」の「から」は送り仮名とみなす。 */
 const PARTICLE = '[をのがはにでとへもや]|から(?!な)|まで|より|だけ|など|ごと';
-const ONLY_PARTICLE = new RegExp(`^(?:${PARTICLE})$`, 'u');
 /** 「Web 記録方法」の「記録方法」のように、空白か記号で区切って入力した語。強調するときに使い、先頭の助詞は除く。 */
 const PHRASE = new RegExp(`[^${SEPARATORS}\\p{Script=Hiragana}][^${SEPARATORS}]*`, 'gu');
 const KATAKANA_WORD = new RegExp(`[${KATAKANA}]+`, 'gu');
@@ -179,6 +179,9 @@ function createRank(
   const toEqualPattern = (text: string) =>
     new RegExp(`^[${SEPARATORS}]*${toPattern(text)}[${SEPARATORS}]*$`, 'iu');
   const equalsQuery = toEqualPattern(query);
+  // 「テストデータ（再利用）」のように、末尾に補足が付いた題名も同じとみなす。
+  const titleEqualsQuery = (title: string) =>
+    equalsQuery.test(title) || equalsQuery.test(title.replace(/（[^）]*）$/u, ''));
   const includesQuery = toPhrasePattern(query, 'iu');
   const lettersOfNames = new Set(names.flat().map(toLetters));
   const equalsName = (title: string) => lettersOfNames.has(toLetters(title));
@@ -187,16 +190,19 @@ function createRank(
   const includesName = (title: string) => namePatterns.some((pattern) => pattern.test(title));
   const hasAffix = mainWords.length < words.length;
   const includesMainWords = createAllWordsMatch(mainWords);
+  const consistsOfMainWords = (title: string) =>
+    includesMainWords(title) &&
+    mainWords.reduce((rest, word) => rest.replaceAll(toLetters(word), ''), toLetters(title)) === '';
   const includesAllWords = createAllWordsMatch(words);
 
   const conditions: ((doc: SearchDocument) => boolean)[] = [
-    // 「テストデータ（再利用）」のように、題名の末尾に補足が付いたページも同じとみなす。
-    ({ title, type }) => type === 'page' && equalsQuery.test(title.replace(/（[^）]*）$/u, '')),
-    ({ title }) => equalsQuery.test(title),
+    ({ title, type }) => type === 'page' && titleEqualsQuery(title),
+    ({ title }) => titleEqualsQuery(title),
     ({ title, keywords }) =>
       includesQuery.test(title) || keywords.some((keyword) => equalsQuery.test(keyword)),
     ({ title }) => includesMainWords(title) && includesName(title),
-    ({ title }) => equalsName(title),
+    ({ title }) =>
+      equalsName(title) || (hasAffix && (includesAllWords(title) || consistsOfMainWords(title))),
     ({ description, keywords }) =>
       [description, ...keywords].some((text) => includesQuery.test(text)),
     // 「テスト前」の「前」が説明にだけある項目も、題名に「テスト」がある項目と同じ順にする。
@@ -225,10 +231,31 @@ function mergeMatches(matchesOfWords: Matches[]): Matches {
   return merged;
 }
 
+/**
+ * ids の順を results の順に混ぜる。results の先頭は変えず、ids の n 番目を、遅くとも 3n - 1 番目に出す。
+ * createRank の条件は、想定していない検索語では目的の項目を大きく下げることがあるので、
+ * 空白と記号で区切った語で探した順を ids に渡して、下がる幅を抑える。
+ */
+function mixOrder<T extends { id: string }>(results: T[], ids: string[]): T[] {
+  const positions = new Map(results.map(({ id }, index) => [id, index]));
+  const positionOf = (id: string) => positions.get(id) ?? Infinity;
+  ids
+    .filter((id) => positions.has(id))
+    .forEach((id, index) => positions.set(id, Math.min(positionOf(id), 2 * index + 0.5)));
+  return [...results].sort((left, right) => positionOf(left.id) - positionOf(right.id));
+}
+
 function createIndex(docs: SearchDocument[], tokenize: (text: string) => string[]) {
   const index = new MiniSearch<IndexedSearchDocument>({ fields: Object.keys(BOOST), tokenize });
   index.addAll(docs.map((doc) => ({ ...doc, keywords: doc.keywords.join(' ') })));
   return index;
+}
+
+/** words に一致した索引の語 term のうち、強調する部分を返す。「Editor画面」なら「Editor」、「からの実行」なら「実行」。 */
+function toHighlightedText(term: string, words: string[]): string {
+  // 「す」が「すべての要素」の先頭に一致したら、「す」だけを強調する。
+  const matched = words.find((word) => JAPANESE.test(word) && term.startsWith(word)) ?? term;
+  return matched.match(WORD)?.find((word) => !STOP_WORD.test(word)) ?? matched;
 }
 
 /** 単語の先頭か、つづりの近い単語（allowsTypo が false の単語は除く）に一致した項目を返す。 */
@@ -263,10 +290,7 @@ function matchIndexedWords(
       {
         rarity: sumRarity(queryTerms, terms),
         score,
-        // 「Editor画面」のように日本語とつながった語は、英数字だけを強調する。「の設定」の「の」は強調しない。
-        terms: terms
-          .map((term) => term.match(WORD)?.[0] ?? term)
-          .filter((term) => !ONLY_PARTICLE.test(term)),
+        terms: terms.map((term) => toHighlightedText(term, words)),
       },
     ])
   );
@@ -398,22 +422,6 @@ export function createSearchEngine(
   /** 日本語の検索語は一致した単語の珍しさも使って並べるので、「AI」に一致した項目を「API」に一致したとみなさない。 */
   const allowsTypo = (word: string) => word.length >= LONG_WORD_LENGTH || isUnknownLatinWord(word);
 
-  /**
-   * 「SmartLocators の設定」の「SmartLocators」のように、つづりの近い語もない英単語があれば、
-   * 残りの単語が一致する多くの項目に埋もれないように、「の設定」や「について」のような、助詞が付いたまとまりでも探す。
-   */
-  const matchChunksWithParticle = (query: string, words: string[]): Matches => {
-    const isMissing = (word: string) =>
-      !JAPANESE.test(word) &&
-      isUnknownLatinWord(word) &&
-      matchIndexedWords([word], chunkIndex).size === 0;
-    if (!words.some(isMissing)) return new Map();
-    const chunks = (query.match(CHUNK) ?? []).filter(
-      (chunk) => !words.includes(chunk) && !ONLY_PARTICLE.test(chunk)
-    );
-    return matchIndexedWords(chunks, chunkIndex);
-  };
-
   const matchJapaneseWord = (word: string, scores = scoreText(word)): Matches =>
     toMatches(scores, toRarity(scores.size, docs.length), [word]);
 
@@ -448,6 +456,9 @@ export function createSearchEngine(
     ]);
     return [first + second, second + third, ...withParticle];
   };
+
+  /** 「見る」のように、同じ漢字を含む項目でしか探せない単語。 */
+  const isUnknownVerb = (word: string) => SINGLE_KANJI.test(word) && scoreText(word).size === 0;
 
   /** どこにもない単語を、似た単語で探す。なければ、つづりの近い語で探す。短い語は、空白と記号で区切られた語とだけ比べる。 */
   const matchSimilarWord = (word: string): Matches => {
@@ -513,8 +524,10 @@ export function createSearchEngine(
       matchIndexedWords(latinWords, chunkIndex, isJapanese ? allowsTypo : undefined),
     ];
     const affixes = findKanjiAffixes(query);
-    // 「全テスト」の「全」がない項目の順を下げないように、付いた漢字は、題名に含むかを確かめる単語に入れない。
-    const mainWords = words.filter((word) => affixes.every(({ kanji }) => kanji !== word));
+    // 「全テスト」の「全」や、どこにもない「見る」がない項目の順を下げないように、題名に含むかを確かめる単語に入れない。
+    const mainWords = words.filter(
+      (word) => affixes.every(({ kanji }) => kanji !== word) && !isUnknownVerb(word)
+    );
     let names: string[][] = [];
 
     if (isJapanese) {
@@ -523,6 +536,11 @@ export function createSearchEngine(
 
       for (const [word, scores] of scoresOfWords) {
         if (!JAPANESE.test(word)) continue;
+        if (SINGLE_HIRAGANA.test(word)) {
+          // 入力の途中の「て」で、「ログインして」のような無関係な項目を出さない。
+          matchesOfWords.push(matchIndexedWords([word], chunkIndex));
+          continue;
+        }
         const affixedWords = affixes.filter(({ kanji }) => kanji === word);
         if (affixedWords.length > 0) {
           // 「ステップ数」の「数」だけに一致した「数値の検証」は出さない。
@@ -536,7 +554,6 @@ export function createSearchEngine(
           );
         }
       }
-      matchesOfWords.push(matchChunksWithParticle(query, words));
       for (const pair of toNeighborPairs(query, words)) {
         const scores = scoreText(pair.text);
         // 2 語の分と重ねて数えないように、珍しいほうの語を超える珍しさだけを加える。助詞は強調しないので、強調する語には入れない。
@@ -546,14 +563,17 @@ export function createSearchEngine(
       }
       names = findNames(query, mainWords, countOf);
     }
-    const matches = mergeMatches(matchesOfWords);
+    const matchesOfChunks = matchIndexedWords(query.match(CHUNK) ?? [], chunkIndex);
+    const matchesOfAllWords = mergeMatches(matchesOfWords);
+    // 「TestimLabs について」のように、どの単語もどこにもなければ、「について」のような助詞だけのまとまりでも探す。
+    const matches = matchesOfAllWords.size > 0 ? matchesOfAllWords : matchesOfChunks;
     // 英語だけの検索語は、MiniSearch の順のままにする。
     const rank = isJapanese ? createRank(query, words, mainWords, names) : () => 0;
     // rank が同じ項目は、日本語の検索語なら一致した単語が多く珍しいほど、英語だけなら MiniSearch の点が高いほど先に出す。
     const toRelevance = ({ rarity, score }: { rarity: number; score: number }) =>
       isJapanese ? rarity * score : score;
 
-    return [...matches]
+    const results = [...matches]
       .flatMap(([id, match]) => {
         const doc = docsById.get(id);
         return doc && (!category || doc.category === category)
@@ -565,6 +585,7 @@ export function createSearchEngine(
           left.rank - right.rank || toRelevance(right.match) - toRelevance(left.match)
       )
       .map(({ doc, match }) => ({ ...doc, terms: [...match.terms, query, ...phrases] }));
+    return isJapanese ? mixOrder(results, [...matchesOfChunks.keys()]) : results;
   };
 
   return { search };
