@@ -15,7 +15,7 @@ export type IndexedSearchDocument = Omit<SearchDocument, 'keywords'> & {
 };
 
 export type SearchResult = SearchDocument & {
-  /** 一致した単語と、日本語を含む検索語。`splitByMatch` に渡して一致した箇所を求める。 */
+  /** 一致した単語と、検索語、その空白で区切ったまとまり。`splitByMatch` に渡して一致した箇所を求める。 */
   terms: string[];
 };
 

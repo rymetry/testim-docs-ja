@@ -226,7 +226,10 @@ describe('日本語の検索', () => {
   });
 
   it('検索語の端の記号がなくても、そのまま含む見出しとして扱う', () => {
-    const docs = [heading('実行したテスト'), heading('ローカルでテストを実行する（Web）')];
+    const docs = [
+      heading('テストの実行', { description: 'テストを実行' }),
+      heading('ローカルでテストを実行する（Web）'),
+    ];
 
     for (const query of ['テストを実行する。', '「テストを実行する」']) {
       assert.equal(titles(docs, query)[0], 'ローカルでテストを実行する（Web）');
@@ -235,8 +238,10 @@ describe('日本語の検索', () => {
 
   it('検索語をそのまま説明文やキーワードに含む項目を、単語を題名に含むだけの項目より先に出す', () => {
     const docs = [
-      heading('実行の結果'),
-      page('通知', { description: 'スケジューラーの実行結果を知らせる' }),
+      heading('実行の結果', { description: '実行と結果' }),
+      page('通知', {
+        description: 'スケジューラーの実行結果を、画面ごとに分けて順に知らせる',
+      }),
       page('Slack', { keywords: ['通知', 'テストの実行結果の共有', '統合'] }),
       page('Mobile Apps', { description: 'アプリのバイナリである APK を追加する' }),
       heading('API テスト'),
@@ -369,6 +374,8 @@ describe('日本語の検索', () => {
       ['テストを記録する Testim', 'テストを記録する'],
       ['testim cliの使い方', 'CLI の使い方'],
       ['Testim ブラウザーの設定', 'ブラウザの設定'],
+      ['Testim テストを記録する', 'ステップ 4: テストを記録する'],
+      ['Testim エクスポートパラメーター', 'エクスポートパラメーター（JavaScript）'],
     ];
 
     for (const [query, title] of cases) {
@@ -387,15 +394,6 @@ describe('日本語の検索', () => {
 
     assert.equal(titles(docs, 'テストの共有')[0], '結果');
     assert.equal(titles(docs, 'Testim テスト 共有')[0], '結果');
-  });
-
-  it('題名が、検索語の単語の途中から一致する項目を先に出さない', () => {
-    const docs = [
-      heading('行の追加'),
-      page('ステップ', { description: 'Testim の実行と、条件の追加を説明します' }),
-    ];
-
-    assert.equal(titles(docs, 'Testim 実行の追加')[0], 'ステップ');
   });
 
   it('多くの項目にある単語をいくつも含む項目より、少ない項目にある単語を含む項目を先に出す', () => {
@@ -419,6 +417,48 @@ describe('日本語の検索', () => {
 
     assert.equal(titles(docs, 'API 連携')[0], 'REST API');
     assert.equal(titles(docs, 'API と連携する方法')[0], 'REST API');
+  });
+
+  it('空白で区切った検索語の 2 語以上のまとまりを含む見出しを、説明文だけに含む項目より先に出す', () => {
+    const cases = [
+      ['Testim カスタムステップ', 'カスタムステップ（JavaScript）'],
+      ['Testim のカスタムステップ', 'カスタムステップ（JavaScript）'],
+      ['Testim webテスト', 'Web テスト（入門）'],
+    ];
+
+    for (const [query, title] of cases) {
+      const description = 'カスタムステップと Web テストを Testim で使います';
+      const docs = [heading('Testim ステップ', { description }), heading(title)];
+
+      assert.equal(titles(docs, query)[0], title, query);
+    }
+  });
+
+  it('隣り合う 2 語を続けて含む項目を、離れた場所に含む項目より先に出す', () => {
+    const docs = [
+      heading('保存先とテストの一覧'),
+      heading('編集したテストを保存した後の操作'),
+      page('Testim', { description: '編集と保存' }),
+    ];
+
+    assert.equal(titles(docs, 'テストを保存する手順')[0], '編集したテストを保存した後の操作');
+    assert.equal(
+      titles(
+        [
+          heading('テストと Web の一覧', { description: 'テストの手順と Web' }),
+          heading('Web テストの一覧', { description: '手順です' }),
+        ],
+        'web テスト 手順'
+      )[0],
+      'Web テストの一覧'
+    );
+    assert.equal(
+      titles(
+        [heading('記録', { description: '編集の記録' }), heading('テストの編集')],
+        'テストの記録とテストの編集'
+      )[0],
+      'テストの編集'
+    );
   });
 
   it('珍しい単語だけの短い題名より、多くの単語に一致した項目を先に出す', () => {
@@ -636,17 +676,24 @@ describe('英語の検索', () => {
 
   it('2 つの検索語が同じ単語に一致した項目は、珍しいほうの検索語に一致したとみなす', () => {
     const docs = [
-      ...['A', 'B', 'C', 'D', 'E'].map((name) => heading(`Test ${name}`)),
-      heading('設定'),
-      heading('設定 2'),
-      heading('Testim'),
+      ...['A', 'B', 'C'].map((name) => heading(`Test ${name}`)),
+      heading('設定 A'),
+      page('Test の設定', { description: '設定を変えます' }),
+      page('Test 設定 一覧', { description: 'Test の手順です' }),
+      heading('Testim の設定'),
     ];
 
-    assert.deepEqual(titles(docs, 'Testim test 設定する').slice(0, 3), [
-      'Testim',
-      '設定',
-      '設定 2',
-    ]);
+    assert.equal(titles(docs, 'Testim test 設定')[0], 'Testim の設定');
+  });
+
+  it('日本語と組み合わせた検索でも、少ない項目にある英単語を含む項目を先に出す', () => {
+    const docs = [
+      ...['A', 'B', 'C'].map((name) => heading(`Testim の機能 ${name}`)),
+      heading('Testim の統合'),
+      heading('qTest'),
+    ];
+
+    assert.equal(titles(docs, 'Testim qTest 統合')[0], 'qTest');
   });
 
   it('入力の途中の単語も、一致した単語に入れる', () => {
@@ -679,13 +726,24 @@ describe('英語の検索', () => {
     assert.equal(titles(docs, 'run tests grid')[0], 'Run tests');
   });
 
-  it('検索語の一部と同じ題名でも、特別に先に出さない', () => {
-    const docs = [
-      heading('Run tests'),
-      page('CLI for Testim', { description: 'Run your tests in parallel from the Testim CLI' }),
-    ];
+  it('検索語の一部を続けて含む題名や、すべての単語を含む題名を、日本語の検索ほど優先しない', () => {
+    const fromCli = { description: 'Run tests from the CLI' };
 
-    assert.equal(titles(docs, 'Testim CLI run tests')[0], 'CLI for Testim');
+    assert.equal(
+      titles(
+        [
+          heading('Run tests', fromCli),
+          heading('Tests in the CLI', { description: 'Tests run in parallel' }),
+          heading('Run in parallel', fromCli),
+        ],
+        'CLI run tests'
+      )[0],
+      'Tests in the CLI'
+    );
+    assert.equal(
+      titles([heading('CLI tests to run'), heading('Run tests', fromCli)], 'run CLI tests')[0],
+      'Run tests'
+    );
   });
 
   it('同じ単語を含む題名は、短い題名を先に出す', () => {
@@ -813,6 +871,10 @@ describe('一致した語の強調', () => {
       highlight('ステップ 5: テストを保存する', 'テストの保存'),
       'ステップ 5: [テスト]を[保存]する'
     );
+  });
+
+  it('隣り合う 2 語が続けて一致しても、間の助詞は強調しない', () => {
+    assert.equal(highlight('テストを保存しました', 'テストを保存する'), '[テスト]を[保存]しました');
   });
 
   it('長音で区切られた単語も、長音まで強調する', () => {

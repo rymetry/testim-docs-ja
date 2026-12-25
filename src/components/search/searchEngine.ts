@@ -83,10 +83,6 @@ function splitWords(text: string, segmenter: WordSegmenter | null): string[] {
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** toPattern が無視する違いを、すべて取り除く。 */
-const compact = (text: string) =>
-  text.toLowerCase().replace(new RegExp(`[${SEPARATORS}ー]+`, 'gu'), '');
-
 /** text に一致する正規表現を作る。日本語の前後の空白、カタカナ語の語末の長音（短い語は除く）、記号の違いは無視する。 */
 function toPattern(text: string): string {
   const patterns = (text.match(CHUNK) ?? []).map((chunk) => {
@@ -122,55 +118,41 @@ function toPhrasePattern(text: string, flags: string): RegExp {
   );
 }
 
-/** 題名と検索語の一方が、もう一方をすべて含むかを判定する関数を返す。順序と助詞の違いは、題名が検索語を含むときだけ無視する。 */
-function createTitleOverlap(
-  query: string,
-  words: string[],
-  toContentWords: (text: string) => string[]
-): (title: string) => boolean {
-  const japanesePatterns = words
-    .filter((word) => JAPANESE.test(word))
-    .map((word) => toPhrasePattern(word, 'u'));
+/** 題名が、words をすべて含むか、phrases のどれかをそのまま含むかを判定する関数を返す。 */
+function createTitleMatch(words: string[], phrases: string[]): (title: string) => boolean {
+  const toPatterns = (texts: string[]) => texts.map((text) => toPhrasePattern(text, 'iu'));
+  const japanesePatterns = toPatterns(words.filter((word) => JAPANESE.test(word)));
   const latinWords = words.filter((word) => !JAPANESE.test(word)).map((word) => word.toLowerCase());
-  const compactQuery = compact(query);
+  const phrasePatterns = toPatterns(phrases);
 
   return (title) => {
     const titleWords = new Set<string>(title.toLowerCase().match(WORD));
-    if (
+    const includesAllWords =
       japanesePatterns.every((pattern) => pattern.test(title)) &&
-      latinWords.every((word) => titleWords.has(word))
-    ) {
-      return true;
-    }
-    // 正規表現を題名の数だけ作ると遅いので、含む見込みのある題名だけを調べる。
-    return (
-      compactQuery.includes(compact(title)) &&
-      toPhrasePattern(title, 'iu').test(query) &&
-      // 「テスト」のような 1 語の題名は、多くの検索語に含まれるので除く。
-      toContentWords(title).length > 1
-    );
+      latinWords.every((word) => titleWords.has(word));
+    return includesAllWords || phrasePatterns.some((pattern) => pattern.test(title));
   };
 }
 
 /**
  * 検索語と同じ題名は 0、題名に含むか同じキーワードがあれば 1、説明文かキーワードに含めば 2、その他は 4。
- * 日本語の検索語では、その他のうち、題名と検索語の一方がもう一方をすべて含む項目を 3 とする。
+ * 日本語の検索語では、その他のうち、題名が words をすべて含むか、phrases のどれかをそのまま含む項目を 3 とする。
  */
 function createRank(
   query: string,
   words: string[],
-  toContentWords: (text: string) => string[]
+  phrases: string[]
 ): (doc: SearchDocument) => number {
   const equal = new RegExp(`^[${SEPARATORS}]*${toPattern(query)}[${SEPARATORS}]*$`, 'iu');
   const included = toPhrasePattern(query, 'iu');
   const isJapanese = JAPANESE.test(query);
-  const overlapsTitle = createTitleOverlap(query, words, toContentWords);
+  const matchesTitle = createTitleMatch(words, phrases);
 
   return ({ title, description, keywords }) => {
     if (equal.test(title)) return 0;
     if (included.test(title) || keywords.some((keyword) => equal.test(keyword))) return 1;
     if ([description, ...keywords].some((text) => included.test(text))) return 2;
-    return isJapanese && overlapsTitle(title) ? 3 : 4;
+    return isJapanese && matchesTitle(title) ? 3 : 4;
   };
 }
 
@@ -236,11 +218,26 @@ function matchIndexedWords(
   );
 }
 
-/** 多くの項目に現れる単語ほど点を低くし、短い文字列の一致ほど点を高くする。 */
-function matchJapaneseWord(word: string, docs: SearchDocument[]): Matches {
-  const pattern = toPhrasePattern(word, 'u');
+/**
+ * 「テストを保存する」の「テストを保存」のような、隣り合う 2 語を、間の文字も含めて返す。
+ * 2 語を離れた場所に含む項目より、続けて含む項目を先に出すために使う。
+ */
+function toNeighborPairs(query: string, words: string[]): string[] {
+  let position = 0;
+  const spans = words.flatMap((word) => {
+    const start = query.indexOf(word, position);
+    if (start < 0) return [];
+    position = start + word.length;
+    return [{ start, end: position }];
+  });
+  return spans.slice(1).map(({ end }, index) => query.slice(spans[index].start, end));
+}
+
+/** word を文字列として含む項目を返す。多くの項目に現れる単語ほど点を低くし、短い文字列の一致ほど点を高くする。 */
+function matchSubstring(word: string, docs: SearchDocument[], terms = [word]): Matches {
+  const pattern = toPhrasePattern(word, 'iu');
   const wordStartPattern = STARTS_WITH_KATAKANA.test(word)
-    ? new RegExp(`(^|[^${KATAKANA}])${toPattern(word)}`, 'u')
+    ? new RegExp(`(^|[^${KATAKANA}])${toPattern(word)}`, 'iu')
     : pattern;
   const scoreText = (text: string) => {
     if (!pattern.test(text)) return 0;
@@ -258,9 +255,7 @@ function matchJapaneseWord(word: string, docs: SearchDocument[]): Matches {
     .filter(({ score }) => score > 0);
   const rarity = toRarity(scores.length, docs.length);
 
-  return new Map(
-    scores.map(({ id, score }) => [id, { rarity, score: score * rarity, terms: [word] }])
-  );
+  return new Map(scores.map(({ id, score }) => [id, { rarity, score: score * rarity, terms }]));
 }
 
 export function createSearchEngine(
@@ -284,14 +279,14 @@ export function createSearchEngine(
 
   /** どこにもない単語は、カタカナ語ならつづりの近い単語、漢字 3 文字の「変数名」なら「変数」と「数名」、「作る」なら「作」で始まる単語で探す。 */
   const matchJapaneseWordOrSimilar = (word: string): Matches => {
-    const matches = matchJapaneseWord(word, docs);
+    const matches = matchSubstring(word, docs);
     if (matches.size > 0) return matches;
     if (LONG_KATAKANA_WORD.test(word)) return matchIndexedWords([word], getKatakanaIndex());
 
     const stems = THREE_KANJI.test(word)
       ? [word.slice(0, 2), word.slice(1)]
       : (word.match(/^\p{Script=Han}(?=\p{Script=Hiragana})/u) ?? []);
-    return mergeMatches(stems.map((stem) => matchJapaneseWord(stem, docs)));
+    return mergeMatches(stems.map((stem) => matchSubstring(stem, docs)));
   };
 
   const search: SearchEngine['search'] = (query, category) => {
@@ -301,15 +296,20 @@ export function createSearchEngine(
     const latinWords = words.filter((word) => !JAPANESE.test(word));
     const isJapanese = JAPANESE.test(query);
     // 日本語の検索語は一致した単語の珍しさも使って並べるので、「AI」に一致した項目を「API」に一致したとみなさない。
+    const neighborPairs = isJapanese ? toNeighborPairs(query, words) : [];
     const matches = mergeMatches([
       ...japaneseWords.map(matchJapaneseWordOrSimilar),
+      // 助詞は強調しないので、強調する語には入れない。
+      ...neighborPairs.map((pair) => matchSubstring(pair, docs, [])),
       matchIndexedWords(latinWords, latinIndex, isJapanese ? isUnknownLatinWord : undefined),
     ]);
-    const rank = createRank(query, words, toContentWords);
+    const phrases = query.match(PHRASE) ?? [];
+    /** 「Testim ステップ結果」の「ステップ結果」のような、2 語以上のまとまり。 */
+    const compoundPhrases = phrases.filter((phrase) => toContentWords(phrase).length > 1);
+    const rank = createRank(query, words, compoundPhrases);
     // 日本語の検索語では、一致した単語が多く、珍しいほど先に出す。英語だけの検索語は、公開中の順番を保つ。
     const toRelevance = ({ rarity, score }: { rarity: number; score: number }) =>
       isJapanese ? rarity * score : score;
-    const phrases = query.match(PHRASE) ?? [];
 
     return [...matches]
       .flatMap(([id, match]) => {
