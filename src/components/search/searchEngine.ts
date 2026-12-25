@@ -82,14 +82,17 @@ function splitWords(text: string, splitCompound: (word: string) => string[]): st
   );
 }
 
-const withoutLongVowels = (word: string) => word.replaceAll('ー', '');
+const withoutLastLongVowel = (text: string) => text.replace(LAST_LONG_VOWEL, '$1');
+
+/** 入力で抜けやすい、長音と「ッ」を除いたつづり。 */
+const toBareSpelling = (word: string) => word.replace(/[ーッ]/g, '');
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** text に一致する正規表現を作る。日本語の前後の空白、カタカナ語の語末の長音（短い語は除く）、記号の違いは無視する。 */
 function toPattern(text: string): string {
   const patterns = (text.match(CHUNK) ?? []).map((chunk) => {
-    const characters = [...chunk.replace(LAST_LONG_VOWEL, '$1')];
+    const characters = [...withoutLastLongVowel(chunk)];
     return characters
       .map((character, index) => {
         const next = characters[index + 1] ?? '';
@@ -285,13 +288,17 @@ export function createSearchEngine(
   const getKatakanaIndex = () =>
     (katakanaIndex ??= createIndex(docs, (text) => text.match(KATAKANA_WORD) ?? []));
 
+  /** 項目に単独で現れるカタカナ語。語末の長音は除く。 */
   let katakanaWords: Set<string> | undefined;
   const getKatakanaWords = () =>
     (katakanaWords ??= new Set(
       docs.flatMap(({ title, description, keywords }) =>
-        [title, description, ...keywords].flatMap((text) => text.match(KATAKANA_WORD) ?? [])
+        [title, description, ...keywords].flatMap(
+          (text) => withoutLastLongVowel(text).match(KATAKANA_WORD) ?? []
+        )
       )
     ));
+  const isKatakanaWord = (word: string) => getKatakanaWords().has(withoutLastLongVowel(word));
 
   /**
    * 「テストクローン」のようなカタカナの複合語を、項目に単独で現れる語に分ける。分けきれなければ空の配列を返す。
@@ -303,7 +310,7 @@ export function createSearchEngine(
     for (let end = 2; end <= word.length; end += 1) {
       for (const [start, parts] of partsUntil) {
         const part = word.slice(start, end);
-        if (part.length > 1 && part !== word && getKatakanaWords().has(part)) {
+        if (part.length > 1 && part !== word && isKatakanaWord(part)) {
           partsUntil.set(end, [...parts, part]);
         }
       }
@@ -323,7 +330,7 @@ export function createSearchEngine(
     if (!STARTS_WITH_KATAKANA.test(word)) return segments.filter(({ length }) => length >= 2);
     const katakanaWords = splitIntoKatakanaWords(word);
     const parts = katakanaWords.length > 0 ? katakanaWords : segments;
-    const usedParts = parts.filter((part) => part.length >= 3 && getKatakanaWords().has(part));
+    const usedParts = parts.filter((part) => part.length >= 3 && isKatakanaWord(part));
     return usedParts.length === parts.length ? parts : [word, ...usedParts];
   };
 
@@ -359,15 +366,15 @@ export function createSearchEngine(
 
   /**
    * どこにもない単語の代わりに探す語を返す。
-   * - 「レポト」: 「レポート」のように、長音だけが違う単語。
+   * - 「レポト」: 「レポート」のように、長音か「ッ」だけが違う単語。
    * - 「取り消し」: 送り仮名の違う「取り消す」や「取消」に合う、「取り消」と「取消」。
    * - 「変数名」: 前後の 2 文字の「変数」と「数名」、間に助詞が入った「変数の名」など。
    * - 「要素非表示」「コピーボタン」: 項目にある語に分けた「要素」と「非表示」、「コピー」と「ボタン」。
    */
   const toSimilarWords = (word: string): string[] => {
     if (STARTS_WITH_KATAKANA.test(word)) {
-      const spelling = withoutLongVowels(word);
-      const variants = [...getKatakanaWords()].filter((w) => withoutLongVowels(w) === spelling);
+      const spelling = toBareSpelling(word);
+      const variants = [...getKatakanaWords()].filter((w) => toBareSpelling(w) === spelling);
       return variants.length > 0 && spelling.length >= 3 ? variants : splitIntoKatakanaWords(word);
     }
     if (!KANJI_WORD.test(word)) {

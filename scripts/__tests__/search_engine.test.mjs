@@ -159,6 +159,22 @@ describe('日本語の検索', () => {
     ]);
   });
 
+  it('カタカナの複合語を分けるときも、語末の長音の有無は区別しない', () => {
+    const docs = [
+      heading('ユーザーのロール'),
+      heading('ブラウザの実行ログ'),
+      heading('パラメーターの一覧'),
+    ];
+
+    for (const segmenter of [undefined, NO_SEGMENTER]) {
+      assert.deepEqual(titles(docs, 'ユーザロール', { segmenter }), ['ユーザーのロール']);
+      assert.deepEqual(titles(docs, 'ブラウザーログ', { segmenter }), ['ブラウザの実行ログ']);
+    }
+    for (const query of ['パラメータリスト', 'パラメーターリスト']) {
+      assert.deepEqual(titles(docs, query), ['パラメーターの一覧'], query);
+    }
+  });
+
   it('カタカナの複合語は、できるだけ短い語に分ける', () => {
     const docs = [
       heading('ファイルアップロードの検証'),
@@ -885,13 +901,15 @@ describe('日本語の検索', () => {
     assert.deepEqual(titles(docs, 'テスト'), []);
   });
 
-  it('どこにもないカタカナ語は、長音だけが違う単語で見つかる', () => {
+  it('どこにもないカタカナ語は、長音か「ッ」だけが違う単語で見つかる', () => {
     const docs = [heading('レポートの共有'), heading('ポート番号'), heading('ホストの設定')];
 
     for (const query of ['レポト', 'レーポト', 'レポトの共有']) {
       assert.equal(titles(docs, query)[0], 'レポートの共有', query);
     }
     assert.deepEqual(titles(docs, 'レポト'), ['レポートの共有']);
+    assert.deepEqual(titles([heading('メッセージの抽出')], 'メセージ'), ['メッセージの抽出']);
+    assert.deepEqual(titles([heading('バッグ')], 'バグ'), []);
     assert.deepEqual(titles(docs, 'コスト'), []);
     for (const text of [{ description: '画面をスクロールする' }, { keywords: ['スクロール'] }]) {
       assert.deepEqual(titles([...docs, page('画面の操作', text)], 'スクロル'), ['画面の操作']);
