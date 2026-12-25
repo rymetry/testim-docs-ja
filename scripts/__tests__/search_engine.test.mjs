@@ -26,6 +26,10 @@ function titles(docs, query, { category = null, segmenter } = {}) {
     .map((result) => result.title);
 }
 
+/** 「Testim」のように、多くの項目にある語を作るための項目。 */
+const headingsWith = (word, count = 30) =>
+  Array.from({ length: count }, (_, index) => heading(`${word} の項目 ${index + 1}`));
+
 const marked = (text, terms) =>
   splitByMatch(text, terms)
     .map((part) => (part.isMatch ? `[${part.text}]` : part.text))
@@ -367,7 +371,10 @@ describe('日本語の検索', () => {
   it('見出しの前後に単語を足して検索しても、その見出しを先に出す', () => {
     const description =
       'Testim でのテストの記録、CLI の使い方、ブラウザの設定と、その方法を説明します';
-    const pages = ['Web', 'モバイル', 'API'].map((name) => page(`${name} の概要`, { description }));
+    const pages = [
+      ...headingsWith('Testim'),
+      ...['Web', 'モバイル', 'API'].map((name) => page(`${name} の概要`, { description })),
+    ];
     const cases = [
       ['Testim テストを記録する', 'テストを記録する'],
       ['Testim でテストを記録する方法', 'テストを記録する'],
@@ -384,9 +391,13 @@ describe('日本語の検索', () => {
   });
 
   it('検索語の単語をすべて題名に含む項目を、題名が検索語の一部と同じだけの項目より先に出す', () => {
-    const docs = [heading('テストの実行'), heading('CLI で実行するテストを、並列で動かす')];
+    const docs = [
+      heading('テストの実行', { description: '並列と CLI' }),
+      heading('CLI で実行するテストを、並列で動かす'),
+    ];
 
     assert.equal(titles(docs, '並列 CLI テストの実行')[0], 'CLI で実行するテストを、並列で動かす');
+    assert.equal(titles(docs, '並列 cli テストの実行')[0], 'CLI で実行するテストを、並列で動かす');
   });
 
   it('1 語だけの題名は、検索語に含まれていても先に出さない', () => {
@@ -428,10 +439,55 @@ describe('日本語の検索', () => {
 
     for (const [query, title] of cases) {
       const description = 'カスタムステップと Web テストを Testim で使います';
-      const docs = [heading('Testim ステップ', { description }), heading(title)];
+      const docs = [
+        ...headingsWith('Testim'),
+        heading('Testim ステップ', { description }),
+        heading(title),
+      ];
 
       assert.equal(titles(docs, query)[0], title, query);
     }
+  });
+
+  it('多くの題名にあるまとまりより、少ない項目にある単語を題名に含むページを先に出す', () => {
+    const docs = [
+      ...Array.from({ length: 30 }, (_, index) => heading(`テストを実行する手順 ${index + 1}`)),
+      page('Jenkins 統合', { description: 'ビルドと連携します' }),
+    ];
+
+    for (const query of [
+      'Jenkins テストを実行する',
+      'Jenkins でテストを実行する',
+      'テスト実行 Jenkins',
+    ]) {
+      assert.equal(titles(docs, query)[0], 'Jenkins 統合', query);
+    }
+  });
+
+  it('続けて含む 2 語の分を、重ねて数えすぎない', () => {
+    // 「モバイルテスト」「モバイル」「テスト」「ジオロケーション」を含む見出しの数。
+    const cases = [
+      ['ジオロケーション モバイルテスト', 10, 20, 5, 5],
+      ['モバイルテスト ジオロケーション', 30, 20, 5, 20],
+      ['モバイルテスト ジオロケーション', 5, 2, 5, 2],
+      ['ジオロケーション モバイルテスト', 2, 20, 2, 2],
+    ];
+
+    for (const [query, ...counts] of cases) {
+      const words = ['モバイルテスト', 'モバイル', 'テスト', 'ジオロケーション'];
+      const docs = [
+        ...words.flatMap((word, index) => headingsWith(word, counts[index])),
+        heading('ジオロケーションの設定'),
+      ];
+
+      assert.equal(titles(docs, query)[0], 'ジオロケーションの設定', `${query} ${counts}`);
+    }
+  });
+
+  it('カタカナの複合語とほかの単語を組み合わせても、語の一部だけが同じ項目は出さない', () => {
+    const docs = [heading('サーバーの設定'), heading('パラメーターの定義')];
+
+    assert.deepEqual(titles(docs, 'サーバーレス 設定'), ['サーバーの設定']);
   });
 
   it('隣り合う 2 語を続けて含む項目を、離れた場所に含む項目より先に出す', () => {
@@ -445,6 +501,8 @@ describe('日本語の検索', () => {
     assert.equal(
       titles(
         [
+          ...headingsWith('Web'),
+          ...headingsWith('テスト'),
           heading('テストと Web の一覧', { description: 'テストの手順と Web' }),
           heading('Web テストの一覧', { description: '手順です' }),
         ],
@@ -454,10 +512,15 @@ describe('日本語の検索', () => {
     );
     assert.equal(
       titles(
-        [heading('記録', { description: '編集の記録' }), heading('テストの編集')],
-        'テストの記録とテストの編集'
+        [
+          ...headingsWith('テスト'),
+          ...headingsWith('編集'),
+          heading('編集するテスト'),
+          heading('テストの編集画面'),
+        ],
+        'テスト結果とテストの編集'
       )[0],
-      'テストの編集'
+      'テストの編集画面'
     );
   });
 
@@ -675,11 +738,31 @@ describe('英語の検索', () => {
   });
 
   it('2 つの検索語が同じ単語に一致した項目は、珍しいほうの検索語に一致したとみなす', () => {
+    const cases = [
+      ['Test の設定', 'Testim で使います'],
+      ['設定の変更', 'Testim の Test を設定します'],
+      ['Test 設定 一覧', 'Test の手順です'],
+    ];
+
+    for (const [title, description] of cases) {
+      const docs = [
+        ...headingsWith('Test'),
+        ...headingsWith('Testim', 5),
+        ...headingsWith('設定', 20),
+        heading(title, { description }),
+        heading('Testim の設定', { description: 'Testim で使います' }),
+      ];
+
+      assert.equal(titles(docs, 'Testim test 設定')[0], 'Testim の設定', title);
+    }
+  });
+
+  it('一致しなかった英単語の珍しさは加えない', () => {
     const docs = [
-      ...['A', 'B', 'C'].map((name) => heading(`Test ${name}`)),
-      heading('設定 A'),
-      page('Test の設定', { description: '設定を変えます' }),
-      page('Test 設定 一覧', { description: 'Test の手順です' }),
+      ...headingsWith('Test'),
+      ...headingsWith('Testim', 5),
+      ...headingsWith('設定', 10),
+      heading('Test 設定 一覧', { description: 'Test の手順です' }),
       heading('Testim の設定'),
     ];
 

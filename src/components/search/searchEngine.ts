@@ -5,6 +5,8 @@ import type { IndexedSearchDocument, SearchDocument, SearchEngine } from './type
 type WordSegmenter = Pick<Intl.Segmenter, 'segment'>;
 /** 項目の id と、その項目に一致した単語の珍しさの合計、関連度、強調する語。 */
 type Matches = Map<string, { rarity: number; score: number; terms: string[] }>;
+/** 文字列を含む項目の id と、その点。 */
+type Scores = Map<string, number>;
 
 const KATAKANA = '\\p{Script=Katakana}ー';
 const JAPANESE_LETTERS = `${KATAKANA}\\p{Script=Hiragana}\\p{Script=Han}`;
@@ -59,6 +61,8 @@ const EDGES = new RegExp(`^([${SEPARATORS}]*).*?([${SEPARATORS}]*)$`, 'su');
 const BOOST = { title: 3, description: 2, keywords: 2 };
 /** 「グループ」の「ループ」のように、単語の途中で一致した箇所の点に掛ける。 */
 const MID_WORD_WEIGHT = 0.3;
+/** 検索語のほかの単語がこの倍数より多い項目にあれば、そのまとまりを見出しの名前とみなす。「Testim ステップ結果」の「ステップ結果」は当てはまり、「Jenkins テスト結果」の「テスト結果」は当てはまらない。 */
+const NAME_RATIO = 3;
 
 const defaultSegmenter: WordSegmenter | null =
   typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
@@ -218,45 +222,49 @@ function matchIndexedWords(
   );
 }
 
-/**
- * 「テストを保存する」の「テストを保存」のような、隣り合う 2 語を、間の文字も含めて返す。
- * 2 語を離れた場所に含む項目より、続けて含む項目を先に出すために使う。
- */
-function toNeighborPairs(query: string, words: string[]): string[] {
+/** 「テストを保存する」の「テストを保存」のような、隣り合う 2 語を、間の文字も含めて返す。 */
+function toNeighborPairs(query: string, words: string[]): { text: string; words: string[] }[] {
   let position = 0;
   const spans = words.flatMap((word) => {
     const start = query.indexOf(word, position);
     if (start < 0) return [];
     position = start + word.length;
-    return [{ start, end: position }];
+    return [{ word, start, end: position }];
   });
-  return spans.slice(1).map(({ end }, index) => query.slice(spans[index].start, end));
+  return spans.slice(1).map(({ word, end }, index) => ({
+    text: query.slice(spans[index].start, end),
+    words: [spans[index].word, word],
+  }));
 }
 
-/** word を文字列として含む項目を返す。多くの項目に現れる単語ほど点を低くし、短い文字列の一致ほど点を高くする。 */
-function matchSubstring(word: string, docs: SearchDocument[], terms = [word]): Matches {
-  const pattern = toPhrasePattern(word, 'iu');
-  const wordStartPattern = STARTS_WITH_KATAKANA.test(word)
-    ? new RegExp(`(^|[^${KATAKANA}])${toPattern(word)}`, 'iu')
+/** text を含む項目に点を付ける。短い文字列の一致ほど点を高くする。 */
+function scoreSubstring(text: string, docs: SearchDocument[]): Scores {
+  const pattern = toPhrasePattern(text, 'iu');
+  const wordStartPattern = STARTS_WITH_KATAKANA.test(text)
+    ? new RegExp(`(^|[^${KATAKANA}])${toPattern(text)}`, 'iu')
     : pattern;
-  const scoreText = (text: string) => {
-    if (!pattern.test(text)) return 0;
-    return (0.5 + word.length / text.length) * (wordStartPattern.test(text) ? 1 : MID_WORD_WEIGHT);
+  const scoreField = (field: string) => {
+    if (!pattern.test(field)) return 0;
+    return (
+      (0.5 + text.length / field.length) * (wordStartPattern.test(field) ? 1 : MID_WORD_WEIGHT)
+    );
   };
 
-  const scores = docs
-    .map(({ id, title, description, keywords }) => ({
-      id,
-      score:
-        BOOST.title * scoreText(title) +
-        BOOST.description * scoreText(description) +
-        BOOST.keywords * Math.max(0, ...keywords.map(scoreText)),
-    }))
-    .filter(({ score }) => score > 0);
-  const rarity = toRarity(scores.length, docs.length);
-
-  return new Map(scores.map(({ id, score }) => [id, { rarity, score: score * rarity, terms }]));
+  return new Map(
+    docs
+      .map(({ id, title, description, keywords }): [string, number] => [
+        id,
+        BOOST.title * scoreField(title) +
+          BOOST.description * scoreField(description) +
+          BOOST.keywords * Math.max(0, ...keywords.map(scoreField)),
+      ])
+      .filter(([, score]) => score > 0)
+  );
 }
+
+/** 多くの項目に現れる単語ほど点を低くする。 */
+const toMatches = (scores: Scores, rarity: number, terms: string[]): Matches =>
+  new Map([...scores].map(([id, score]) => [id, { rarity, score: score * rarity, terms }]));
 
 export function createSearchEngine(
   docs: SearchDocument[],
@@ -277,36 +285,59 @@ export function createSearchEngine(
   const isUnknownLatinWord = (word: string) =>
     latinIndex.search(word, { prefix: true }).length === 0;
 
+  const matchJapaneseWord = (word: string, scores = scoreSubstring(word, docs)): Matches =>
+    toMatches(scores, toRarity(scores.size, docs.length), [word]);
+
   /** どこにもない単語は、カタカナ語ならつづりの近い単語、漢字 3 文字の「変数名」なら「変数」と「数名」、「作る」なら「作」で始まる単語で探す。 */
-  const matchJapaneseWordOrSimilar = (word: string): Matches => {
-    const matches = matchSubstring(word, docs);
-    if (matches.size > 0) return matches;
+  const matchSimilarWord = (word: string): Matches => {
     if (LONG_KATAKANA_WORD.test(word)) return matchIndexedWords([word], getKatakanaIndex());
 
     const stems = THREE_KANJI.test(word)
       ? [word.slice(0, 2), word.slice(1)]
       : (word.match(/^\p{Script=Han}(?=\p{Script=Hiragana})/u) ?? []);
-    return mergeMatches(stems.map((stem) => matchSubstring(stem, docs)));
+    return mergeMatches(stems.map((stem) => matchJapaneseWord(stem)));
   };
 
   const search: SearchEngine['search'] = (query, category) => {
     const contentWords = toContentWords(query);
     const words = contentWords.length > 0 ? contentWords : (query.match(CHUNK) ?? []);
-    const japaneseWords = words.filter((word) => JAPANESE.test(word));
     const latinWords = words.filter((word) => !JAPANESE.test(word));
     const isJapanese = JAPANESE.test(query);
-    // 日本語の検索語は一致した単語の珍しさも使って並べるので、「AI」に一致した項目を「API」に一致したとみなさない。
-    const neighborPairs = isJapanese ? toNeighborPairs(query, words) : [];
-    const matches = mergeMatches([
-      ...japaneseWords.map(matchJapaneseWordOrSimilar),
-      // 助詞は強調しないので、強調する語には入れない。
-      ...neighborPairs.map((pair) => matchSubstring(pair, docs, [])),
-      matchIndexedWords(latinWords, latinIndex, isJapanese ? isUnknownLatinWord : undefined),
-    ]);
     const phrases = query.match(PHRASE) ?? [];
-    /** 「Testim ステップ結果」の「ステップ結果」のような、2 語以上のまとまり。 */
-    const compoundPhrases = phrases.filter((phrase) => toContentWords(phrase).length > 1);
-    const rank = createRank(query, words, compoundPhrases);
+    const matchesOfWords = [
+      // 日本語の検索語は一致した単語の珍しさも使って並べるので、「AI」に一致した項目を「API」に一致したとみなさない。
+      matchIndexedWords(latinWords, latinIndex, isJapanese ? isUnknownLatinWord : undefined),
+    ];
+    let namePhrases: string[] = [];
+
+    if (isJapanese) {
+      const scoresOfWords = new Map(words.map((word) => [word, scoreSubstring(word, docs)]));
+      const countOf = (word: string) => scoresOfWords.get(word)?.size ?? 0;
+
+      for (const [word, scores] of scoresOfWords) {
+        if (!JAPANESE.test(word)) continue;
+        matchesOfWords.push(
+          scores.size > 0 ? matchJapaneseWord(word, scores) : matchSimilarWord(word)
+        );
+      }
+      for (const pair of toNeighborPairs(query, words)) {
+        const scores = scoreSubstring(pair.text, docs);
+        // 2 語の分と重ねて数えないように、珍しいほうの語を超える珍しさだけを加える。助詞は強調しないので、強調する語には入れない。
+        const rarityOfWords = toRarity(Math.min(...pair.words.map(countOf)), docs.length);
+        const rarity = toRarity(scores.size, docs.length) - rarityOfWords;
+        matchesOfWords.push(toMatches(scores, rarity, []));
+      }
+      namePhrases = phrases.filter((phrase) => {
+        const wordsInPhrase = toContentWords(phrase);
+        const count = scoreSubstring(phrase, docs).size;
+        return (
+          wordsInPhrase.length > 1 &&
+          words.every((word) => wordsInPhrase.includes(word) || countOf(word) >= count * NAME_RATIO)
+        );
+      });
+    }
+    const matches = mergeMatches(matchesOfWords);
+    const rank = createRank(query, words, namePhrases);
     // 日本語の検索語では、一致した単語が多く、珍しいほど先に出す。英語だけの検索語は、公開中の順番を保つ。
     const toRelevance = ({ rarity, score }: { rarity: number; score: number }) =>
       isJapanese ? rarity * score : score;
