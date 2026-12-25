@@ -860,6 +860,45 @@ describe('日本語の検索', () => {
     ]);
   });
 
+  it('検索語の中の名前と、大文字と小文字、空白、記号、長音だけが違う題名を、名前を含む長い題名より先に出す', () => {
+    for (const [query, title] of [
+      ['Testim cli 設定', 'CLI 設定'],
+      ['Testim CLI 設定', 'CLI-設定'],
+      ['Testim フォルダ 設定', 'フォルダー設定'],
+      ['Testim 方法 CLI 設定', '方法 CLI 設定'],
+    ]) {
+      const docs = [
+        ...headingsWith('Testim'),
+        page(`${title}の例`, { description: `${query} の説明`.replace('Testim ', 'Testim の ') }),
+        heading(title),
+      ];
+      assert.equal(titles(docs, query)[0], title, query);
+    }
+  });
+
+  it('ほかの単語が名前の先頭の単語の一部と同じでも、名前を含む題名を先に出す', () => {
+    const docs = [
+      ...headingsWith('Test'),
+      page('qTest', { description: 'Test の設定' }),
+      heading('qTest 設定の例を一覧で見る'),
+    ];
+
+    assert.equal(titles(docs, 'Test qTest 設定')[0], 'qTest 設定の例を一覧で見る');
+  });
+
+  it('長い名前がどこかにあっても、短い名前を含む題名を先に出す', () => {
+    const docs = [
+      ...headingsWith('Testim'),
+      ...headingsWith('一覧'),
+      heading('設定'),
+      heading('CLI 設定の例'),
+      page('環境変数', { description: 'Testim の CLI 設定 一覧' }),
+      page('Testim 一覧の設定'),
+    ];
+
+    assert.equal(titles(docs, 'Testim CLI 設定 一覧')[0], 'CLI 設定の例');
+  });
+
   it('ほかの単語が 3 倍以上の項目にあるまとまりだけを、見出しの名前として先に出す', () => {
     const description = 'カスタムステップは、カスタムのステップです';
     const docsWith = (testimCount) => [
@@ -1217,6 +1256,54 @@ describe('英語の検索', () => {
     const docs = [heading('Testim の使い方'), page('Testim', { description: 'connect の使い方' })];
 
     assert.equal(titles(docs, 'testim conect の使い方')[0], 'Testim');
+    assert.equal(titles([...docs, heading('Slack の設定')], 'slak の使い方')[0], 'Slack の設定');
+  });
+
+  it('日本語と組み合わせても、5 文字以上の英単語は、どこかにあっても、つづりの近い単語で見つかる', () => {
+    const docs = [
+      ...headingsWith('ステップ'),
+      heading('API Action ステップの追加'),
+      page('検証', { description: 'Custom actions の一覧' }),
+    ];
+
+    assert.equal(titles(docs, 'actions ステップ')[0], 'API Action ステップの追加');
+    for (const [query, title] of [
+      ['steps の条件', 'Never run step'],
+      ['rest の条件', 'REST API'],
+    ]) {
+      const names = ['失敗した Steps', 'Never run step', 'REST API', 'Test Data'];
+      assert.ok(
+        titles(
+          names.map((name) => heading(name)),
+          query
+        ).includes(title),
+        query
+      );
+      assert.ok(
+        !titles(
+          names.map((name) => heading(name)),
+          query
+        ).includes('Test Data'),
+        query
+      );
+    }
+  });
+
+  it('英単語がどこにもなければ、日本語は助詞が付いたまとまりでも探す', () => {
+    const docs = [
+      ...headingsWith('設定'),
+      heading('Smart Locators の設定'),
+      heading('Testim Labs について'),
+      heading('テストについて学ぶ'),
+    ];
+    const labsDocs = [...docs, heading('CLI について')];
+
+    assert.equal(titles(docs, 'SmartLocators の設定')[0], 'Smart Locators の設定');
+    assert.deepEqual(titles(docs, 'TestimLabs について'), ['Testim Labs について']);
+    for (const query of ['Labs について', 'Labz について']) {
+      assert.deepEqual(titles(labsDocs, query), ['Testim Labs について'], query);
+    }
+    assert.deepEqual(titles(docs, 'TestimLabs の'), []);
   });
 
   it('2 つの検索語が同じ単語に一致した項目は、珍しいほうの検索語に一致したとみなす', () => {
@@ -1506,6 +1593,17 @@ describe('一致した語の強調', () => {
   it('1 文字違いで見つかった単語を強調する', () => {
     assert.equal(highlight('ファイルのアップロード', 'アプロード'), 'ファイルの[アップロード]');
     assert.equal(highlight('ファイルのアップロード', 'アップロド'), 'ファイルの[アップロード]');
+  });
+
+  it('英単語がどこにもないときに、助詞が付いたまとまりで見つかった項目も、助詞は強調しない', () => {
+    assert.equal(
+      highlight('Smart Locators の設定', 'SmartLocators の設定'),
+      'Smart Locators の[設定]'
+    );
+    assert.equal(
+      highlight('Testim Labs について', 'TestimLabs について'),
+      'Testim Labs [について]'
+    );
   });
 
   it('語末の長音も含めて強調する', () => {
