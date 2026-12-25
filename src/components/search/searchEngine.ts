@@ -28,6 +28,7 @@ const COMPOUND = new RegExp(`^(?:[${KATAKANA}]{6,}|\\p{Script=Han}{4,})$`, 'u');
 const CHUNK = new RegExp(`[^${SEPARATORS}]+`, 'gu');
 /** 漢字 1 文字の後のひらがなのうち、送り仮名ではないもの。「分からない」の「から」は送り仮名とみなす。 */
 const PARTICLE = '[をのがはにでとへもや]|から(?!な)|まで|より|だけ|など|ごと';
+const ONLY_PARTICLE = new RegExp(`^(?:${PARTICLE})$`, 'u');
 /** 「Web 記録方法」の「記録方法」のように、空白か記号で区切って入力した語。強調するときに使い、先頭の助詞は除く。 */
 const PHRASE = new RegExp(`[^${SEPARATORS}\\p{Script=Hiragana}][^${SEPARATORS}]*`, 'gu');
 const KATAKANA_WORD = new RegExp(`[${KATAKANA}]+`, 'gu');
@@ -535,12 +536,8 @@ export function createSearchEngine(
       const countOf = (word: string) => scoresOfWords.get(word)?.size ?? 0;
 
       for (const [word, scores] of scoresOfWords) {
-        if (!JAPANESE.test(word)) continue;
-        if (SINGLE_HIRAGANA.test(word)) {
-          // 入力の途中の「て」で、「ログインして」のような無関係な項目を出さない。
-          matchesOfWords.push(matchIndexedWords([word], chunkIndex));
-          continue;
-        }
+        // 入力の途中の「て」で、「ログインして」のような無関係な項目を出さない。
+        if (!JAPANESE.test(word) || SINGLE_HIRAGANA.test(word)) continue;
         const affixedWords = affixes.filter(({ kanji }) => kanji === word);
         if (affixedWords.length > 0) {
           // 「ステップ数」の「数」だけに一致した「数値の検証」は出さない。
@@ -563,9 +560,11 @@ export function createSearchEngine(
       }
       names = findNames(query, mainWords, countOf);
     }
-    const matchesOfChunks = matchIndexedWords(query.match(CHUNK) ?? [], chunkIndex);
+    const chunks = (query.match(CHUNK) ?? []).filter((chunk) => !ONLY_PARTICLE.test(chunk));
+    // 英語だけの検索語は、単語で探した結果と同じになるので探さない。
+    const matchesOfChunks = matchIndexedWords(isJapanese ? chunks : [], chunkIndex);
     const matchesOfAllWords = mergeMatches(matchesOfWords);
-    // 「TestimLabs について」のように、どの単語もどこにもなければ、「について」のような助詞だけのまとまりでも探す。
+    // 「TestimLabs について」のように、どの単語もどこにもなければ、「について」のようなまとまりでも探す。
     const matches = matchesOfAllWords.size > 0 ? matchesOfAllWords : matchesOfChunks;
     // 英語だけの検索語は、MiniSearch の順のままにする。
     const rank = isJapanese ? createRank(query, words, mainWords, names) : () => 0;
@@ -585,7 +584,7 @@ export function createSearchEngine(
           left.rank - right.rank || toRelevance(right.match) - toRelevance(left.match)
       )
       .map(({ doc, match }) => ({ ...doc, terms: [...match.terms, query, ...phrases] }));
-    return isJapanese ? mixOrder(results, [...matchesOfChunks.keys()]) : results;
+    return mixOrder(results, [...matchesOfChunks.keys()]);
   };
 
   return { search };

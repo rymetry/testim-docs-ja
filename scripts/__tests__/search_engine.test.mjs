@@ -65,10 +65,15 @@ describe('日本語の検索', () => {
     ]);
   });
 
-  it('入力の途中のかな 1 文字では、かなが途中にあるだけの項目を出さない', () => {
-    const docs = [heading('ログインして実行する'), heading('すべての要素を選ぶ')];
+  it('入力の途中のかな 1 文字では、かなが途中にあるだけの項目も、助詞だけが一致した項目も出さない', () => {
+    const docs = [
+      heading('ログインして実行する'),
+      heading('すべての要素を選ぶ'),
+      heading('Grid の設定'),
+    ];
 
     assert.deepEqual(titles(docs, 'て'), []);
+    assert.deepEqual(titles(docs, 'の'), []);
     assert.deepEqual(titles(docs, 'す'), ['すべての要素を選ぶ']);
   });
 
@@ -420,6 +425,7 @@ describe('日本語の検索', () => {
     for (const query of ['ステップ 見る', 'ステップを見る', 'ステップを変える']) {
       assert.equal(titles(docs, query)[0], 'ステップ', query);
     }
+    assert.equal(titles([...docs, page('API ステップ')], 'api ステップ 見る')[0], 'API ステップ');
   });
 
   it('漢字 1 文字の単語がどこかにあれば、その単語がない題名を先に出さない', () => {
@@ -610,6 +616,10 @@ describe('日本語の検索', () => {
       'テストデータ（再利用）',
       'テストデータ',
     ]);
+    assert.equal(
+      titles([...docs, heading('テストデータの管理')], 'テストデータの管理')[0],
+      'テストデータの管理'
+    );
   });
 
   it('題名の末尾にかっこで補足が付いた見出しも、検索語と同じキーワードを持つページより先に出す', () => {
@@ -1359,7 +1369,11 @@ describe('英語の検索', () => {
   });
 
   it('一致する単語がどこにもなければ、助詞が付いたまとまりで探す', () => {
-    const docs = [heading('Testim Labs について'), heading('テストについて学ぶ')];
+    const docs = [
+      heading('Smart Locators の設定'),
+      heading('Testim Labs について'),
+      heading('テストについて学ぶ'),
+    ];
     const labsDocs = [...docs, heading('CLI について')];
 
     assert.deepEqual(titles(docs, 'TestimLabs について'), ['Testim Labs について']);
@@ -1576,6 +1590,15 @@ describe('カテゴリの絞り込み', () => {
 
     assert.deepEqual(titles(docs, 'アカウント', { category: '設定' }), []);
     assert.deepEqual(titles(docs, 'アカウンド', { category: '設定' }), []);
+  });
+
+  it('選んだカテゴリにない単語がほかのカテゴリにあれば、助詞が付いたまとまりで探さない', () => {
+    const docs = [
+      heading('Appium への移行', { category: 'ガイド' }),
+      heading('editor からの実行', { category: '設定' }),
+    ];
+
+    assert.deepEqual(titles(docs, 'Notion からの移行', { category: '設定' }), []);
   });
 });
 
