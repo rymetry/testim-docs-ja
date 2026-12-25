@@ -340,6 +340,8 @@ EN snapshot           →  JA 翻訳
 - [用語統一表](./TRANSLATION_GUIDE.md#52-用語統一表) に訳語があるもの（例: `Execution Runs Screen` → `実行結果一覧`）と、ほかのページからのリンクで日本語の呼び方が定着しているもの（例: `Grid Management` → `グリッド管理`）は、名前だけでもその訳に従う。公開済みの日本語を、この表だけを理由に英語へ戻さない
 - 文の形は同じページの見出しに合わせる。迷ったら `〜の追加` のような名詞止めにする
 - 公開済みの見出しの文言を変えるときは、変更前の ID を見出し末尾の `{#...}` で固定する（例: `## Grid の追加 {#adding-a-grid}`）。固定しないと、読者のブックマークやほかのページからのリンクが切れる。固定した ID と新しい文言は `scripts/__tests__/fixtures/published-headings.json` にも書き、`npm run test:mjs` で守る。ID の決まり方は [内部リンク規則](#-内部リンク規則) を参照
+- `npm run lint:docs` は、日本語が 1 文字もなく、[GLOSSARY.md](./GLOSSARY.md) と [INVARIANT_TOKENS.md](./INVARIANT_TOKENS.md) にない英単語を含む見出しを error（`heading-untranslated`）で報告する。説明の見出しなら日本語に訳し、名前だけの見出しならその名前を GLOSSARY.md に登録する。インラインコードの部分は調べない
+  - 登録済みの用語だけでできた見出し（例: `Test Data`）、一部だけ日本語の見出し、ページタイトルは報告されない。レビューで確認する
 
 ### リスト
 
@@ -627,7 +629,7 @@ npm run lint:docs
 注意点:
 
 - `docs:normalize` は frontmatter の順序、description fallback、既知の Testim 用語表記を正規化する
-- `lint:docs` は frontmatter、内部リンク、feature name、code fence、callout、画像参照を検証する
+- `lint:docs` は frontmatter、内部リンク、feature name、英語のままの見出し、code fence、callout、画像参照を検証する
 - コードブロック・インラインコード・URL・HTML タグ内の表記修正は、個別修正時も変換対象から除外する
 - `PRO機能` は英日スペースルールの例外として、スペースなしで維持する
 

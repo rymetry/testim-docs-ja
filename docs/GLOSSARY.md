@@ -1,6 +1,6 @@
 # Testim Docs JA 用語集（GLOSSARY）
 
-本ファイルは **翻訳者と検知系 (`testim_parity.glossary_mask`) が参照する canonical な用語集** です。ここに登録された用語は英語のまま維持され、`segment-untranslated` 検知から除外されます。
+本ファイルは **翻訳者と検知系 (`testim_parity.glossary_mask`) が参照する canonical な用語集** です。ここに登録された用語は英語のまま維持され、`segment-untranslated` と `heading-untranslated` の検知から除外されます。
 
 登録基準:
 - Testim / Tricentis の固有名詞（製品名・機能名・画面名）
@@ -31,6 +31,7 @@
 - **新規追加時**: Tier A/B に該当しない汎用語は GLOSSARY ではなく [INVARIANT_TOKENS.md](./INVARIANT_TOKENS.md) の narrow pattern に追加する
 - **compound general 禁止**: `browser version` / `major version` / `Add action` / `Add validation` 等の compound general 一般語は全 Tier で登録禁止（false-negative 源）
 - **Tier C の範囲**: narrow 文脈で英語維持が許容される用語のみ。判定は [TRANSLATION_GUIDE.md §5.4 許容される一般 IT 用語](./TRANSLATION_GUIDE.md) 参照
+- **作業や内容を説明する見出しの文は登録禁止**: `Adding a grid` のような見出しをまるごと登録すると、訳し忘れを `npm run lint:docs`（`heading-untranslated`）で見つけられなくなる。登録するのは、見出しに含まれる機能名だけにする
 - **duplicate 禁止**: 同一用語の case / whitespace 変異 entry は merge する。検知は `npm run lint:glossary`（`testim_parity.tools.check_glossary_duplicates`）
 
 ### duplicate 現況 (M4 時点)
@@ -100,12 +101,14 @@
 | Smart Locators | |
 | Branching | |
 | Hooks | |
+| Hooks Visualization | フックの可視化機能名 |
 | Agentic Test Automation | |
 | Shared Steps | |
 | Groups | |
 | Validations | |
 | CodeBot | |
 | Coding Assistant | |
+| Help Assistant | Testim Copilot Help Assistant の機能名 |
 | Mobile Apps Library | モバイルアプリ管理画面 |
 | Mobile App ID | モバイルアプリの識別子 |
 | Mobile Apps Tab | モバイルアプリタブ |
@@ -402,12 +405,14 @@ Testim が統合 / 連携する第三者製品。JA 文中でも英語のまま�
 | DEVTOOL IS OPEN | Chrome DevTools 起動確認メッセージ |
 | Don't show again in this session | セッション中非表示チェックボックス |
 | Mirroring Viewer | AUT Mirroring Viewer (モバイルテスト画面) |
+| Application Under Test (AUT) Viewer | モバイルテスト画面の AUT 表示領域 |
 | Next | UI ナビゲーションボタン |
 | Done | UI 完了ボタン |
 | Stop Recording | テスト記録停止ボタン |
 | Encrypted Credentials | 暗号化された認証情報管理機能 |
 | User Access Key | 暗号化認証情報のアクセスキータブ/フラグ |
 | Secrets Manager | シークレット管理機能 |
+| Secrets | Secrets Manager で扱う機密値の機能名 |
 | Config File | テストデータのファイル種別 |
 | Param File | テストデータのファイル種別 |
 | Test Data | テストデータ機能 |
@@ -686,6 +691,7 @@ Testim が統合 / 連携する第三者製品。JA 文中でも英語のまま�
 | command prompt | コマンドプロンプト |
 | Copy ID | ID コピーボタン |
 | app-id | CLI フラグ名 |
+| intersect-with-operand | CLI フラグ名 |
 | Scheduled Runs | スケジュール済み実行画面 |
 | Override application | アプリケーション上書きチェックボックス |
 | Select from library | ライブラリから選択ボタン |
@@ -773,7 +779,6 @@ Testim が統合 / 連携する第三者製品。JA 文中でも英語のまま�
 | Smart UI | LambdaTest Smart UI バリアント表記 |
 | Visual testing | Testim 設定メニュー項目 (Visual testing) |
 | visual testing provider | ビジュアルテストプロバイダー |
-| Integrate LambdaTest SmartUI | LambdaTest SmartUI 統合セクション見出し |
 | Visual testing tab | Testim 設定 visual testing タブ |
 | Add a new API key | Applitools Eyes の API key 追加ボタン |
 | Run Key | Applitools Run Key フィールド |
@@ -953,8 +958,6 @@ Testim UI に表示されるステップ名は英語のまま維持する。
 | Run only specific tags | アクセシビリティ検証のタグ絞り込みフィールド |
 | Exclude specific rule IDs | アクセシビリティ検証の除外ルール設定 |
 | Accessibility violations were found | アクセシビリティ違反検出メッセージ |
-| Setting up MFA | Salesforce MFA 設定ガイドリンクテキスト |
-| Using Parameters | Testim ドキュメントのセクションリンクテキスト |
 | Exports Parameters | Testim ドキュメントのセクションリンクテキスト |
 | Configuring a Data Driven Test from the Visual Editor | データ駆動テスト設定ページリンクテキスト（単語境界バリアント） |
 | Configuring Data Driven Tests using the Config file | データ駆動テスト（Config）設定ページリンクテキスト |
@@ -985,7 +988,6 @@ Testim UI に表示されるステップ名は英語のまま維持する。
 | Attribute name | Validate Element Attribute の属性名フィールド |
 | Expected value | 検証ステップの期待値フィールド |
 | Property name | Validate CSS property のプロパティ名フィールド |
-| List of possible attributes | モバイル要素属性リンクテキスト |
 | Toggle breakpoint | ステップブレークポイントトグル |
 | Convert to file | テストデータファイル変換ボタン |
 | Reusable file | 再利用可能テストデータファイルオプション |
@@ -1006,7 +1008,6 @@ Testim UI に表示されるステップ名は英語のまま維持する。
 | Context selection mode | ロケーターコンテキスト選択モード |
 | Set username | Test Data コードのサンプル識別子 |
 | Set Username | Test Data コードのサンプル識別子（大文字） |
-| Getting Cookies using the Get Cookie step | Cookie ページ内のセクションリンクテキスト |
 | Create new Cookie | Cookie 作成ラジオボタン |
 | Use cookie parameter | Cookie パラメーター利用ラジオボタン |
 | Expires (Max-Age) | Cookie 有効期限フィールド |
@@ -1033,11 +1034,6 @@ Testim UI に表示されるステップ名は英語のまま維持する。
 | Edited | auto-grouping 候補編集ラベル |
 | The number of duplicate steps | auto-grouping 重複数説明テキスト |
 | The number tests and groups | auto-grouping テスト数説明テキスト |
-| Reviewing auto-grouping suggestion | auto-grouping ドキュメント内セクション見出し |
-| Editing the auto-grouping suggestion | auto-grouping ドキュメント内セクション見出し |
-| Filtering auto-grouping suggestions | auto-grouping ドキュメント内セクション見出し |
-| Sorting auto-grouping suggestions | auto-grouping ドキュメント内セクション見出し |
-| Creating the shared group based on the suggestion | auto-grouping ドキュメント内セクション見出し |
 | auto grouping | 機能名（スペース表記バリアント） |
 | Auto grouping | 機能名（スペース表記） |
 | Auto-grouping | 機能名（ハイフン表記） |
@@ -1070,17 +1066,10 @@ Testim UI に表示されるステップ名は英語のまま維持する。
 | Element text | Element Text 検証概念 |
 | Element Text Validation | Validate Element Text ステップ名 |
 | Element text validation | 小文字バリアント |
-| Advanced text validation | 高度なテキスト検証セクション見出し |
-| Not Equal Validation | Validate Element Text ドキュメント内セクション見出し |
 | Unsupported keyboard shortcut | Keyboard Shortcut ステップのエラーメッセージ |
 | Download PDFs option | Chrome 設定のダウンロードオプション |
 | Download the response info | API ステップ結果画面のダウンロードアクション |
 | Assertion response | API ステップのアサーション結果ラベル |
-| Adding an API Action Step | ドキュメント見出し |
-| Including a File and/or Text field with an API Call Using Form Data | ドキュメント見出し |
-| Cancel a File Upload in Progress | ドキュメント見出し |
-| Replace a File Attachment | ドキュメント見出し |
-| Exclude or Delete an Entry from the Body Section | ドキュメント見出し |
 | Setup step | Testim の Setup ステップ |
 | Validate download step | Validate download ステップ名（バリアント） |
 | DOM | Document Object Model（小文字文脈バリアント用） |
@@ -1102,8 +1091,6 @@ Testim UI に表示されるステップ名は英語のまま維持する。
 | run hooks | 完全小文字バリアント |
 | Jurisdiction Name | CSV サンプルのヘッダー名 |
 | Example Test | Excel サンプルのシート名 |
-| Example Code | サンプルコードセクション見出し |
-| Example Parameters | サンプルパラメーターセクション見出し |
 | A Simple PDF File | PDF サンプルテキスト |
 | Item A | Word サンプルテキスト |
 | yellow-cat-cartoon-style-clipart | 画像サンプル名 |
@@ -1268,8 +1255,6 @@ Testim UI に表示されるステップ名は英語のまま維持する。
 | email address | Generate Email Address フィールド |
 | Email address | 大文字バリアント |
 | Email Address | 完全大文字バリアント |
-| email validation examples | ドキュメント内参照セクション |
-| Email validation examples | 大文字バリアント |
 | browserstack | BrowserStack 小文字バリアント |
 | BrowserStack | 既存登録済み |
 | headspin | HeadSpin モバイルクラウド |
@@ -1570,8 +1555,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | Add New Config | Shared Configuration の新規作成ボタン |
 | Add Step | Add Step ウィンドウ |
 | Add to Slack | Slack 連携追加ボタン |
-| adding a cli step | Adding a CLI Step の小文字バリアント |
-| Adding a CLI Step | Testim ドキュメントのリンクテキスト |
 | adding a custom action step | リンクテキスト lowercase |
 | Adding a Custom Action Step | Testim ドキュメントのリンクテキスト |
 | adding a custom validation step | リンクテキスト lowercase |
@@ -1593,8 +1576,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | Advanced | Testim Properties の Advanced セクション名 |
 | Advanced filters | Test Library の高度なフィルターアイコン |
 | Advanced JS Editor | Monaco ベースの JS エディター機能 |
-| advanced text validation | 検証機能見出し（小文字） |
-| Advanced text validation | 検証機能見出し |
 | After all | Test Plans の「After all」段階ラベル |
 | After step | After step Hook |
 | After suite | After suite Hook |
@@ -1622,7 +1603,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | APEX Action | APEX アクションの短縮表記 |
 | APEX Action | Apex Action の大文字バリアント |
 | Apex Action | Testim for Salesforce のステップ名 |
-| APEX Action Example | APEX アクション例のセクション名 |
 | APEX Action Result Log | APEX アクション結果ログ UI |
 | api | API（小文字） |
 | API | API |
@@ -1722,8 +1702,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | Browsers | Reports のブラウザフィルターセクション |
 | BrowserStack Select Device Using Regex | BrowserStack の正規表現デバイス選択ドキュメント名 |
 | Build .ipa | Testim ドキュメントの節タイトル断片 |
-| Build .ipa Files for Physical Devices using Xcode | Testim ドキュメントのセクションリンク |
-| Build .ipa files for Virtual Devices using XCode | Testim ドキュメントのセクションリンク |
 | Build for | Xcode メニュー項目名 |
 | By Filter | Quote Line Editor の選択方式 |
 | Call | Salesforce の Quick Action 名 |
@@ -1734,7 +1712,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | Capture Response Body | キャプチャーオプション（大文字） |
 | Cases | Salesforce オブジェクトタイプ（複数形） |
 | Change App | Testim Mobile UI のリンクテキスト |
-| Change Mobile App Used for the Test | Testim Mobile の操作名 |
 | Check available devices | Mobile Configuration の利用可能デバイス確認ボタン |
 | Check available devices button | Mobile Configuration の利用可能デバイス確認ボタン名 |
 | Check here for more details | アクセシビリティリンクラベル |
@@ -1935,8 +1912,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | Duplication Level - Descending (default) | ソートオプション |
 | Duplication Level | Dashboard の重複レベル指標 |
 | Duplication level reduction | Auto Grouping 画面項目 |
-| duplication level scoring | 重複レベルスコアセクション |
-| Duplication level scoring | 重複レベルスコアセクション（大文字バリアント） |
 | dynamic allocation | Mobile Configuration の動的割り当て（小文字表記） |
 | Dynamic Allocation | Mobile Configuration の動的割り当てオプション |
 | Dynamic URL Parameters | Copado URL Callout ステップのパラメーター項目 |
@@ -2220,8 +2195,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | Lead | Salesforce オブジェクトタイプ |
 | less than | Mobile Configuration 演算子オプション値 |
 | Lightning | Salesforce の UI 実行モード名 |
-| list of possible attributes | 属性一覧リンクラベル |
-| List of possible attributes | 属性一覧リンクラベル（Title Case） |
 | lit | LIT の小文字バリアント |
 | LIT | web framework 名 (Testim 未対応例) |
 | lit.dev | LIT の公式ドメイン |
@@ -2328,8 +2301,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | New Test | Testim UI のメニュー項目名 |
 | Next | UI ナビゲーションボタン（再掲） |
 | Non-native click event | クリックイベントタイプ：非ネイティブ |
-| not equal validation | 検証モード名 |
-| Not Equal Validation | 検証モード名（Title Case） |
 | npm package variable | CLI ステップ変数（小文字） |
 | NPM package variable | CLI ステップ変数 |
 | number | Testim ドキュメントのサンプル変数名 |
@@ -2552,7 +2523,7 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | Run Validation | デフォルトステップ名 |
 | Run Validation | デフォルトステップ名（Title Case） |
 | Running | Xcode Build for > Running |
-| Running Tests | テスト実行ドキュメント名 |
+| Running Tests | Reports のペイン名 |
 | runs | メインメニュー項目（小文字） |
 | Runs | メインメニュー項目 |
 | Runs | Runs 画面名 / ナビゲーション項目 |
@@ -2573,8 +2544,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | save view | Dashboard のビュー保存ボタン |
 | save view | Dashboard のフィルタ設定保存オプション |
 | save view | Dashboard のビュー保存ボタン（小文字バリアント） |
-| saving a filtered view | フィルタービュー保存ドキュメント名（小文字） |
-| Saving a Filtered View | フィルタービュー保存ドキュメント名 |
 | Scheduler | スケジューラードキュメント/機能名 |
 | Scheduler | Reports の実行タイプフィルター値（スケジューラー） |
 | Scroll | Testim のアクションステップ名 |
@@ -2721,8 +2690,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | test configuration | プロジェクト設定セクション（小文字） |
 | Test Configuration | テスト設定画面 |
 | Test Configuration | プロジェクト設定セクション |
-| Test Configuration Hooks Run Parameters | Test Configuration Hooks パラメーター |
-| Test Configuration Parameters | テスト構成パラメータードキュメントセクション名 |
 | Test Configuration Properties | Test Configuration プロパティパネル |
 | Test Data | テストデータ機能（再掲） |
 | Test Data property | Test Data プロパティ |
@@ -2872,7 +2839,6 @@ UI ラベルやキー名を英語維持したい場合は、代わりに以下�
 | Vision Locate Fallback | Testim のロケーター種別名 |
 | Visual Studio | Microsoft の IDE |
 | Visual Validation | パラメーターセクション名（短縮） |
-| Visual Validation Parameters | パラメーターセクション名 |
 | wait for | 待機ステップメニュー名（小文字） |
 | Wait For | 待機ステップメニュー名 |
 | wait for element visualization | 待機ステップ（小文字バリアント） |
