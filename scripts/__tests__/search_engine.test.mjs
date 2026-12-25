@@ -266,6 +266,33 @@ describe('日本語の検索', () => {
     assert.equal(titles(docs, '別ステップ')[0], '別のステップ');
   });
 
+  it('カタカナ語に付いた漢字 1 文字がない題名も、ほかの単語をすべて含めば先に出す', () => {
+    const docs = [
+      ...headingsWith('テスト'),
+      heading('複数ブラウザでテストを実行'),
+      heading('スケジューラーの一覧と、その詳しい使い方の説明'),
+      heading('スケジューラーでテストを実行する'),
+      page('全プロジェクトの管理', { keywords: ['スケジューラー', 'テスト'] }),
+    ];
+
+    for (const query of [
+      'スケジューラーで全テストを実行する',
+      'スケジューラーでテスト中に実行する',
+    ]) {
+      assert.equal(titles(docs, query)[0], 'スケジューラーでテストを実行する', query);
+    }
+  });
+
+  it('カタカナ語に付いた漢字 1 文字があっても、検索語のまとまりを含む見出しを先に出す', () => {
+    const docs = [
+      ...headingsWith('ステップ'),
+      heading('ステップのカスタム', { description: 'ステップの検証' }),
+      heading('カスタム検証（JavaScript）'),
+    ];
+
+    assert.equal(titles(docs, 'ステップ数 カスタム検証')[0], 'カスタム検証（JavaScript）');
+  });
+
   it('漢字 1 文字を付けたカタカナ語がどこかにあれば、その語を含む項目を先に出す', () => {
     const docs = [...headingsWith('Testim のテスト'), heading('テスト名'), heading('各テスト')];
 
@@ -464,6 +491,7 @@ describe('日本語の検索', () => {
     for (const query of ['テストｓ', 'テストｓｈ']) {
       assert.deepEqual(titles(docs, query), ['テストの保存'], query);
     }
+    assert.deepEqual(titles([heading('CI の設定')], 'ＣＩ'), ['CI の設定']);
     assert.deepEqual(titles(docs, 'ｓ'), []);
   });
 

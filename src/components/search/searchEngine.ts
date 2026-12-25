@@ -86,11 +86,10 @@ function splitWords(text: string, splitCompound: (word: string) => string[]): st
 }
 
 /** カタカナ語か英単語の前後にある漢字 1 文字と、その語の組を返す。 */
-const findKanjiAffixes = (query: string): Map<string, string> =>
-  new Map([
-    ...[...query.matchAll(KANJI_PREFIX)].map(([, kanji, word]) => [kanji, word] as const),
-    ...[...query.matchAll(KANJI_SUFFIX)].map(([, word, kanji]) => [kanji, word] as const),
-  ]);
+const findKanjiAffixes = (query: string): { kanji: string; word: string }[] => [
+  ...[...query.matchAll(KANJI_PREFIX)].map(([, kanji, word]) => ({ kanji, word })),
+  ...[...query.matchAll(KANJI_SUFFIX)].map(([, word, kanji]) => ({ kanji, word })),
+];
 
 /** 全角の英数字と、半角のカタカナ。 */
 const FULL_WIDTH = /[０-９Ａ-Ｚａ-ｚｦ-ﾟ]+/gu;
@@ -458,21 +457,24 @@ export function createSearchEngine(
       // 日本語の検索語は一致した単語の珍しさも使って並べるので、「AI」に一致した項目を「API」に一致したとみなさない。
       matchIndexedWords(latinWords, chunkIndex, isJapanese ? isUnknownLatinWord : undefined),
     ];
+    const affixes = findKanjiAffixes(query);
+    // 「全テスト」の「全」がない項目の順を下げないように、付いた漢字は順番を決める単語に入れない。
+    const rankWords = words.filter((word) => affixes.every(({ kanji }) => kanji !== word));
     let names: string[] = [];
 
     if (isJapanese) {
       const scoresOfWords = new Map(words.map((word) => [word, scoreText(word)]));
       const countOf = (word: string) => scoresOfWords.get(word)?.size ?? 0;
-      const affixes = findKanjiAffixes(query);
 
       for (const [word, scores] of scoresOfWords) {
         if (!JAPANESE.test(word)) continue;
-        const affixedWord = affixes.get(word);
-        if (affixedWord) {
+        const affixedWords = affixes.filter(({ kanji }) => kanji === word);
+        if (affixedWords.length > 0) {
           // 「ステップ数」の「数」だけに一致した「数値の検証」は出さない。
-          const affixedScores = scoreText(affixedWord);
-          const usedScores = new Map([...scores].filter(([id]) => affixedScores.has(id)));
-          matchesOfWords.push(matchJapaneseWord(word, usedScores));
+          const usedScores = [...scores].filter(([id]) =>
+            affixedWords.some((affixed) => scoreText(affixed.word).has(id))
+          );
+          matchesOfWords.push(matchJapaneseWord(word, new Map(usedScores)));
         } else {
           matchesOfWords.push(
             scores.size > 0 ? matchJapaneseWord(word, scores) : matchSimilarWord(word)
@@ -486,11 +488,11 @@ export function createSearchEngine(
         const rarity = toRarity(scores.size, docs.length) - rarityOfWords;
         matchesOfWords.push(toMatches(scores, rarity, []));
       }
-      names = findNames(query, words, countOf);
+      names = findNames(query, rankWords, countOf);
     }
     const matches = mergeMatches(matchesOfWords);
     // 英語だけの検索語は、MiniSearch の順のままにする。
-    const rank = isJapanese ? createRank(query, words, names) : () => 0;
+    const rank = isJapanese ? createRank(query, rankWords, names) : () => 0;
     // rank が同じ項目は、日本語の検索語なら一致した単語が多く珍しいほど、英語だけなら MiniSearch の点が高いほど先に出す。
     const toRelevance = ({ rarity, score }: { rarity: number; score: number }) =>
       isJapanese ? rarity * score : score;

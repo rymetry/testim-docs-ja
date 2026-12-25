@@ -45,7 +45,7 @@ export default function SearchModal() {
   /** マウスを動かすか一覧をスクロールすると true、入力するかキーを押すと false。 */
   const isUsingMouse = useRef(false);
   const handleMouseMove = ({ movementX, movementY }: MouseEvent) => {
-    // 行が動いただけで mousemove を送るブラウザがあるので、動いた距離も確かめる。
+    // 止まったマウスの下で行が動いただけでも mousemove を送るブラウザに備えて、動いた距離も確かめる。
     if (movementX !== 0 || movementY !== 0) isUsingMouse.current = true;
   };
   /** 入力中や矢印キーの操作中に、止まったマウスの下に行が現れただけでは、選ばれている行を変えない。 */

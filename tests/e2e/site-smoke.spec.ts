@@ -657,7 +657,7 @@ test('ほかのページの結果を開くときは、「戻る」で検索結�
   await expect(page.getByRole('option', { selected: true })).toBeVisible();
 });
 
-test('結果の行は、マウスを動かしたときだけ選ばれ、止まったマウスの下に現れただけでは選ばれない', async ({
+test('止まったマウスの下の行は、入力や矢印キーでは選ばれず、マウスを動かすかホイールを回すと選ばれる', async ({
   page,
 }) => {
   await page.goto('/docs/overview/testim-overview');
@@ -667,14 +667,18 @@ test('結果の行は、マウスを動かしたときだけ選ばれ、止ま�
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1_000 });
   }).toPass();
 
-  await page.getByRole('combobox', { name: '検索クエリ' }).fill('編集したテストを保存する');
+  const searchInput = page.getByRole('combobox', { name: '検索クエリ' });
   const selected = page.getByRole('option', { selected: true });
-  await expect(selected).toHaveText(/#編集したテストを保存する$/);
   const optionUnderMouse = page.locator('[role=option]:hover');
-  await expect(optionUnderMouse).toHaveAttribute('aria-selected', 'false');
+  for (const useMouse of [() => page.mouse.wheel(0, 100), () => page.mouse.move(642, 402)]) {
+    await searchInput.fill('');
+    await searchInput.fill('編集したテストを保存する');
+    await expect(selected).toHaveText(/#編集したテストを保存する$/);
+    await expect(optionUnderMouse).toHaveAttribute('aria-selected', 'false');
 
-  await page.mouse.move(642, 402);
-  await expect(optionUnderMouse).toHaveAttribute('aria-selected', 'true');
+    await useMouse();
+    await expect(optionUnderMouse).toHaveAttribute('aria-selected', 'true');
+  }
 
   const count = await page.getByRole('option').count();
   const start = Number((await selected.getAttribute('id'))?.replace('search-result-', ''));
