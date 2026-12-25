@@ -398,6 +398,17 @@ describe('日本語の検索', () => {
 
     assert.equal(titles(docs, '並列 CLI テストの実行')[0], 'CLI で実行するテストを、並列で動かす');
     assert.equal(titles(docs, '並列 cli テストの実行')[0], 'CLI で実行するテストを、並列で動かす');
+    assert.deepEqual(
+      titles(
+        [
+          ...headingsWith('フィルタリング'),
+          heading('コンソールログ'),
+          heading('失敗したテストのコンソールログを、条件を指定してフィルタリングする'),
+        ],
+        'コンソールログ フィルタリング'
+      ).slice(0, 2),
+      ['失敗したテストのコンソールログを、条件を指定してフィルタリングする', 'コンソールログ']
+    );
   });
 
   it('1 語だけの題名は、検索語に含まれていても先に出さない', () => {
@@ -447,6 +458,36 @@ describe('日本語の検索', () => {
 
       assert.equal(titles(docs, query)[0], title, query);
     }
+  });
+
+  it('見出しの名前とみなすまとまりが 2 つあれば、どちらかを含む見出しを先に出す', () => {
+    const words = ['ステップ', 'カスタム', 'テスト', '結果'];
+    const docs = [
+      ...words.flatMap((word) => headingsWith(word, 10)),
+      heading('ステップとテスト', { description: 'カスタムの結果' }),
+      heading('JavaScript で作るカスタムステップの一覧と詳細'),
+      heading('スイートで実行したテスト結果の一覧と詳細'),
+    ];
+
+    assert.deepEqual(titles(docs, 'カスタムステップ テスト結果').slice(0, 2).sort(), [
+      'JavaScript で作るカスタムステップの一覧と詳細',
+      'スイートで実行したテスト結果の一覧と詳細',
+    ]);
+  });
+
+  it('ほかの単語が 3 倍以上の項目にあるまとまりだけを、見出しの名前として先に出す', () => {
+    const description = 'カスタムステップを使います';
+    const docsWith = (testimCount) => [
+      heading('Testim', { description }),
+      ...headingsWith('Testim', testimCount - 1),
+      heading('JavaScript で作るカスタムステップの一覧と詳細'),
+    ];
+
+    assert.equal(
+      titles(docsWith(6), 'Testim カスタムステップ')[0],
+      'JavaScript で作るカスタムステップの一覧と詳細'
+    );
+    assert.equal(titles(docsWith(5), 'Testim カスタムステップ')[0], 'Testim');
   });
 
   it('多くの題名にあるまとまりより、少ない項目にある単語を題名に含むページを先に出す', () => {
@@ -522,6 +563,18 @@ describe('日本語の検索', () => {
       )[0],
       'テストの編集画面'
     );
+  });
+
+  it('カタカナ語の後の英単語は、大文字と小文字のどちらで検索しても同じ順に並べる', () => {
+    const docs = [
+      heading('ローカル Web テストを実行する'),
+      heading('Web の設定'),
+      ...headingsWith('Web', 20),
+      ...headingsWith('ローカル', 20),
+    ];
+
+    assert.equal(titles(docs, 'ローカル Web 設定')[0], 'ローカル Web テストを実行する');
+    assert.deepEqual(titles(docs, 'ローカル web 設定'), titles(docs, 'ローカル Web 設定'));
   });
 
   it('珍しい単語だけの短い題名より、多くの単語に一致した項目を先に出す', () => {

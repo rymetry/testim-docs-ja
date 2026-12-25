@@ -61,7 +61,7 @@ const EDGES = new RegExp(`^([${SEPARATORS}]*).*?([${SEPARATORS}]*)$`, 'su');
 const BOOST = { title: 3, description: 2, keywords: 2 };
 /** 「グループ」の「ループ」のように、単語の途中で一致した箇所の点に掛ける。 */
 const MID_WORD_WEIGHT = 0.3;
-/** 検索語のほかの単語がこの倍数より多い項目にあれば、そのまとまりを見出しの名前とみなす。「Testim ステップ結果」の「ステップ結果」は当てはまり、「Jenkins テスト結果」の「テスト結果」は当てはまらない。 */
+/** 検索語のほかの単語が、まとまりのこの倍数以上の項目にあれば、まとまりを見出しの名前とみなす。「Testim ステップ結果」の「ステップ結果」は当てはまり、「Jenkins テスト結果」の「テスト結果」は当てはまらない。 */
 const NAME_RATIO = 3;
 
 const defaultSegmenter: WordSegmenter | null =
@@ -122,41 +122,42 @@ function toPhrasePattern(text: string, flags: string): RegExp {
   );
 }
 
-/** 題名が、words をすべて含むか、phrases のどれかをそのまま含むかを判定する関数を返す。 */
-function createTitleMatch(words: string[], phrases: string[]): (title: string) => boolean {
-  const toPatterns = (texts: string[]) => texts.map((text) => toPhrasePattern(text, 'iu'));
-  const japanesePatterns = toPatterns(words.filter((word) => JAPANESE.test(word)));
+/** 題名が words をすべて含むかを判定する関数を返す。 */
+function createAllWordsMatch(words: string[]): (title: string) => boolean {
+  const japanesePatterns = words
+    .filter((word) => JAPANESE.test(word))
+    .map((word) => toPhrasePattern(word, 'iu'));
   const latinWords = words.filter((word) => !JAPANESE.test(word)).map((word) => word.toLowerCase());
-  const phrasePatterns = toPatterns(phrases);
 
   return (title) => {
     const titleWords = new Set<string>(title.toLowerCase().match(WORD));
-    const includesAllWords =
+    return (
       japanesePatterns.every((pattern) => pattern.test(title)) &&
-      latinWords.every((word) => titleWords.has(word));
-    return includesAllWords || phrasePatterns.some((pattern) => pattern.test(title));
+      latinWords.every((word) => titleWords.has(word))
+    );
   };
 }
 
 /**
- * 検索語と同じ題名は 0、題名に含むか同じキーワードがあれば 1、説明文かキーワードに含めば 2、その他は 4。
- * 日本語の検索語では、その他のうち、題名が words をすべて含むか、phrases のどれかをそのまま含む項目を 3 とする。
+ * 検索語と同じ題名は 0、題名に含むか同じキーワードがあれば 1、説明文かキーワードに含めば 2、その他は 5。
+ * 日本語の検索語では、その他のうち、題名が words をすべて含む項目を 3、namePhrases のどれかをそのまま含む項目を 4 とする。
  */
 function createRank(
   query: string,
   words: string[],
-  phrases: string[]
+  namePhrases: string[]
 ): (doc: SearchDocument) => number {
   const equal = new RegExp(`^[${SEPARATORS}]*${toPattern(query)}[${SEPARATORS}]*$`, 'iu');
   const included = toPhrasePattern(query, 'iu');
-  const isJapanese = JAPANESE.test(query);
-  const matchesTitle = createTitleMatch(words, phrases);
+  const includesAllWords = JAPANESE.test(query) ? createAllWordsMatch(words) : () => false;
+  const namePatterns = namePhrases.map((phrase) => toPhrasePattern(phrase, 'iu'));
 
   return ({ title, description, keywords }) => {
     if (equal.test(title)) return 0;
     if (included.test(title) || keywords.some((keyword) => equal.test(keyword))) return 1;
     if ([description, ...keywords].some((text) => included.test(text))) return 2;
-    return isJapanese && matchesTitle(title) ? 3 : 4;
+    if (includesAllWords(title)) return 3;
+    return namePatterns.some((pattern) => pattern.test(title)) ? 4 : 5;
   };
 }
 
@@ -275,7 +276,7 @@ export function createSearchEngine(
   /** 内容を表さない語を除く。「はじめに」のように、題名かキーワードと同じ語は残す。 */
   const toContentWords = (text: string) =>
     splitWords(text, segmenter).filter((word) => !STOP_WORD.test(word) || names.has(word));
-  /** 英語だけの検索で出る項目と順番が変わらないように、MiniSearch の標準の区切り方のままにする。 */
+  /** 区切り方を変えると、英語だけの検索で出る項目と点が変わるので、MiniSearch の標準のままにする。 */
   const latinIndex = createIndex(docs, MiniSearch.getDefault('tokenize'));
   /** 使うのは打ち間違えたときだけなので、検索ダイアログを開くのが遅くならないように、そのときに作る。 */
   let katakanaIndex: ReturnType<typeof createIndex> | undefined;
@@ -338,7 +339,7 @@ export function createSearchEngine(
     }
     const matches = mergeMatches(matchesOfWords);
     const rank = createRank(query, words, namePhrases);
-    // 日本語の検索語では、一致した単語が多く、珍しいほど先に出す。英語だけの検索語は、公開中の順番を保つ。
+    // rank が同じ項目は、日本語の検索語なら一致した単語が多く珍しいほど、英語だけなら MiniSearch の点が高いほど先に出す。
     const toRelevance = ({ rarity, score }: { rarity: number; score: number }) =>
       isJapanese ? rarity * score : score;
 
