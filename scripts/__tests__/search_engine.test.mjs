@@ -71,6 +71,12 @@ describe('日本語の検索', () => {
     ]);
   });
 
+  it('複合動詞の前に付いた漢字 1 文字では探さない', () => {
+    const docs = [heading('再実行の方法'), heading('要素の割り当て'), heading('要素の当て方')];
+
+    assert.deepEqual(titles(docs, '再割り当て'), ['要素の割り当て']);
+  });
+
   it('長い複合語の途中にある単語でも、ほかの単語と組み合わせて見つかる', () => {
     const docs = [
       heading('テストデータファイルの管理'),
@@ -481,6 +487,11 @@ describe('英語の検索', () => {
       ['tab を設定', 'Tag の設定', 'Table の表示を一覧から設定する手順を説明します'],
       ['Testim test を設定', 'Testim の設定', 'Testim で Test の表示を設定する手順を説明します'],
       ['grid parallel を設定', 'Grid の設定', 'Grid で Parallel の数を設定する手順を説明します'],
+      [
+        'Testim Web test を設定',
+        'Testim - Web, Webhook',
+        'Web の Test の数を設定する手順を説明します',
+      ],
       ['test を記録', 'Test, Tests, Testim', 'Test の表示を一覧から記録する手順を説明します'],
     ];
 
@@ -490,6 +501,12 @@ describe('英語の検索', () => {
         title,
       ]);
     }
+  });
+
+  it('日本語と組み合わせた検索では、どこかにある単語の、つづりの近い単語だけを含む項目を出さない', () => {
+    const docs = [heading('Grid の IP'), heading('テスト用 IPA')];
+
+    assert.deepEqual(titles(docs, 'IPA の準備'), ['テスト用 IPA']);
   });
 
   it('日本語と組み合わせても、どこにもない単語は、つづりの近い単語で見つかる', () => {
@@ -536,7 +553,7 @@ describe('英語の検索', () => {
 
     for (const title of [
       'アプリケーション管理用の API の概要',
-      'アプリケーション管理用のAPIの概要',
+      'アプリケーション管理用の API の概要',
     ]) {
       assert.deepEqual(titles([rest, heading(title)], 'api'), [title, 'REST']);
     }
@@ -734,6 +751,8 @@ describe('一致した語の強調', () => {
     assert.equal(highlight('ユーザー間切り替え', '切り替え'), 'ユーザー間[切り替え]');
     assert.equal(highlight('選択要素の再割り当て', '割り当て'), '選択要素の再[割り当て]');
     assert.equal(highlight('選択要素の再割り当て', '要素 割り当て'), '選択[要素]の再[割り当て]');
+    assert.equal(highlight('ブランチの切り替え', 'ユーザー間切り替え'), 'ブランチの[切り替え]');
+    assert.equal(highlight('自動で切り替え', '自動切り替え'), '[自動]で[切り替え]');
   });
 
   it('検索語の前後の記号も強調する', () => {
@@ -759,6 +778,8 @@ describe('一致した語の強調', () => {
   it('英語は大文字と小文字を区別せず、単語ごとに強調する', () => {
     assert.equal(highlight('Testim REST API', 'rest api'), 'Testim [REST] [API]');
     assert.equal(highlight('Rapid API', 'api'), 'Rapid [API]');
+    assert.equal(highlight('Editor画面', 'editor'), '[Editor]画面');
+    assert.equal(highlight('管理用のAPIの概要', 'API の概要'), '管理用の[APIの概要]');
     assert.equal(highlight('AI と Airtable', 'API'), '[AI] と Airtable');
   });
 

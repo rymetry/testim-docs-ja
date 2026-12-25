@@ -27,8 +27,13 @@ const PARTICLE = '[をのがはにでとへもや]|から(?!な)|まで|より|�
 /** 「Web 記録方法」の「記録方法」のように、空白か記号で区切って入力した語。強調するときに使い、先頭の助詞は除く。 */
 const PHRASE = new RegExp(`[^${SEPARATORS}\\p{Script=Hiragana}][^${SEPARATORS}]*`, 'gu');
 const KATAKANA_WORD = new RegExp(`[${KATAKANA}]+`, 'gu');
-const LATIN_WORD = new RegExp(`[^${JAPANESE_LETTERS}${SEPARATORS}]+`, 'gu');
 const OKURIGANA = `(?!${PARTICLE})\\p{Script=Hiragana}`;
+const COMPOUND_VERB = `\\p{Script=Han}${OKURIGANA}\\p{Script=Han}${OKURIGANA}`;
+/** 「再割り当て」の「再」のような、複合動詞の前の漢字 1 文字。 */
+const COMPOUND_VERB_PREFIX = new RegExp(
+  `(^|\\P{Script=Han})\\p{Script=Han}(?=${COMPOUND_VERB})`,
+  'gu'
+);
 /**
  * 文字の種類で区切った単語。「見つける」と「見積」を区別できるように、漢字 1 文字は送り仮名の 1 文字目まで含める。
  * 「切り替え」のように、送り仮名の付いた漢字が 2 つ続く語は 1 つの単語にする。
@@ -36,11 +41,12 @@ const OKURIGANA = `(?!${PARTICLE})\\p{Script=Hiragana}`;
 const WORD = new RegExp(
   [
     KATAKANA_WORD.source,
+    COMPOUND_VERB,
+    `\\p{Script=Han}+(?=${COMPOUND_VERB})`,
     '\\p{Script=Han}{2,}',
-    `\\p{Script=Han}${OKURIGANA}\\p{Script=Han}${OKURIGANA}`,
     `\\p{Script=Han}(?:${OKURIGANA})?`,
     '\\p{Script=Hiragana}[\\p{Script=Hiragana}ー]*',
-    LATIN_WORD.source,
+    `[^${JAPANESE_LETTERS}${SEPARATORS}]+`,
   ].join('|'),
   'gu'
 );
@@ -70,7 +76,7 @@ function splitCompound(word: string, segmenter: WordSegmenter | null): string[] 
 
 /** 検索語を単語に分け、内容を表さない語を除く。 */
 function selectContentWords(query: string, segmenter: WordSegmenter | null): string[] {
-  return (query.match(WORD) ?? [])
+  return (query.replace(COMPOUND_VERB_PREFIX, '$1 ').match(WORD) ?? [])
     .flatMap((word) => (COMPOUND.test(word) ? splitCompound(word, segmenter) : [word]))
     .filter((word) => !STOP_WORD.test(word));
 }
@@ -154,10 +160,20 @@ function matchIndexedWords(
     fuzzy: (word) => allowsTypo(word) && 0.2,
     boost: BOOST,
   });
+  // 「testim」と「test」が同じ「testim」に一致したら、1 つと数える。
+  const countWords = (queryTerms: string[], terms: string[]) =>
+    new Set(
+      queryTerms.map((word) => terms.filter((term) => term.startsWith(word)).sort()[0] ?? word)
+    ).size;
   return new Map(
     results.map(({ id, score, terms, queryTerms }) => [
       id,
-      { wordCount: Math.min(queryTerms.length, terms.length), score, terms },
+      {
+        wordCount: countWords(queryTerms, terms),
+        score,
+        // 「Editor画面」のように日本語とつながった語は、英数字だけを強調する。
+        terms: terms.map((term) => term.match(WORD)?.[0] ?? term),
+      },
     ])
   );
 }
@@ -194,11 +210,8 @@ export function createSearchEngine(
   segmenter: WordSegmenter | null = defaultSegmenter
 ): SearchEngine {
   const docsById = new Map(docs.map((doc) => [doc.id, doc]));
-  const splitBySeparators: (text: string) => string[] = MiniSearch.getDefault('tokenize');
-  /** 「APIキー」のように日本語とつながった英数字も登録する。日本語だけのまとまりも、長い文ほど関連度を下げるために残す。 */
-  const latinIndex = createIndex(docs, (text) =>
-    splitBySeparators(text).flatMap((chunk) => chunk.match(LATIN_WORD) ?? [chunk])
-  );
+  /** 英語だけの検索で出る項目と順番が変わらないように、MiniSearch の標準の区切り方のままにする。 */
+  const latinIndex = createIndex(docs, MiniSearch.getDefault('tokenize'));
   /** 使うのは打ち間違えたときだけなので、検索ダイアログを開くのが遅くならないように、そのときに作る。 */
   let katakanaIndex: ReturnType<typeof createIndex> | undefined;
   const getKatakanaIndex = () =>
