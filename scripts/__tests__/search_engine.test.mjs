@@ -1617,6 +1617,43 @@ describe('単語の一致だけでは漏れる項目', () => {
     assert.ok(results.includes('ホスト'));
   });
 
+  it('どこにもない短い単語につづりが近いだけの項目を、検索語の単語を含む項目より先に出さない', () => {
+    const docs = [
+      ...['テスト結果の確認', 'テストの依存関係', 'テストの一覧', 'テストの停止'],
+      'Salesforce フロー',
+    ].map((title) => heading(title));
+    const results = titles(docs, 'スロー テスト');
+
+    assert.match(results[0], /^テスト/);
+    assert.ok(results.includes('Salesforce フロー'));
+    for (const query of ['スロー', 'スローとは']) {
+      assert.deepEqual(titles(docs, query), ['Salesforce フロー'], query);
+    }
+    assert.ok(titles(docs, 'テストのスロー').includes('Salesforce フロー'));
+  });
+
+  it('検索語の単語と、つづりの近い単語の両方を含む項目を先に出す', () => {
+    const docs = ['テスト結果', 'テストの一覧', 'テスト デバッグ の停止', 'デバッグ 概要'].map(
+      (title) => heading(title)
+    );
+    const results = titles(docs, 'テストのデバック');
+
+    assert.equal(results[0], 'テスト デバッグ の停止');
+    assert.equal(results.at(-1), 'デバッグ 概要');
+  });
+
+  it('途中で切れた説明文に残ったカタカナ 1 文字を、単語とみなさない', () => {
+    const docs = [
+      heading('ダッシュボード', { description: '情報を表示するプ' }),
+      heading('プルリクエスト'),
+      heading('レビュー'),
+      heading('モード'),
+    ];
+
+    assert.deepEqual(titles(docs, 'プレビュー'), ['レビュー']);
+    assert.deepEqual(titles(docs, 'プレビューモード'), ['モード']);
+  });
+
   it('「はじめ方」のように内容を表す単語がないまとまりは、「方」ではなく、つづりの近い語で探す', () => {
     const docs = [heading('検索の使い方'), heading('はじめに'), heading('ガイドの一覧')];
 
@@ -1629,6 +1666,10 @@ describe('単語の一致だけでは漏れる項目', () => {
 
     assert.deepEqual(titles(docs, 'Testim について'), ['Testim の設定']);
     assert.deepEqual(titles(docs, 'Testim からの移行'), ['Testim の設定']);
+    assert.deepEqual(
+      titles([heading('値の抽出'), heading('Testim から GitHub を開く')], '列から 値を抽出'),
+      ['値の抽出']
+    );
   });
 });
 
@@ -1793,6 +1834,12 @@ describe('一致した語の強調', () => {
       highlight('Testim Labs について', 'TestimLabs について'),
       'Testim Labs [について]'
     );
+  });
+
+  it('つづりが近いまとまりで見つかった項目は、まとまりの中の最も長い単語を強調する', () => {
+    const [result] = createSearchEngine([heading('「〜回ループ」の設定')]).search('グループ', null);
+
+    assert.equal(marked(result.title, result.terms), '「〜回[ループ]」の設定');
   });
 
   it('語末の長音も含めて強調する', () => {

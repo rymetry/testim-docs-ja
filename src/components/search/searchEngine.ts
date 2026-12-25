@@ -253,11 +253,14 @@ function createIndex(docs: SearchDocument[], tokenize: (text: string) => string[
   return index;
 }
 
-/** words に一致した索引の語 term のうち、強調する部分を返す。「Editor画面」なら「Editor」、「からの実行」なら「実行」。 */
+/** words に一致した索引の語 term のうち、強調する部分を返す。「からの実行」なら「実行」、「回ループ」なら最も長い「ループ」。 */
 function toHighlightedText(term: string, words: string[]): string {
   // 「す」が「すべての要素」の先頭に一致したら、「す」だけを強調する。
   const matched = words.find((word) => JAPANESE.test(word) && term.startsWith(word)) ?? term;
-  return matched.match(WORD)?.find((word) => !STOP_WORD.test(word)) ?? matched;
+  const [longest] = (matched.match(WORD) ?? [])
+    .filter((word) => !STOP_WORD.test(word))
+    .sort((left, right) => right.length - left.length);
+  return longest ?? matched;
 }
 
 /** 単語の先頭か、つづりの近い単語（allowsTypo が false の単語は除く）に一致した項目を返す。 */
@@ -365,7 +368,9 @@ export function createSearchEngine(
         )
       )
     ));
-  const isKnownWord = (word: string) => getKnownWords().has(withoutLastLongVowel(word));
+  /** 途中で切れた説明文の末尾に残った「プ」のような 1 文字は、単語とみなさない。 */
+  const isKnownWord = (word: string) =>
+    word.length > 1 && getKnownWords().has(withoutLastLongVowel(word));
 
   /**
    * 「テストクローン」や「結果非表示」のような複合語を、項目に単独で現れる 2 文字以上の語と、残りの断片に分ける。
@@ -373,8 +378,7 @@ export function createSearchEngine(
    * 「マッピングファイルのアップロード」も見つかるように、できるだけ短い語に分ける。
    */
   const splitIntoKnownWords = (word: string): string[] => {
-    const toCost = (part: string) =>
-      part.length > 1 && part !== word && isKnownWord(part) ? 0 : part.length + 0.1;
+    const toCost = (part: string) => (part !== word && isKnownWord(part) ? 0 : part.length + 0.1);
     /** 先頭からの文字数ごとの、最も良い分け方。 */
     const splits = [{ parts: [] as string[], cost: 0 }];
     for (let end = 1; end <= word.length; end += 1) {
@@ -412,11 +416,9 @@ export function createSearchEngine(
     return scores;
   };
 
-  /** 内容を表さない語を除く。「はじめに」のように、題名かキーワードと同じ語は残す。 */
-  const toContentWords = (text: string) =>
-    splitWords(text, splitCompound).filter(
-      (word) => !STOP_WORD.test(word) || titlesAndKeywords.has(word)
-    );
+  /** 内容を表す語かどうかを返す。「はじめに」のように、題名かキーワードと同じ語も当てはまる。 */
+  const isContentWord = (word: string) => !STOP_WORD.test(word) || titlesAndKeywords.has(word);
+  const toContentWords = (text: string) => splitWords(text, splitCompound).filter(isContentWord);
 
   const isUnknownLatinWord = (word: string) =>
     chunkIndex.search(word, { prefix: true }).length === 0;
@@ -474,16 +476,16 @@ export function createSearchEngine(
   /** 「見る」のように、同じ漢字を含む項目でしか探せない単語。 */
   const isUnknownVerb = (word: string) => SINGLE_KANJI.test(word) && scoreText(word).size === 0;
 
-  /** どこにもない単語を、似た単語で探す。なければ、つづりの近い語で探す。短い語は、空白と記号で区切られた語とだけ比べる。 */
+  /**
+   * どこにもない単語を、似た単語で探す。なければ、長いカタカナ語はつづりの近い語で探す。
+   * 短い語は、つづりが近くても別の単語のことが多いので、ここでは探さず、search で unmatchedWords として扱う。
+   */
   const matchSimilarWord = (word: string): Matches => {
     const matches = mergeMatches(
       toSimilarWords(word).map((similarWord) => matchJapaneseWord(similarWord))
     );
-    if (matches.size > 0) return matches;
-    return matchIndexedWords(
-      [word],
-      LONG_KATAKANA_WORD.test(word) ? getKatakanaIndex() : chunkIndex
-    );
+    if (matches.size > 0 || !LONG_KATAKANA_WORD.test(word)) return matches;
+    return matchIndexedWords([word], getKatakanaIndex());
   };
 
   const idsOfNames = new Map<string, string[]>();
@@ -543,6 +545,8 @@ export function createSearchEngine(
       (word) => affixes.every(({ kanji }) => kanji !== word) && !isUnknownVerb(word)
     );
     let names: string[][] = [];
+    /** 「デバック」のような、どこにもなく、似た単語もない日本語の単語。 */
+    const unmatchedWords: string[] = [];
 
     if (isJapanese) {
       const scoresOfWords = new Map(words.map((word) => [word, scoreText(word)]));
@@ -559,9 +563,10 @@ export function createSearchEngine(
           );
           matchesOfWords.push(matchJapaneseWord(word, new Map(usedScores)));
         } else {
-          matchesOfWords.push(
-            scores.size > 0 ? matchJapaneseWord(word, scores) : matchSimilarWord(word)
-          );
+          const matches =
+            scores.size > 0 ? matchJapaneseWord(word, scores) : matchSimilarWord(word);
+          matchesOfWords.push(matches);
+          if (matches.size === 0) unmatchedWords.push(word);
         }
       }
       for (const pair of toNeighborPairs(query, words)) {
@@ -577,16 +582,27 @@ export function createSearchEngine(
     const chunks = isJapanese ? (query.match(CHUNK) ?? []) : [];
     const matchesOfChunks = matchIndexedWords(chunks, chunkIndex);
     const matchesOfAllWords = mergeMatches(matchesOfWords);
+    const hasWordMatches = matchesOfAllWords.size > 0;
     // 「TestimLabs について」のように、どの単語もどこにもなければ、「について」のようなまとまりでも探す。
     const usedChunks = chunks.filter((chunk) =>
-      matchesOfAllWords.size > 0 ? isSearchedAsChunk(chunk) : !ONLY_PARTICLE.test(chunk)
+      hasWordMatches ? isSearchedAsChunk(chunk) : !ONLY_PARTICLE.test(chunk)
     );
-    const matches: Matches = new Map([
+    const matchesOfUsedChunks =
       // まとまりがすべて残れば、同じ検索を繰り返さない。
-      ...(usedChunks.length === chunks.length
+      usedChunks.length === chunks.length
         ? matchesOfChunks
-        : matchIndexedWords(usedChunks, chunkIndex)),
-      ...matchesOfAllWords,
+        : matchIndexedWords(usedChunks, chunkIndex);
+    // 「テストのデバック」では、「テスト」と「デバッグ」を含む項目を先に出す。
+    const matchesWithSimilarWords = mergeMatches([
+      matchesOfAllWords,
+      matchIndexedWords(unmatchedWords, chunkIndex),
+    ]);
+    const matches: Matches = new Map([
+      // 「列から」とつづりの近い「から」だけに一致した項目は加えない。
+      ...[...matchesOfUsedChunks].filter(
+        ([, { terms }]) => !hasWordMatches || terms.some(isContentWord)
+      ),
+      ...matchesWithSimilarWords,
     ]);
     // 英語だけの検索語は、MiniSearch の順のままにする。
     const rank = isJapanese ? createRank(query, words, mainWords, names) : () => 0;
@@ -603,7 +619,7 @@ export function createSearchEngine(
       })
       .sort(
         (left, right) =>
-          // まとまりだけで見つかった「ホスト」を、「テスト メモ」の「テスト」を含む項目より先に出さない。
+          // 「テスト メモ」で、つづりが近いだけの「ホスト」を、「テスト」を含む項目より先に出さない。
           Number(right.hasWord) - Number(left.hasWord) ||
           left.rank - right.rank ||
           toRelevance(right.match) - toRelevance(left.match)
