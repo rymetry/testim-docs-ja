@@ -42,16 +42,10 @@ const COUNT_PREFIX = new RegExp(
   'gu'
 );
 const KATAKANA_OR_LATIN_WORD = `([${KATAKANA}]+|\\p{Script=Latin}+)`;
-/** 「各ステップ」のような、漢字 1 文字の後のカタカナ語か英単語。 */
-const WORD_WITH_KANJI_PREFIX = new RegExp(
-  `(^|\\P{Script=Han})\\p{Script=Han}${KATAKANA_OR_LATIN_WORD}`,
-  'gu'
-);
-/** 「ステップ数」のような、漢字 1 文字が続くカタカナ語か英単語。 */
-const WORD_WITH_KANJI_SUFFIX = new RegExp(
-  `${KATAKANA_OR_LATIN_WORD}\\p{Script=Han}(?!\\p{Script=Han}|${OKURIGANA})`,
-  'gu'
-);
+/** 「各ステップ」のような、カタカナ語か英単語と、その前の漢字 1 文字。 */
+const KANJI_PREFIX = new RegExp(`(\\p{Script=Han})${KATAKANA_OR_LATIN_WORD}`, 'gu');
+/** 「ステップ数」のような、カタカナ語か英単語と、その後の漢字 1 文字。 */
+const KANJI_SUFFIX = new RegExp(`${KATAKANA_OR_LATIN_WORD}(\\p{Script=Han})`, 'gu');
 /**
  * 文字の種類で区切った単語。「見つける」と「見積」を区別できるように、漢字 1 文字は送り仮名の 1 文字目まで含める。
  * 「切り替え」のように、送り仮名の付いた漢字が 2 つ続く語は 1 つの単語にする。
@@ -83,8 +77,30 @@ const NAME_RATIO = 3;
 const defaultSegmenter: WordSegmenter | null =
   typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
 
+/** 検索語を文字の種類で区切る。長い複合語は splitCompound で分ける。 */
+function splitWords(text: string, splitCompound: (word: string) => string[]): string[] {
+  const separated = text.replace(COMPOUND_VERB_PREFIX, '$1 ').replace(COUNT_PREFIX, '$1 ');
+  return (separated.match(WORD) ?? []).flatMap((word) =>
+    COMPOUND.test(word) ? splitCompound(word) : [word]
+  );
+}
+
+/** カタカナ語か英単語の前後にある漢字 1 文字と、その語の組を返す。 */
+const findKanjiAffixes = (query: string): Map<string, string> =>
+  new Map([
+    ...[...query.matchAll(KANJI_PREFIX)].map(([, kanji, word]) => [kanji, word] as const),
+    ...[...query.matchAll(KANJI_SUFFIX)].map(([, word, kanji]) => [kanji, word] as const),
+  ]);
+
 /** 全角の英数字と、半角のカタカナ。 */
 const FULL_WIDTH = /[０-９Ａ-Ｚａ-ｚｦ-ﾟ]+/gu;
+/** 日本語の入力中に、かなになる前の子音として末尾に現れる「ｓ」や「ｓｈ」。 */
+const UNFINISHED_ROMAJI = /(^|[^Ａ-Ｚａ-ｚ])[ａ-ｚ]{1,2}$/u;
+
+const normalizeInput = (input: string) =>
+  input
+    .replace(UNFINISHED_ROMAJI, '$1')
+    .replace(FULL_WIDTH, (characters) => characters.normalize('NFKC'));
 
 const withoutLastLongVowel = (text: string) => text.replace(LAST_LONG_VOWEL, '$1');
 
@@ -353,26 +369,11 @@ export function createSearchEngine(
     return scores;
   };
 
-  /** 検索語を文字の種類で区切る。「ステップ数」の「数」のような漢字 1 文字は、「ステップ数」が項目にあるときだけ使う。 */
-  const splitWords = (text: string): string[] => {
-    const isInDocs = (word: string) => scoreText(word).size > 0;
-    const separated = text
-      .replace(COMPOUND_VERB_PREFIX, '$1 ')
-      .replace(COUNT_PREFIX, '$1 ')
-      .replace(WORD_WITH_KANJI_SUFFIX, (affixed, word) =>
-        isInDocs(affixed) ? affixed : `${word} `
-      )
-      .replace(WORD_WITH_KANJI_PREFIX, (affixed, before, word) =>
-        isInDocs(affixed.slice(before.length)) ? affixed : `${before} ${word}`
-      );
-    return (separated.match(WORD) ?? []).flatMap((word) =>
-      COMPOUND.test(word) ? splitCompound(word) : [word]
-    );
-  };
-
   /** 内容を表さない語を除く。「はじめに」のように、題名かキーワードと同じ語は残す。 */
   const toContentWords = (text: string) =>
-    splitWords(text).filter((word) => !STOP_WORD.test(word) || titlesAndKeywords.has(word));
+    splitWords(text, splitCompound).filter(
+      (word) => !STOP_WORD.test(word) || titlesAndKeywords.has(word)
+    );
 
   const isUnknownLatinWord = (word: string) =>
     chunkIndex.search(word, { prefix: true }).length === 0;
@@ -447,7 +448,7 @@ export function createSearchEngine(
   };
 
   const search: SearchEngine['search'] = (input, category) => {
-    const query = input.replace(FULL_WIDTH, (text) => text.normalize('NFKC'));
+    const query = normalizeInput(input);
     const contentWords = toContentWords(query);
     const words = contentWords.length > 0 ? contentWords : (query.match(CHUNK) ?? []);
     const latinWords = words.filter((word) => !JAPANESE.test(word));
@@ -462,12 +463,21 @@ export function createSearchEngine(
     if (isJapanese) {
       const scoresOfWords = new Map(words.map((word) => [word, scoreText(word)]));
       const countOf = (word: string) => scoresOfWords.get(word)?.size ?? 0;
+      const affixes = findKanjiAffixes(query);
 
       for (const [word, scores] of scoresOfWords) {
         if (!JAPANESE.test(word)) continue;
-        matchesOfWords.push(
-          scores.size > 0 ? matchJapaneseWord(word, scores) : matchSimilarWord(word)
-        );
+        const affixedWord = affixes.get(word);
+        if (affixedWord) {
+          // 「ステップ数」の「数」だけに一致した「数値の検証」は出さない。
+          const affixedScores = scoreText(affixedWord);
+          const usedScores = new Map([...scores].filter(([id]) => affixedScores.has(id)));
+          matchesOfWords.push(matchJapaneseWord(word, usedScores));
+        } else {
+          matchesOfWords.push(
+            scores.size > 0 ? matchJapaneseWord(word, scores) : matchSimilarWord(word)
+          );
+        }
       }
       for (const pair of toNeighborPairs(query, words)) {
         const scores = scoreText(pair.text);

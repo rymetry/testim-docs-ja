@@ -165,6 +165,19 @@ v expect "(() => { const top = document.getElementById('api-キーの使用').ge
 v proof search heading-result
 ```
 
+- **開いているページの見出しを開く。** ページを読み込み直さずに移動するので、ダイアログが閉じ、見出しが画面内に入る。
+
+```bash
+v pw goto /docs/administration/api-access
+v pw press Control+k
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "API キーの使用"
+v pw click "getByRole('option', { name: 'Testim REST API # API キーの使用' })"
+v expect "decodeURIComponent(location.hash) === '#api-キーの使用'"
+v expect "document.querySelector('[role=dialog]') === null"
+v expect "(() => { const top = document.getElementById('api-キーの使用').getBoundingClientRect().top; return top >= document.querySelector('header').getBoundingClientRect().bottom && top < innerHeight; })()"
+v proof search heading-same-page
+```
+
 ## Gotchas
 
 - ダイアログを開いている間、検索ボタンは DOM から消える。ボタンを押し直す前に閉じる。

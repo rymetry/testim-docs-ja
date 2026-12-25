@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { SearchResultList } from './search/SearchResultList';
 import { useKeyboardNavigation } from './search/useKeyboardNavigation';
 import { useModalBehavior } from './search/useModalBehavior';
@@ -40,6 +41,17 @@ export default function SearchModal() {
     },
     [closeModal]
   );
+
+  /** マウスを動かすか一覧をスクロールすると true、入力するかキーを押すと false。 */
+  const isUsingMouse = useRef(false);
+  const handleMouseMove = ({ movementX, movementY }: MouseEvent) => {
+    // 行が動いただけで mousemove を送るブラウザがあるので、動いた距離も確かめる。
+    if (movementX !== 0 || movementY !== 0) isUsingMouse.current = true;
+  };
+  /** 入力中や矢印キーの操作中に、止まったマウスの下に行が現れただけでは、選ばれている行を変えない。 */
+  const selectByMouse = (index: number) => {
+    if (isUsingMouse.current) setSelectedIndex(index);
+  };
 
   const { handleInputKeyDown } = useKeyboardNavigation({
     flatResults,
@@ -111,8 +123,14 @@ export default function SearchModal() {
             ref={inputRef}
             type="text"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={handleInputKeyDown}
+            onChange={(event) => {
+              isUsingMouse.current = false;
+              setQuery(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              isUsingMouse.current = false;
+              handleInputKeyDown(event);
+            }}
             placeholder="キーワードを入力してドキュメントを検索..."
             className="flex-1 border-none bg-transparent text-base text-slate-900 placeholder-slate-500 outline-none sm:py-5 sm:text-lg"
             role="combobox"
@@ -167,16 +185,23 @@ export default function SearchModal() {
           </div>
         )}
 
-        <div className="max-h-[60vh] overflow-y-auto px-1" ref={listRef}>
+        <div
+          className="max-h-[60vh] overflow-y-auto px-1"
+          ref={listRef}
+          onMouseMoveCapture={handleMouseMove}
+          onWheel={() => {
+            isUsingMouse.current = true;
+          }}
+        >
           <SearchResultList
             flatResults={flatResults}
             groups={groups}
             indexStatus={indexStatus}
+            onHover={selectByMouse}
             onNavigate={navigateTo}
             query={query}
             searchError={searchError}
             selectedIndex={selectedIndex}
-            setSelectedIndex={setSelectedIndex}
             totalCount={totalCount}
           />
         </div>

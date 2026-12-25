@@ -675,11 +675,16 @@ test('結果の行は、マウスを動かしたときだけ選ばれ、止ま�
 
   await page.mouse.move(642, 402);
   await expect(optionUnderMouse).toHaveAttribute('aria-selected', 'true');
+
+  const count = await page.getByRole('option').count();
+  const start = Number((await selected.getAttribute('id'))?.replace('search-result-', ''));
+  for (let step = 1; step < count; step += 1) {
+    await page.keyboard.press('ArrowDown');
+    await expect(selected).toHaveId(`search-result-${(start + step) % count}`);
+  }
 });
 
-test('検索結果をスクロールしてから、マウスでほかの行を選んでも、一覧の位置は変わらない', async ({
-  page,
-}) => {
+test('先頭の結果にマウスを置いたまま、検索結果をスクロールできる', async ({ page }) => {
   await page.goto('/docs/overview/testim-overview');
 
   const searchInput = await openSearch(page);
@@ -690,16 +695,24 @@ test('検索結果をスクロールしてから、マウスでほかの行を�
     .hover({ position: { x: 100, y: 20 } });
 
   const list = page.locator('div:has(> #search-listbox)');
-  const readScrollTop = () => list.evaluate((element) => element.scrollTop);
+  const firstOption = page.getByRole('option').first();
   await page.mouse.wheel(0, 100);
-  await expect.poll(readScrollTop).toBe(100);
+  await expect(firstOption).toHaveAttribute('aria-selected', 'false');
+  await page.mouse.wheel(0, 100);
+  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(200);
+});
 
-  const { x, y, width, height } = (await list.boundingBox())!;
-  await page.mouse.move(x + width / 2, y + height / 2);
-  await expect(page.locator('[role=option]:hover')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'false');
-  await page.mouse.wheel(0, 100);
-  await expect.poll(readScrollTop).toBe(200);
+test('カテゴリを選ぶと、そのカテゴリの検索結果だけを表示する', async ({ page }) => {
+  await page.goto('/docs/overview/testim-overview');
+
+  const searchInput = await openSearch(page);
+  await searchInput.fill('REST API');
+  const options = page.getByRole('option');
+  await expect(options.filter({ hasText: /^統合/ }).first()).toBeVisible();
+
+  await page.getByRole('button', { name: '管理者機能', exact: true }).click();
+  await expect(options.filter({ hasText: /^統合/ })).toHaveCount(0);
+  await expect(options.filter({ hasText: /^管理者機能Testim REST API/ })).toBeVisible();
 });
 
 test('モバイルのカテゴリナビゲーションからドキュメントへ遷移できる', async ({ page }) => {

@@ -1,5 +1,5 @@
 /** 検索結果をグループ表示し、ヒット語の強調と状態表示を行う。 */
-import type { Dispatch, MouseEvent, ReactNode, SetStateAction } from 'react';
+import type { ReactNode } from 'react';
 import { splitByMatch } from './searchEngine';
 import type { ResultGroup, SearchIndexStatus, SearchResult } from './types';
 
@@ -7,11 +7,11 @@ type SearchResultListProps = {
   flatResults: SearchResult[];
   groups: ResultGroup[];
   indexStatus: SearchIndexStatus;
+  onHover: (index: number) => void;
   onNavigate: (href: string) => void;
   query: string;
   searchError: boolean;
   selectedIndex: number;
-  setSelectedIndex: Dispatch<SetStateAction<number>>;
   totalCount: number;
 };
 
@@ -32,18 +32,13 @@ export function SearchResultList({
   flatResults,
   groups,
   indexStatus,
+  onHover,
   onNavigate,
   query,
   searchError,
   selectedIndex,
-  setSelectedIndex,
   totalCount,
 }: SearchResultListProps) {
-  /** マウスを動かしたときだけ、その行を選ぶ。止まったマウスの下に行が現れただけでは、選ばれている行を変えない。 */
-  const selectOnMove = ({ movementX, movementY }: MouseEvent, flatIndex: number) => {
-    if (movementX !== 0 || movementY !== 0) setSelectedIndex(flatIndex);
-  };
-
   return (
     <>
       {query.trim() && indexStatus === 'loading' && (
@@ -145,7 +140,8 @@ export function SearchResultList({
                             ? 'border-l-4 border-blue-500 bg-blue-50'
                             : 'border-l-4 border-transparent hover:bg-slate-50'
                         }`}
-                        onMouseMove={(event) => selectOnMove(event, flatIndex)}
+                        onMouseEnter={() => onHover(flatIndex)}
+                        onMouseMove={() => onHover(flatIndex)}
                         onClick={() => onNavigate(`/docs/${result.slug}`)}
                       >
                         <div className="flex items-center gap-2">
@@ -176,7 +172,8 @@ export function SearchResultList({
                           ? 'border-l-4 border-blue-500 bg-blue-50'
                           : 'border-l-4 border-transparent hover:bg-slate-50'
                       }`}
-                      onMouseMove={(event) => selectOnMove(event, flatIndex)}
+                      onMouseEnter={() => onHover(flatIndex)}
+                      onMouseMove={() => onHover(flatIndex)}
                       onClick={() => onNavigate(`/docs/${heading.slug}#${heading.headingSlug}`)}
                     >
                       <span className="shrink-0 text-xs text-slate-600">{heading.parentTitle}</span>

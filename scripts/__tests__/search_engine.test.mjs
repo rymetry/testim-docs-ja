@@ -230,7 +230,7 @@ describe('日本語の検索', () => {
     );
   });
 
-  it('カタカナ語か英単語に付いた漢字 1 文字は、付けた語がどこにもなければ検索に使わない', () => {
+  it('カタカナ語か英単語に付いた漢字 1 文字だけが一致した項目は出さない', () => {
     const docs = [
       heading('ステップをグループ化する'),
       heading('数値の検証'),
@@ -254,6 +254,16 @@ describe('日本語の検索', () => {
       titles([...docs, heading('テストを短く作る')], 'テスト作る')[0],
       'テストを短く作る'
     );
+  });
+
+  it('カタカナ語に付いた漢字 1 文字も含む項目を、カタカナ語だけを含む項目より先に出す', () => {
+    const docs = ['ステップ', 'CLI ステップの例', '新しいステップを作る', '別のステップ'].map(
+      (title) => heading(title)
+    );
+
+    assert.equal(titles(docs, 'ステップ例')[0], 'CLI ステップの例');
+    assert.equal(titles(docs, '新ステップ')[0], '新しいステップを作る');
+    assert.equal(titles(docs, '別ステップ')[0], '別のステップ');
   });
 
   it('漢字 1 文字を付けたカタカナ語がどこかにあれば、その語を含む項目を先に出す', () => {
@@ -444,6 +454,17 @@ describe('日本語の検索', () => {
     assert.equal(titles(docs, 'ＣＬＩ 設定')[0], 'CLI 設定');
     assert.equal(titles([heading('ステップ 12'), ...docs], 'ステップ１３')[0], 'ステップ 13');
     assert.deepEqual(titles(docs, 'ﾃｽﾄ'), ['テスト']);
+    assert.deepEqual(titles([heading('バグの報告')], 'ﾊﾞｸﾞ'), ['バグの報告']);
+    assert.deepEqual(titles([heading('CSV'), ...docs], 'ｃｌｉ'), ['CLI 設定']);
+  });
+
+  it('日本語の入力中に末尾に現れる全角の子音は、検索に使わない', () => {
+    const docs = [heading('テストの保存'), heading('SMS の検証'), heading('Shared Step')];
+
+    for (const query of ['テストｓ', 'テストｓｈ']) {
+      assert.deepEqual(titles(docs, query), ['テストの保存'], query);
+    }
+    assert.deepEqual(titles(docs, 'ｓ'), []);
   });
 
   it('空白で区切った単語は、どれかを含めば出し、多く含む項目を先に出す', () => {
@@ -469,7 +490,7 @@ describe('日本語の検索', () => {
   it('検索語と同じ題名の項目を、検索語を含む長い題名の項目より先に出す', () => {
     const docs = [
       page('共有ステップライブラリ', { keywords: ['共有ステップ', '共有', 'ステップ'] }),
-      page('共有ステップ'),
+      heading('共有ステップ'),
     ];
 
     assert.deepEqual(titles(docs, '共有ステップ'), ['共有ステップ', '共有ステップライブラリ']);
@@ -480,7 +501,7 @@ describe('日本語の検索', () => {
       heading('テストデータ'),
       heading('テストデータ（詳細）'),
       page('テストデータ（再利用）'),
-      page('テストデータの管理'),
+      page('テストデータ（CSV）の管理'),
     ];
 
     assert.deepEqual(titles(docs, 'テストデータ').slice(0, 2), [
@@ -1418,6 +1439,10 @@ describe('一致した語の強調', () => {
       highlight('Testim の使い方を学ぶ', '使い方 の Testim'),
       '[Testim] の[使い方]を学ぶ'
     );
+  });
+
+  it('カタカナ語に付いた漢字 1 文字も強調する', () => {
+    assert.equal(highlight('CLI ステップの例', 'ステップ例'), 'CLI [ステップ]の[例]');
   });
 
   it('隣り合う単語は 1 つにまとめる', () => {
