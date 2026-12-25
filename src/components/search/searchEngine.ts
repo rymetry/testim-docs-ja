@@ -145,24 +145,29 @@ function toPhrasePattern(text: string, flags: string): RegExp {
   );
 }
 
-/** 題名が words をすべて含むかを判定する関数を返す。 */
-function createAllWordsMatch(words: string[]): (title: string) => boolean {
+/** words のどの単語も、texts のどれかに含まれるかを判定する関数を返す。 */
+function createAllWordsMatch(words: string[]): (...texts: string[]) => boolean {
   const japanesePatterns = words
     .filter((word) => JAPANESE.test(word))
     .map((word) => toPhrasePattern(word, 'iu'));
   const latinWords = words.filter((word) => !JAPANESE.test(word)).map((word) => word.toLowerCase());
 
-  return (title) => {
-    if (!japanesePatterns.every((pattern) => pattern.test(title))) return false;
-    const titleWords = new Set<string>(title.toLowerCase().match(WORD));
-    return latinWords.every((word) => titleWords.has(word));
+  return (...texts) => {
+    if (!japanesePatterns.every((pattern) => texts.some((text) => pattern.test(text))))
+      return false;
+    const wordsInTexts = new Set(texts.flatMap((text) => text.toLowerCase().match(WORD) ?? []));
+    return latinWords.every((word) => wordsInTexts.has(word));
   };
 }
 
-/** 項目が、先に出す条件の何番目に当てはまるかを返す関数を作る。names は、query のうち見出しの名前とみなすまとまり。 */
+/**
+ * 項目が、先に出す条件の何番目に当てはまるかを返す関数を作る。
+ * mainWords は、words から、カタカナ語か英単語に付いた漢字 1 文字を除いたもの。names は、query のうち見出しの名前とみなすまとまり。
+ */
 function createRank(
   query: string,
   words: string[],
+  mainWords: string[],
   names: string[]
 ): (doc: SearchDocument) => number {
   const toEqualPattern = (text: string) =>
@@ -173,6 +178,8 @@ function createRank(
   const includesName = names.map((name) => toPhrasePattern(name, 'iu'));
   const matchesSome = (patterns: RegExp[], text: string) =>
     patterns.some((pattern) => pattern.test(text));
+  const hasAffix = mainWords.length < words.length;
+  const includesMainWords = createAllWordsMatch(mainWords);
   const includesAllWords = createAllWordsMatch(words);
 
   const conditions: ((doc: SearchDocument) => boolean)[] = [
@@ -181,11 +188,13 @@ function createRank(
     ({ title }) => equalsQuery.test(title),
     ({ title, keywords }) =>
       includesQuery.test(title) || keywords.some((keyword) => equalsQuery.test(keyword)),
-    ({ title }) => matchesSome(includesName, title) && includesAllWords(title),
+    ({ title }) => matchesSome(includesName, title) && includesMainWords(title),
     ({ title }) => matchesSome(equalsName, title),
     ({ description, keywords }) =>
       [description, ...keywords].some((text) => includesQuery.test(text)),
-    ({ title }) => includesAllWords(title),
+    // 「テスト前」の「前」が説明にだけある項目も、題名に「テスト」がある項目と同じ順にする。
+    ({ title, description, keywords }) =>
+      includesMainWords(title) || (hasAffix && includesAllWords(title, description, ...keywords)),
     ({ title }) => matchesSome(includesName, title),
     () => true,
   ];
@@ -458,8 +467,8 @@ export function createSearchEngine(
       matchIndexedWords(latinWords, chunkIndex, isJapanese ? isUnknownLatinWord : undefined),
     ];
     const affixes = findKanjiAffixes(query);
-    // 「全テスト」の「全」がない項目の順を下げないように、付いた漢字は順番を決める単語に入れない。
-    const rankWords = words.filter((word) => affixes.every(({ kanji }) => kanji !== word));
+    // 「全テスト」の「全」がない項目の順を下げないように、付いた漢字は、題名に含むかを確かめる単語に入れない。
+    const mainWords = words.filter((word) => affixes.every(({ kanji }) => kanji !== word));
     let names: string[] = [];
 
     if (isJapanese) {
@@ -488,11 +497,11 @@ export function createSearchEngine(
         const rarity = toRarity(scores.size, docs.length) - rarityOfWords;
         matchesOfWords.push(toMatches(scores, rarity, []));
       }
-      names = findNames(query, rankWords, countOf);
+      names = findNames(query, mainWords, countOf);
     }
     const matches = mergeMatches(matchesOfWords);
     // 英語だけの検索語は、MiniSearch の順のままにする。
-    const rank = isJapanese ? createRank(query, rankWords, names) : () => 0;
+    const rank = isJapanese ? createRank(query, words, mainWords, names) : () => 0;
     // rank が同じ項目は、日本語の検索語なら一致した単語が多く珍しいほど、英語だけなら MiniSearch の点が高いほど先に出す。
     const toRelevance = ({ rarity, score }: { rarity: number; score: number }) =>
       isJapanese ? rarity * score : score;

@@ -670,10 +670,17 @@ test('止まったマウスの下の行は、入力や矢印キーでは選ば�
   const searchInput = page.getByRole('combobox', { name: '検索クエリ' });
   const selected = page.getByRole('option', { selected: true });
   const optionUnderMouse = page.locator('[role=option]:hover');
-  for (const useMouse of [() => page.mouse.wheel(0, 100), () => page.mouse.move(642, 402)]) {
-    await searchInput.fill('');
+  for (const useMouse of [
+    () => page.mouse.wheel(0, 100),
+    () => page.mouse.move(642, 400),
+    () => page.mouse.move(642, 402),
+  ]) {
+    // 空にすると Delete キーも送るので、別の語を入れて、入力だけで結果を変える。
+    await searchInput.fill('テスト');
     await searchInput.fill('編集したテストを保存する');
     await expect(selected).toHaveText(/#編集したテストを保存する$/);
+    // 止まったマウスの下で行が動いただけでも mousemove を送るブラウザの動作。
+    await optionUnderMouse.dispatchEvent('mousemove', { movementX: 0, movementY: 0 });
     await expect(optionUnderMouse).toHaveAttribute('aria-selected', 'false');
 
     await useMouse();

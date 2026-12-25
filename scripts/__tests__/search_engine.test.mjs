@@ -283,6 +283,32 @@ describe('日本語の検索', () => {
     }
   });
 
+  it('カタカナ語か英単語と、付いた漢字 1 文字が、題名と説明とキーワードに分かれた項目も、題名に語があるだけの項目より先に出す', () => {
+    const docs = [
+      ...headingsWith('API'),
+      page('鍵の管理', { description: 'API を使う準備' }),
+      ...headingsWith('テスト'),
+      page('フック（Hooks）', { description: 'テストの前後に処理を実行します' }),
+      page('値の抽出', { keywords: ['パラメーター'] }),
+      ...headingsWith('パラメーター'),
+    ];
+
+    assert.equal(titles(docs, 'テスト前')[0], 'フック（Hooks）');
+    assert.equal(titles(docs, 'パラメーター値')[0], '値の抽出');
+    assert.equal(titles(docs, 'API鍵')[0], '鍵の管理');
+  });
+
+  it('2 つの語に付いた同じ漢字 1 文字は、どちらの語と並んでいても順番に使う', () => {
+    const docs = ['テストの編集', 'テストに付ける名', 'タブ', 'タブの名', '環境'].map((title) =>
+      heading(title)
+    );
+
+    assert.deepEqual(titles(docs, 'テスト名とタブ名').slice(0, 2).sort(), [
+      'タブの名',
+      'テストに付ける名',
+    ]);
+  });
+
   it('カタカナ語に付いた漢字 1 文字があっても、検索語のまとまりを含む見出しを先に出す', () => {
     const docs = [
       ...headingsWith('ステップ'),
