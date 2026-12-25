@@ -571,8 +571,27 @@ describe('日本語の検索', () => {
     for (const query of ['テストｓ', 'テストｓｈ']) {
       assert.deepEqual(titles(docs, query), ['テストの保存'], query);
     }
-    assert.deepEqual(titles([heading('CI の設定')], 'ＣＩ'), ['CI の設定']);
+    for (const query of ['テストｔｓ', 'テストｋｙ']) {
+      assert.deepEqual(
+        titles([...docs, heading('TS'), heading('KY')], query),
+        ['テストの保存'],
+        query
+      );
+    }
     assert.deepEqual(titles(docs, 'ｓ'), []);
+  });
+
+  it('末尾にある 2 文字の全角の英単語は、入力の途中の子音とみなさない', () => {
+    const docs = ['CI', 'ID', 'JS'].map((word) => heading(`${word} の設定`));
+
+    for (const [query, title] of [
+      ['ＣＩ', 'CI の設定'],
+      ['ｃｉ', 'CI の設定'],
+      ['ｊｓ', 'JS の設定'],
+      ['設定 ｉｄ', 'ID の設定'],
+    ]) {
+      assert.equal(titles(docs, query)[0], title, query);
+    }
   });
 
   it('空白で区切った単語は、どれかを含めば出し、多く含む項目を先に出す', () => {
@@ -1554,6 +1573,17 @@ describe('空白と記号で区切った語の一致', () => {
     );
   });
 
+  it('空白で区切った助詞も、混ぜる順番を決めるときに使う', () => {
+    const target = 'Mobile と Testim の 比較';
+    const docs = [
+      ...['設定', '確認', '一覧', '更新'].map((word) => heading(`Testim Mobile ${word}`)),
+      heading(target),
+    ];
+
+    assert.equal(titles(docs, 'Testim Mobile').indexOf(target), 4);
+    assert.equal(titles(docs, 'Testim Mobile の').indexOf(target), 1);
+  });
+
   it('先頭の項目は変えない', () => {
     const [first] = titles(docs, 'Testim へようこそ');
     assert.match(first, /^Testim の項目/);
@@ -1563,6 +1593,28 @@ describe('空白と記号で区切った語の一致', () => {
     const docs = [heading('Appium への移行'), heading('editor からの実行')];
 
     assert.deepEqual(titles(docs, 'Notion からの移行'), ['Appium への移行']);
+  });
+});
+
+describe('単語の一致だけでは漏れる項目', () => {
+  it('打ち間違えた語が別の単語の一部と同じでも、つづりの近い語で見つかる', () => {
+    const docs = [heading('テストリトライの設定'), heading('テストリスト'), heading('要素の検証')];
+
+    assert.deepEqual(titles(docs, 'テストリト'), ['テストリトライの設定', 'テストリスト']);
+  });
+
+  it('「はじめ方」のように内容を表す単語がないまとまりは、「方」ではなく、つづりの近い語で探す', () => {
+    const docs = [heading('検索の使い方'), heading('はじめに'), heading('ガイドの一覧')];
+
+    assert.deepEqual(titles(docs, 'はじめ方'), ['はじめに']);
+    assert.deepEqual(titles(docs, 'はじめ方 ガイド'), ['ガイドの一覧', 'はじめに']);
+  });
+
+  it('ひらがなだけのまとまりや、助詞で始まるまとまりにだけ近い項目は出さない', () => {
+    const docs = [heading('Testim の設定'), heading('CLI について'), heading('editor からの実行')];
+
+    assert.deepEqual(titles(docs, 'Testim について'), ['Testim の設定']);
+    assert.deepEqual(titles(docs, 'Testim からの移行'), ['Testim の設定']);
   });
 });
 

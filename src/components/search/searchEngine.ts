@@ -14,6 +14,7 @@ const SEPARATORS = '\\s\\p{P}';
 
 const JAPANESE = new RegExp(`[${JAPANESE_LETTERS}]`, 'u');
 const STARTS_WITH_KATAKANA = new RegExp(`^[${KATAKANA}]`, 'u');
+const STARTS_WITH_HIRAGANA = /^\p{Script=Hiragana}/u;
 /** 助詞や活用語尾とみなすひらがなだけの語と、多くの説明文にあって内容を表さない「方」「方法」。 */
 const STOP_WORD = /^(?:[\p{Script=Hiragana}ー]+|方法?)$/u;
 /** これより短い語は、1 文字違うと「ステップ」と「スキップ」、「API」と「AI」のように別の単語になる。 */
@@ -97,8 +98,8 @@ const findKanjiAffixes = (query: string): { kanji: string; word: string }[] => [
 
 /** 全角の英数字と、半角のカタカナ。 */
 const FULL_WIDTH = /[０-９Ａ-Ｚａ-ｚｦ-ﾟ]+/gu;
-/** 日本語の入力中に、かなになる前の子音として末尾に現れる「ｓ」や「ｓｈ」。 */
-const UNFINISHED_ROMAJI = /(^|[^Ａ-Ｚａ-ｚ])[ａ-ｚ]{1,2}$/u;
+/** 日本語の入力中に、かなになる前の子音として末尾に現れる「ｓ」や「ｓｈ」。「ｃｉ」や「ｊｓ」は英単語とみなす。 */
+const UNFINISHED_ROMAJI = /(^|[^Ａ-Ｚａ-ｚ])(?:[ｂ-ｄｆ-ｈｊ-ｎｐ-ｔｖ-ｚ][ｈｗｙ]?|ｔｓ)$/u;
 
 const normalizeInput = (input: string) =>
   input
@@ -430,7 +431,7 @@ export function createSearchEngine(
    * どこにもない単語の代わりに探す語を返す。
    * - 「レポト」: 「レポート」のように、長音か「ッ」だけが違う単語。
    * - 「テストタブ」: 項目にある語に分けた「テスト」と「タブ」。
-   * - 「切替」「取り消し」: 「切り替え」「取り消す」のように、送り仮名だけが違う単語。なければ、漢字だけの「取消」。
+   * - 「切替」「取り消し」: 「切り替え」「取り消す」のように、送り仮名だけが違う単語。なければ、漢字だけの「取消」。「はじめ方」の「方」は、内容を表さないので探さない。
    * - 「変数名」: 前後の 2 文字の「変数」と「数名」、間に助詞が入った「変数の名」など。
    */
   const toSimilarWords = (word: string): string[] => {
@@ -448,7 +449,7 @@ export function createSearchEngine(
     const kanji = toKanji(word);
     const variants = kanji.length >= 2 ? findKnownWords(toKanji) : [];
     if (variants.length > 0) return variants;
-    if (kanji !== word) return kanji ? [kanji] : [];
+    if (kanji !== word) return kanji && !STOP_WORD.test(kanji) ? [kanji] : [];
     if (word.length !== 3) return [];
     const [first, second, third] = word;
     const withParticle = ['の', 'を', 'が'].flatMap((particle) => [
@@ -457,6 +458,18 @@ export function createSearchEngine(
     ]);
     return [first + second, second + third, ...withParticle];
   };
+
+  /**
+   * 単語の一致だけでは目的の項目が漏れることがあるまとまり。
+   * - 「テストリト」: 「テストリトライ」に一致するので、打ち間違いとみなされず、「テストリスト」が漏れる。
+   * - 「はじめ方」: 内容を表す単語がないので、ほかの単語と組み合わせると使われない。
+   *
+   * 「について」のようなひらがなだけのまとまりと、「移行」で探せる「からの移行」は除く。
+   */
+  const isSearchedAsChunk = (chunk: string) =>
+    JAPANESE.test(chunk) &&
+    !STOP_WORD.test(chunk) &&
+    (!STARTS_WITH_HIRAGANA.test(chunk) || toContentWords(chunk).length === 0);
 
   /** 「見る」のように、同じ漢字を含む項目でしか探せない単語。 */
   const isUnknownVerb = (word: string) => SINGLE_KANJI.test(word) && scoreText(word).size === 0;
@@ -560,12 +573,20 @@ export function createSearchEngine(
       }
       names = findNames(query, mainWords, countOf);
     }
-    const chunks = (query.match(CHUNK) ?? []).filter((chunk) => !ONLY_PARTICLE.test(chunk));
-    // 英語だけの検索語は、単語で探した結果と同じになるので探さない。
-    const matchesOfChunks = matchIndexedWords(isJapanese ? chunks : [], chunkIndex);
+    // 英語だけの検索語は、単語で探した結果と同じになるので、まとまりでは探さない。
+    const chunks = isJapanese ? (query.match(CHUNK) ?? []) : [];
+    const matchesOfChunks = matchIndexedWords(chunks, chunkIndex);
     const matchesOfAllWords = mergeMatches(matchesOfWords);
     // 「TestimLabs について」のように、どの単語もどこにもなければ、「について」のようなまとまりでも探す。
-    const matches = matchesOfAllWords.size > 0 ? matchesOfAllWords : matchesOfChunks;
+    const usedChunks = chunks.filter((chunk) =>
+      matchesOfAllWords.size > 0 ? isSearchedAsChunk(chunk) : !ONLY_PARTICLE.test(chunk)
+    );
+    const matches: Matches = new Map([
+      ...(usedChunks.length === chunks.length
+        ? matchesOfChunks
+        : matchIndexedWords(usedChunks, chunkIndex)),
+      ...matchesOfAllWords,
+    ]);
     // 英語だけの検索語は、MiniSearch の順のままにする。
     const rank = isJapanese ? createRank(query, words, mainWords, names) : () => 0;
     // rank が同じ項目は、日本語の検索語なら一致した単語が多く珍しいほど、英語だけなら MiniSearch の点が高いほど先に出す。
