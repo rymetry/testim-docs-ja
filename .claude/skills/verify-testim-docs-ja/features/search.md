@@ -127,6 +127,19 @@ v pw press Enter
 v expect "location.pathname === '/docs/administration/api-access' && document.querySelector('main h1').innerText === 'Testim REST API'"
 ```
 
+- **見出しを探して Enter で開く。** 見出しと同じ文を入れると、ページの行の下に並んだその見出しが
+  最初から選ばれ、Enter でその見出しへ移動する。
+
+```bash
+v pw goto /docs/overview/testim-overview
+v pw press Control+k
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "テスト結果の確認"
+v expect "document.querySelector('[role=option][aria-selected=true]')?.innerText.endsWith('テスト結果の確認')"
+v proof search heading-selected
+v pw press Enter
+v expect "decodeURIComponent(location.hash) === '#テスト結果の確認'"
+```
+
 - **マウスで選ぶ。** ページの結果をクリックすると、そのページが開く。
 
 ```bash

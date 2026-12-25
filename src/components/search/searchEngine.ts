@@ -20,7 +20,8 @@ const STOP_WORD = /^(?:[\p{Script=Hiragana}ー]+|方法?)$/u;
 const LONG_KATAKANA_WORD = new RegExp(`^[${KATAKANA}]{5,}$`, 'u');
 /** 漢字 1 文字と、その送り仮名。 */
 const SINGLE_KANJI = /^\p{Script=Han}\p{Script=Hiragana}?$/u;
-const THREE_KANJI = /^\p{Script=Han}{3}$/u;
+const KANJI_WORD = /^\p{Script=Han}+$/u;
+const HIRAGANA = /\p{Script=Hiragana}/gu;
 const COMPOUND = new RegExp(`^(?:[${KATAKANA}]{6,}|\\p{Script=Han}{4,})$`, 'u');
 /** 空白と記号で区切ったまとまり。 */
 const CHUNK = new RegExp(`[^${SEPARATORS}]+`, 'gu');
@@ -34,6 +35,11 @@ const COMPOUND_VERB = `\\p{Script=Han}${OKURIGANA}\\p{Script=Han}${OKURIGANA}`;
 /** 「再割り当て」の「再」のような、複合動詞の前の漢字 1 文字。 */
 const COMPOUND_VERB_PREFIX = new RegExp(
   `(^|\\P{Script=Han})\\p{Script=Han}(?=${COMPOUND_VERB})`,
+  'gu'
+);
+/** 「2要素」の「2」のような、数を表す接頭辞。単独では「例 2」にも一致するので、年月日のほかは検索に使わない。 */
+const COUNT_PREFIX = new RegExp(
+  `(?<![\\p{L}\\p{Nd}.])\\p{Nd}+(?![年月日])(?=[${JAPANESE_LETTERS}])`,
   'gu'
 );
 /**
@@ -80,10 +86,13 @@ function splitCompound(word: string, segmenter: WordSegmenter | null): string[] 
 }
 
 function splitWords(text: string, segmenter: WordSegmenter | null): string[] {
-  return (text.replace(COMPOUND_VERB_PREFIX, '$1 ').match(WORD) ?? []).flatMap((word) =>
+  const separated = text.replace(COMPOUND_VERB_PREFIX, '$1 ').replace(COUNT_PREFIX, ' ');
+  return (separated.match(WORD) ?? []).flatMap((word) =>
     COMPOUND.test(word) ? splitCompound(word, segmenter) : [word]
   );
 }
+
+const withoutLongVowels = (word: string) => word.replaceAll('ー', '');
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -138,27 +147,35 @@ function createAllWordsMatch(words: string[]): (title: string) => boolean {
   };
 }
 
-/**
- * 検索語と同じ題名は 0、題名に含むか同じキーワードがあれば 1、説明文かキーワードに含めば 2、その他は 5。
- * 日本語の検索語では、その他のうち、題名が words をすべて含む項目を 3、namePhrases のどれかをそのまま含む項目を 4 とする。
- */
+/** 項目が、先に出す条件の何番目に当てはまるかを返す関数を作る。names は、query のうち見出しの名前とみなすまとまり。 */
 function createRank(
   query: string,
   words: string[],
-  namePhrases: string[]
+  names: string[]
 ): (doc: SearchDocument) => number {
-  const equal = new RegExp(`^[${SEPARATORS}]*${toPattern(query)}[${SEPARATORS}]*$`, 'iu');
-  const included = toPhrasePattern(query, 'iu');
+  const toEqualPattern = (text: string) =>
+    new RegExp(`^[${SEPARATORS}]*${toPattern(text)}[${SEPARATORS}]*$`, 'iu');
+  const equalsQuery = toEqualPattern(query);
+  const includesQuery = toPhrasePattern(query, 'iu');
+  const equalsName = names.map(toEqualPattern);
+  const includesName = names.map((name) => toPhrasePattern(name, 'iu'));
+  const matchesSome = (patterns: RegExp[], text: string) =>
+    patterns.some((pattern) => pattern.test(text));
   const includesAllWords = JAPANESE.test(query) ? createAllWordsMatch(words) : () => false;
-  const namePatterns = namePhrases.map((phrase) => toPhrasePattern(phrase, 'iu'));
 
-  return ({ title, description, keywords }) => {
-    if (equal.test(title)) return 0;
-    if (included.test(title) || keywords.some((keyword) => equal.test(keyword))) return 1;
-    if ([description, ...keywords].some((text) => included.test(text))) return 2;
-    if (includesAllWords(title)) return 3;
-    return namePatterns.some((pattern) => pattern.test(title)) ? 4 : 5;
-  };
+  const conditions: ((doc: SearchDocument) => boolean)[] = [
+    ({ title }) => equalsQuery.test(title),
+    ({ title, keywords }) =>
+      includesQuery.test(title) || keywords.some((keyword) => equalsQuery.test(keyword)),
+    ({ title }) => matchesSome(includesName, title) && includesAllWords(title),
+    ({ title }) => matchesSome(equalsName, title),
+    ({ description, keywords }) =>
+      [description, ...keywords].some((text) => includesQuery.test(text)),
+    ({ title }) => includesAllWords(title),
+    ({ title }) => matchesSome(includesName, title),
+    () => true,
+  ];
+  return (doc) => conditions.findIndex((isMet) => isMet(doc));
 }
 
 /** 一致する項目が少ない単語ほど大きい値を返す。 */
@@ -272,10 +289,12 @@ export function createSearchEngine(
   segmenter: WordSegmenter | null = defaultSegmenter
 ): SearchEngine {
   const docsById = new Map(docs.map((doc) => [doc.id, doc]));
-  const names = new Set(docs.flatMap(({ title, keywords }) => [title, ...keywords]));
+  const titlesAndKeywords = new Set(docs.flatMap(({ title, keywords }) => [title, ...keywords]));
   /** 内容を表さない語を除く。「はじめに」のように、題名かキーワードと同じ語は残す。 */
   const toContentWords = (text: string) =>
-    splitWords(text, segmenter).filter((word) => !STOP_WORD.test(word) || names.has(word));
+    splitWords(text, segmenter).filter(
+      (word) => !STOP_WORD.test(word) || titlesAndKeywords.has(word)
+    );
   /** 区切り方を変えると、英語だけの検索で出る項目と点が変わるので、MiniSearch の標準のままにする。 */
   const latinIndex = createIndex(docs, MiniSearch.getDefault('tokenize'));
   /** 使うのは打ち間違えたときだけなので、検索ダイアログを開くのが遅くならないように、そのときに作る。 */
@@ -283,20 +302,81 @@ export function createSearchEngine(
   const getKatakanaIndex = () =>
     (katakanaIndex ??= createIndex(docs, (text) => text.match(KATAKANA_WORD) ?? []));
 
+  let katakanaWords: Set<string> | undefined;
+  const getKatakanaWords = () =>
+    (katakanaWords ??= new Set(
+      docs.flatMap(({ title, description, keywords }) =>
+        [title, description, ...keywords].flatMap((text) => text.match(KATAKANA_WORD) ?? [])
+      )
+    ));
+
   const isUnknownLatinWord = (word: string) =>
     latinIndex.search(word, { prefix: true }).length === 0;
 
   const matchJapaneseWord = (word: string, scores = scoreSubstring(word, docs)): Matches =>
     toMatches(scores, toRarity(scores.size, docs.length), [word]);
 
-  /** どこにもない単語は、カタカナ語ならつづりの近い単語、漢字 3 文字の「変数名」なら「変数」と「数名」、「作る」なら「作」で始まる単語で探す。 */
-  const matchSimilarWord = (word: string): Matches => {
-    if (LONG_KATAKANA_WORD.test(word)) return matchIndexedWords([word], getKatakanaIndex());
+  const isKnownWord = (word: string) =>
+    KANJI_WORD.test(word) ? scoreSubstring(word, docs).size > 0 : getKatakanaWords().has(word);
 
-    const stems = THREE_KANJI.test(word)
-      ? [word.slice(0, 2), word.slice(1)]
-      : (word.match(/^\p{Script=Han}(?=\p{Script=Hiragana})/u) ?? []);
-    return mergeMatches(stems.map((stem) => matchJapaneseWord(stem)));
+  /** 「値検証」を「値」と「検証」に分けるように、どこにもない単語を、どこかにある 2 語に分ける。 */
+  const splitIntoKnownWords = (word: string): string[] => {
+    const splits = Array.from(word.slice(1), (_, index) => [
+      word.slice(0, index + 1),
+      word.slice(index + 1),
+    ]);
+    return splits.find((parts) => parts.every(isKnownWord)) ?? [];
+  };
+
+  /**
+   * どこにもない単語の代わりに探す語を返す。
+   * - 「レポト」: 「レポート」のように、長音だけが違う単語。
+   * - 「取り消し」: 送り仮名の違う「取り消す」や「取消」に合う、「取り消」と「取消」。
+   * - 「値検証」: どこかにある 2 語。分けられない漢字 3 文字の語は、「変数名」の「変数」のような前後の 2 文字。
+   */
+  const toSimilarWords = (word: string): string[] => {
+    if (STARTS_WITH_KATAKANA.test(word)) {
+      const spelling = withoutLongVowels(word);
+      const variants = [...getKatakanaWords()].filter((w) => withoutLongVowels(w) === spelling);
+      return variants.length > 0 && spelling.length >= 3 ? variants : splitIntoKnownWords(word);
+    }
+    if (!KANJI_WORD.test(word)) {
+      const stems = [word.replace(/\p{Script=Hiragana}+$/u, ''), word.replace(HIRAGANA, '')];
+      return [...new Set(stems)].filter((stem) => stem !== '');
+    }
+    const parts = splitIntoKnownWords(word);
+    return parts.length > 0 || word.length !== 3 ? parts : [word.slice(0, 2), word.slice(1)];
+  };
+
+  const matchSimilarWord = (word: string): Matches => {
+    const matches = mergeMatches(
+      toSimilarWords(word).map((similarWord) => matchJapaneseWord(similarWord))
+    );
+    return matches.size === 0 && LONG_KATAKANA_WORD.test(word)
+      ? matchIndexedWords([word], getKatakanaIndex())
+      : matches;
+  };
+
+  /**
+   * query のうち、見出しの名前とみなすまとまりを返す。「Testim CLI 設定」なら「CLI 設定」が当てはまる。
+   * 2 語以上のまとまりのうち、ほかの単語が NAME_RATIO 倍以上の項目にあるものを選ぶ。
+   */
+  const findNames = (query: string, words: string[], countOf: (word: string) => number) => {
+    const phrases = [...query.matchAll(PHRASE)];
+    return phrases.flatMap(({ index: start }, first) => {
+      const names: string[] = [];
+      for (const { 0: last, index } of phrases.slice(first)) {
+        const name = query.slice(start, index + last.length);
+        const count = scoreSubstring(name, docs).size;
+        if (count === 0) break;
+        const wordsInName = toContentWords(name);
+        const isName = words.every(
+          (word) => wordsInName.includes(word) || countOf(word) >= count * NAME_RATIO
+        );
+        if (wordsInName.length > 1 && isName) names.push(name);
+      }
+      return names;
+    });
   };
 
   const search: SearchEngine['search'] = (query, category) => {
@@ -309,7 +389,7 @@ export function createSearchEngine(
       // 日本語の検索語は一致した単語の珍しさも使って並べるので、「AI」に一致した項目を「API」に一致したとみなさない。
       matchIndexedWords(latinWords, latinIndex, isJapanese ? isUnknownLatinWord : undefined),
     ];
-    let namePhrases: string[] = [];
+    let names: string[] = [];
 
     if (isJapanese) {
       const scoresOfWords = new Map(words.map((word) => [word, scoreSubstring(word, docs)]));
@@ -328,17 +408,10 @@ export function createSearchEngine(
         const rarity = toRarity(scores.size, docs.length) - rarityOfWords;
         matchesOfWords.push(toMatches(scores, rarity, []));
       }
-      namePhrases = phrases.filter((phrase) => {
-        const wordsInPhrase = toContentWords(phrase);
-        const count = scoreSubstring(phrase, docs).size;
-        return (
-          wordsInPhrase.length > 1 &&
-          words.every((word) => wordsInPhrase.includes(word) || countOf(word) >= count * NAME_RATIO)
-        );
-      });
+      names = findNames(query, words, countOf);
     }
     const matches = mergeMatches(matchesOfWords);
-    const rank = createRank(query, words, namePhrases);
+    const rank = createRank(query, words, names);
     // rank が同じ項目は、日本語の検索語なら一致した単語が多く珍しいほど、英語だけなら MiniSearch の点が高いほど先に出す。
     const toRelevance = ({ rarity, score }: { rarity: number; score: number }) =>
       isJapanese ? rarity * score : score;

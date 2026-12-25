@@ -65,7 +65,10 @@ describe('日本語の検索', () => {
   });
 
   it('ひらがなだけの検索語は、文字列を含む項目だけを出す', () => {
-    const docs = [heading('ここからどうする'), heading('すべての要素を選ぶ')];
+    const docs = [
+      heading('ここからどうする'),
+      heading('すべての要素を選ぶ', { description: '要素を選びます' }),
+    ];
 
     assert.deepEqual(titles(docs, 'どうすればいい'), []);
     assert.deepEqual(titles(docs, 'すべて'), ['すべての要素を選ぶ']);
@@ -106,6 +109,10 @@ describe('日本語の検索', () => {
     assert.equal(titles(docs, '結果表示')[0], 'テスト結果の表示');
     assert.equal(titles(docs, '結果非表示')[0], 'テスト結果の表示');
     assert.equal(titles(docs, 'テストデータ')[0], 'データをテストに渡す');
+    assert.equal(
+      titles([heading('テストデータ'), ...docs], 'テストデータ')[1],
+      'データをテストに渡す'
+    );
   });
 
   it('カタカナ語は、一部の文字だけが同じ別の語に一致させない', () => {
@@ -127,6 +134,39 @@ describe('日本語の検索', () => {
 
     assert.deepEqual(titles(docs, '動かない'), ['テストが動かない']);
     assert.deepEqual(titles([heading('ご利用いただく前に')], '用いる'), []);
+  });
+
+  it('どこにもない複合動詞は、送り仮名だけが違う語で見つけ、同じ漢字があるだけの語に一致させない', () => {
+    const docs = [heading('読み取り専用モード'), heading('変更を取り消す'), heading('予約の取消')];
+
+    assert.deepEqual(titles(docs, '取り消し').sort(), ['予約の取消', '変更を取り消す']);
+    assert.deepEqual(titles(docs.slice(0, 1), '取り消し'), []);
+  });
+
+  it('語の前に付けた数は、年月日のほかは検索に使わない', () => {
+    const docs = [
+      heading('例 2'),
+      page('MFA の設定', { keywords: ['多要素認証'] }),
+      heading('SOC 2 の認証取得'),
+    ];
+
+    assert.equal(titles(docs, '2要素認証')[0], 'MFA の設定');
+    assert.deepEqual(titles(docs, '2回目'), []);
+    for (const unit of ['年', '月', '日']) {
+      const dates = [heading(`変更 2${unit}`), heading(`変更 12${unit}`)];
+      assert.equal(titles(dates, `12${unit}の変更`)[0], `変更 12${unit}`);
+    }
+  });
+
+  it('語の後に付けた数と、空白で区切った数は、検索に使う', () => {
+    const docs = [2, 3].flatMap((number) => [
+      heading(`ステップ ${number} の検証`),
+      heading(`EC${number} の設定`),
+    ]);
+
+    assert.equal(titles(docs, '検証するステップ3の一覧')[0], 'ステップ 3 の検証');
+    assert.equal(titles(docs, '検証 3 ステップ')[0], 'ステップ 3 の検証');
+    assert.equal(titles(docs, 'EC3の一覧')[0], 'EC3 の設定');
   });
 
   it('漢字 1 文字の名詞は、続く助詞の違いを無視する', () => {
@@ -158,7 +198,12 @@ describe('日本語の検索', () => {
   });
 
   it('漢字 3 文字の語がどこにもなければ、含まれる 2 文字の語で見つかる', () => {
-    const docs = [heading('変数の一覧'), heading('テストの再実行'), heading('テストの実行')];
+    const docs = [
+      heading('変数の一覧'),
+      heading('テストの再実行'),
+      heading('テストの実行'),
+      heading('変更の履歴'),
+    ];
 
     for (const segmenter of [undefined, NO_SEGMENTER]) {
       assert.deepEqual(titles(docs, '変数名', { segmenter }), ['変数の一覧']);
@@ -170,6 +215,27 @@ describe('日本語の検索', () => {
     ]);
     assert.deepEqual(titles([...docs, heading('機能一覧')], '新機能'), ['機能一覧']);
     assert.deepEqual(titles(docs, '再実行'), ['テストの再実行']);
+  });
+
+  it('漢字 1 文字の名詞で始まる複合語は、その名詞も使って探す', () => {
+    const docs = [...headingsWith('検証'), heading('要素のテキストと値の検証')];
+
+    assert.equal(titles(docs, '値検証')[0], '要素のテキストと値の検証');
+  });
+
+  it('分けられないカタカナの複合語は、項目にある 2 語に分けて探す', () => {
+    const docs = [
+      heading('ステップのコピー'),
+      heading('ショートカット'),
+      heading('要素の非表示を待つ'),
+      heading('スキップ'),
+    ];
+
+    for (const segmenter of [undefined, NO_SEGMENTER]) {
+      assert.deepEqual(titles(docs, 'ステップコピー', { segmenter }), ['ステップのコピー']);
+      assert.equal(titles(docs, '要素非表示', { segmenter })[0], '要素の非表示を待つ');
+    }
+    assert.deepEqual(titles(docs, 'ショートステップ', { segmenter: NO_SEGMENTER }), []);
   });
 
   it('単語の間の空白は無視し、記号をまたいだ一致は除く', () => {
@@ -238,6 +304,13 @@ describe('日本語の検索', () => {
     for (const query of ['テストを実行する。', '「テストを実行する」']) {
       assert.equal(titles(docs, query)[0], 'ローカルでテストを実行する（Web）');
     }
+    assert.deepEqual(
+      titles(
+        [page('画面', { description: '「設定」を開く' }), heading('設定ファイル')],
+        '「設定」'
+      ),
+      ['設定ファイル', '画面']
+    );
   });
 
   it('検索語をそのまま説明文やキーワードに含む項目を、単語を題名に含むだけの項目より先に出す', () => {
@@ -460,6 +533,30 @@ describe('日本語の検索', () => {
     }
   });
 
+  it('空白や英単語を含む題名に「Testim」を足して検索しても、その題名を先に出す', () => {
+    for (const title of [
+      'CLI のインストール',
+      'モバイル Web テスト',
+      'スケジューラー - Web',
+      'Element text 条件の設定',
+    ]) {
+      const query = `Testim ${title}`;
+      const docs = [
+        ...headingsWith('Testim', 40),
+        page('Bamboo 統合', { description: `${query}と実行の手順です` }),
+        heading(`Testim UI で${title}を行うための画面を開き、手順を確かめる`),
+        heading(`${title}と、そのほかの使い方`),
+        heading(title),
+      ];
+
+      assert.equal(
+        titles(docs, query)[0],
+        `Testim UI で${title}を行うための画面を開き、手順を確かめる`
+      );
+      assert.equal(titles(docs, query)[1], title, query);
+    }
+  });
+
   it('見出しの名前とみなすまとまりが 2 つあれば、どちらかを含む見出しを先に出す', () => {
     const words = ['ステップ', 'カスタム', 'テスト', '結果'];
     const docs = [
@@ -677,9 +774,22 @@ describe('日本語の検索', () => {
   it('長いカタカナ語は、どこにもなければ 1 文字違いの単語で見つかる', () => {
     const docs = [heading('ファイルのアップロード'), heading('ステップの追加'), heading('リスト')];
 
-    assert.deepEqual(titles(docs, 'アップロド'), ['ファイルのアップロード']);
+    assert.deepEqual(titles(docs, 'アプロード'), ['ファイルのアップロード']);
     assert.deepEqual(titles(docs, 'スキップ'), []);
     assert.deepEqual(titles(docs, 'テスト'), []);
+  });
+
+  it('どこにもないカタカナ語は、長音だけが違う単語で見つかる', () => {
+    const docs = [heading('レポートの共有'), heading('ポート番号'), heading('ホストの設定')];
+
+    for (const query of ['レポト', 'レーポト', 'レポトの共有']) {
+      assert.equal(titles(docs, query)[0], 'レポートの共有', query);
+    }
+    assert.deepEqual(titles(docs, 'レポト'), ['レポートの共有']);
+    assert.deepEqual(titles(docs, 'コスト'), []);
+    for (const text of [{ description: '画面をスクロールする' }, { keywords: ['スクロール'] }]) {
+      assert.deepEqual(titles([...docs, page('画面の操作', text)], 'スクロル'), ['画面の操作']);
+    }
   });
 
   it('語末の長音の有無は区別しない', () => {
@@ -794,7 +904,7 @@ describe('英語の検索', () => {
     const cases = [
       ['Test の設定', 'Testim で使います'],
       ['設定の変更', 'Testim の Test を設定します'],
-      ['Test 設定 一覧', 'Test の手順です'],
+      ['設定 Test 一覧', 'Test の手順です'],
     ];
 
     for (const [title, description] of cases) {
@@ -812,10 +922,10 @@ describe('英語の検索', () => {
 
   it('一致しなかった英単語の珍しさは加えない', () => {
     const docs = [
-      ...headingsWith('Test'),
-      ...headingsWith('Testim', 5),
+      ...headingsWith('Test', 10),
+      ...headingsWith('Testim', 10),
       ...headingsWith('設定', 10),
-      heading('Test 設定 一覧', { description: 'Test の手順です' }),
+      heading('設定 Test', { description: 'Test の手順です' }),
       heading('Testim の設定'),
     ];
 
@@ -1053,6 +1163,7 @@ describe('一致した語の強調', () => {
   });
 
   it('1 文字違いで見つかった単語を強調する', () => {
+    assert.equal(highlight('ファイルのアップロード', 'アプロード'), 'ファイルの[アップロード]');
     assert.equal(highlight('ファイルのアップロード', 'アップロド'), 'ファイルの[アップロード]');
   });
 

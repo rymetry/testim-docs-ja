@@ -1,6 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { SearchResultList } from './search/SearchResultList';
-import { groupSearchResults } from './search/groupResults';
 import { useKeyboardNavigation } from './search/useKeyboardNavigation';
 import { useModalBehavior } from './search/useModalBehavior';
 import { useSearchIndex } from './search/useSearchIndex';
@@ -27,13 +26,8 @@ export default function SearchModal() {
     },
   });
   const { searchEngine, categories, indexStatus } = useSearchIndex(isOpen);
-  const { results, totalCount, selectedIndex, setSelectedIndex, searchError } = useSearchResults({
-    searchEngine,
-    query,
-    selectedCategory,
-  });
-
-  const { groups, flatResults } = useMemo(() => groupSearchResults(results), [results]);
+  const { groups, flatResults, totalCount, selectedIndex, setSelectedIndex, searchError } =
+    useSearchResults({ searchEngine, query, selectedCategory });
 
   const navigateTo = useCallback((href: string) => {
     window.location.href = href;

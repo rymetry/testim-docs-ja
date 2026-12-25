@@ -595,6 +595,30 @@ for (const { browser, removeSegmenter } of [
   });
 }
 
+test('見出しを検索すると、ページの下に並んだその見出しが選ばれ、Enter で移動する', async ({
+  page,
+}) => {
+  await page.goto('/docs/overview/testim-overview');
+
+  const searchInput = await openSearch(page);
+  await searchInput.fill('設定');
+  await searchInput.press('ArrowUp');
+  await expect(page.getByRole('option').last()).toHaveAttribute('aria-selected', 'true');
+
+  await searchInput.fill('テストを記録する');
+  const selected = page.getByRole('option', { selected: true });
+  await expect(selected).toHaveText(/#テストを記録する$/);
+  const pageOption = page.getByRole('option').first();
+  await expect(pageOption).toHaveAttribute('aria-selected', 'false');
+  await expect(pageOption).toBeInViewport({ ratio: 1 });
+
+  await searchInput.press('Enter');
+  await expect(page).toHaveURL(/#/);
+  await expect(
+    page.getByRole('heading', { name: 'テストを記録する', exact: true })
+  ).toBeInViewport();
+});
+
 test('モバイルのカテゴリナビゲーションからドキュメントへ遷移できる', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/docs/overview/testim-overview');
