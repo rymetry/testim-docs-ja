@@ -619,6 +619,21 @@ test('見出しを検索すると、ページの下に並んだその見出し�
   ).toBeInViewport();
 });
 
+test('先頭の結果にマウスを置いたまま、検索結果をスクロールできる', async ({ page }) => {
+  await page.goto('/docs/overview/testim-overview');
+
+  const searchInput = await openSearch(page);
+  await searchInput.fill('テストを保存する');
+  await page.getByRole('option').first().hover({ position: { x: 100, y: 20 } });
+
+  const list = page.locator('div:has(> #search-listbox)');
+  const firstOption = page.getByRole('option').first();
+  await page.mouse.wheel(0, 100);
+  await expect(firstOption).toHaveAttribute('aria-selected', 'false');
+  await page.mouse.wheel(0, 100);
+  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(200);
+});
+
 test('モバイルのカテゴリナビゲーションからドキュメントへ遷移できる', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/docs/overview/testim-overview');

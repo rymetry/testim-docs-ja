@@ -18,10 +18,13 @@ export function useKeyboardNavigation({
   selectedIndex,
   setSelectedIndex,
 }: UseKeyboardNavigationOptions) {
+  // 結果が変わったら、選んだ見出しの上にあるページの行も見えるように、一番上まで戻す。
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [flatResults]);
+
   useEffect(() => {
     if (!listRef.current) return;
-    // 先頭の見出しを選んだときに、その上にあるページの行も見えるようにする。
-    if (selectedIndex <= 1) listRef.current.scrollTo({ top: 0 });
     const activeElement = listRef.current.querySelector<HTMLElement>(
       `#search-result-${selectedIndex}`
     );

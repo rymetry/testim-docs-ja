@@ -1,5 +1,5 @@
 /** 読み込み済みの検索エンジンで検索し、結果 state を組み立てる hook。 */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { groupSearchResults } from './groupResults';
 import type { SearchEngine, SearchResult } from './types';
 
@@ -16,8 +16,6 @@ export function useSearchResults({
   query,
   selectedCategory,
 }: UseSearchResultsOptions) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
-
   const { results, totalCount, searchError } = useMemo(() => {
     if (!searchEngine || !query.trim()) {
       return { results: [] as SearchResult[], totalCount: 0, searchError: false };
@@ -38,10 +36,13 @@ export function useSearchResults({
 
   const { groups, flatResults, bestIndex } = useMemo(() => groupSearchResults(results), [results]);
 
-  // 結果が変わったら、最も関連度の高い項目を選び直す。
-  useEffect(() => {
+  // 結果が変わったら、最も関連度の高い項目を選び直す。前の選択位置で一覧がスクロールしないように、effect ではなく描画中に変える。
+  const [selectedIndex, setSelectedIndex] = useState(bestIndex);
+  const [previousResults, setPreviousResults] = useState(flatResults);
+  if (flatResults !== previousResults) {
+    setPreviousResults(flatResults);
     setSelectedIndex(bestIndex);
-  }, [flatResults, bestIndex]);
+  }
 
   return { groups, flatResults, totalCount, selectedIndex, setSelectedIndex, searchError };
 }

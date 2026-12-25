@@ -151,7 +151,7 @@ describe('日本語の検索', () => {
     ];
 
     assert.equal(titles(docs, '2要素認証')[0], 'MFA の設定');
-    assert.deepEqual(titles(docs, '2回目'), []);
+    for (const query of ['2回目', '2つ', '2ステップ']) assert.deepEqual(titles(docs, query), []);
     for (const unit of ['年', '月', '日']) {
       const dates = [heading(`変更 2${unit}`), heading(`変更 12${unit}`)];
       assert.equal(titles(dates, `12${unit}の変更`)[0], `変更 12${unit}`);
@@ -165,8 +165,10 @@ describe('日本語の検索', () => {
     ]);
 
     assert.equal(titles(docs, '検証するステップ3の一覧')[0], 'ステップ 3 の検証');
-    assert.equal(titles(docs, '検証 3 ステップ')[0], 'ステップ 3 の検証');
-    assert.equal(titles(docs, 'EC3の一覧')[0], 'EC3 の設定');
+    for (const query of ['検証 3 ステップ', 'ステップ 3の一覧', 'ステップ 3を記録']) {
+      assert.equal(titles(docs, query)[0], 'ステップ 3 の検証', query);
+    }
+    assert.equal(titles(docs, 'EC3一覧')[0], 'EC3 の設定');
   });
 
   it('漢字 1 文字の名詞は、続く助詞の違いを無視する', () => {
@@ -217,18 +219,25 @@ describe('日本語の検索', () => {
     assert.deepEqual(titles(docs, '再実行'), ['テストの再実行']);
   });
 
-  it('漢字 1 文字の名詞で始まる複合語は、その名詞も使って探す', () => {
-    const docs = [...headingsWith('検証'), heading('要素のテキストと値の検証')];
+  it('どこにもない漢字の語は、1 文字ずつに分けて探さない', () => {
+    const docs = ['関連リスト', '数値の検証', '初期の値', 'グループ化'].map((title) =>
+      heading(title)
+    );
 
-    assert.equal(titles(docs, '値検証')[0], '要素のテキストと値の検証');
+    for (const segmenter of [undefined, NO_SEGMENTER]) {
+      assert.deepEqual(titles(docs, '関数', { segmenter }), []);
+      assert.deepEqual(titles(docs, '初期化', { segmenter }), ['初期の値']);
+    }
   });
 
-  it('分けられないカタカナの複合語は、項目にある 2 語に分けて探す', () => {
+  it('どこにもない複合語は、項目にある 2 語に分けて探す', () => {
     const docs = [
       heading('ステップのコピー'),
       heading('ショートカット'),
       heading('要素の非表示を待つ'),
       heading('スキップ'),
+      heading('再試行の設定'),
+      heading('回数の上限'),
     ];
 
     for (const segmenter of [undefined, NO_SEGMENTER]) {
@@ -236,6 +245,10 @@ describe('日本語の検索', () => {
       assert.equal(titles(docs, '要素非表示', { segmenter })[0], '要素の非表示を待つ');
     }
     assert.deepEqual(titles(docs, 'ショートステップ', { segmenter: NO_SEGMENTER }), []);
+    assert.deepEqual(titles(docs, '再試行回数', { segmenter: NO_SEGMENTER }).sort(), [
+      '再試行の設定',
+      '回数の上限',
+    ]);
   });
 
   it('単語の間の空白は無視し、記号をまたいだ一致は除く', () => {

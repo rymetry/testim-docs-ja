@@ -20,6 +20,7 @@ const STOP_WORD = /^(?:[\p{Script=Hiragana}ー]+|方法?)$/u;
 const LONG_KATAKANA_WORD = new RegExp(`^[${KATAKANA}]{5,}$`, 'u');
 /** 漢字 1 文字と、その送り仮名。 */
 const SINGLE_KANJI = /^\p{Script=Han}\p{Script=Hiragana}?$/u;
+const KANJI = /\p{Script=Han}/u;
 const KANJI_WORD = /^\p{Script=Han}+$/u;
 const HIRAGANA = /\p{Script=Hiragana}/gu;
 const COMPOUND = new RegExp(`^(?:[${KATAKANA}]{6,}|\\p{Script=Han}{4,})$`, 'u');
@@ -37,9 +38,9 @@ const COMPOUND_VERB_PREFIX = new RegExp(
   `(^|\\P{Script=Han})\\p{Script=Han}(?=${COMPOUND_VERB})`,
   'gu'
 );
-/** 「2要素」の「2」のような、数を表す接頭辞。単独では「例 2」にも一致するので、年月日のほかは検索に使わない。 */
+/** 「2要素」「2つ」の「2」のような、名詞や助数詞の前の数。「例 2」にも一致するので、年月日のほかは検索に使わない。 */
 const COUNT_PREFIX = new RegExp(
-  `(?<![\\p{L}\\p{Nd}.])\\p{Nd}+(?![年月日])(?=[${JAPANESE_LETTERS}])`,
+  `(?<![\\p{L}\\p{Nd}.])\\p{Nd}+(?![年月日])(?=[${KATAKANA}\\p{Script=Han}つ])`,
   'gu'
 );
 /**
@@ -319,20 +320,23 @@ export function createSearchEngine(
   const isKnownWord = (word: string) =>
     KANJI_WORD.test(word) ? scoreSubstring(word, docs).size > 0 : getKatakanaWords().has(word);
 
-  /** 「値検証」を「値」と「検証」に分けるように、どこにもない単語を、どこかにある 2 語に分ける。 */
+  /** 「ステップコピー」を「ステップ」と「コピー」に分けるように、どこにもない単語を、どこかにある 2 文字以上の 2 語に分ける。 */
   const splitIntoKnownWords = (word: string): string[] => {
     const splits = Array.from(word.slice(1), (_, index) => [
       word.slice(0, index + 1),
       word.slice(index + 1),
     ]);
-    return splits.find((parts) => parts.every(isKnownWord)) ?? [];
+    return (
+      splits.find((parts) => parts.every((part) => part.length > 1 && isKnownWord(part))) ?? []
+    );
   };
 
   /**
    * どこにもない単語の代わりに探す語を返す。
    * - 「レポト」: 「レポート」のように、長音だけが違う単語。
    * - 「取り消し」: 送り仮名の違う「取り消す」や「取消」に合う、「取り消」と「取消」。
-   * - 「値検証」: どこかにある 2 語。分けられない漢字 3 文字の語は、「変数名」の「変数」のような前後の 2 文字。
+   * - 「変数名」: 前後の 2 文字の「変数」と「数名」。
+   * - 「ステップコピー」: どこかにある 2 語。
    */
   const toSimilarWords = (word: string): string[] => {
     if (STARTS_WITH_KATAKANA.test(word)) {
@@ -342,10 +346,9 @@ export function createSearchEngine(
     }
     if (!KANJI_WORD.test(word)) {
       const stems = [word.replace(/\p{Script=Hiragana}+$/u, ''), word.replace(HIRAGANA, '')];
-      return [...new Set(stems)].filter((stem) => stem !== '');
+      return [...new Set(stems)].filter((stem) => KANJI.test(stem));
     }
-    const parts = splitIntoKnownWords(word);
-    return parts.length > 0 || word.length !== 3 ? parts : [word.slice(0, 2), word.slice(1)];
+    return word.length === 3 ? [word.slice(0, 2), word.slice(1)] : splitIntoKnownWords(word);
   };
 
   const matchSimilarWord = (word: string): Matches => {
