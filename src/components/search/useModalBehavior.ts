@@ -48,12 +48,14 @@ export function useModalBehavior({
   const closeModal = useCallback(() => {
     setIsOpen(false);
     runOnClose();
+    // 同じページの見出しへ移動して閉じたときに、見出しの位置からスクロールしないようにする。
+    const focusOptions = { preventScroll: true };
     setTimeout(() => {
       const target = previousFocusRef.current;
       if (target && document.contains(target)) {
-        target.focus();
+        target.focus(focusOptions);
       } else if (triggerRef.current && document.contains(triggerRef.current)) {
-        triggerRef.current.focus();
+        triggerRef.current.focus(focusOptions);
       }
       previousFocusRef.current = null;
     }, 0);

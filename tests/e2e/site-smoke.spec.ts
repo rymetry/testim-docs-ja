@@ -619,12 +619,36 @@ test('見出しを検索すると、ページの下に並んだその見出し�
   ).toBeInViewport();
 });
 
+test('開いているページの見出しを検索して Enter を押すと、ダイアログが閉じて見出しが見える', async ({
+  page,
+}) => {
+  await page.goto('/docs/overview/testim-overview/enhanced-mode-mobile');
+  const dialog = page.getByRole('dialog', { name: 'ドキュメント検索' });
+  await page.getByRole('main').getByRole('link').first().focus();
+  await expect(async () => {
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(dialog).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+
+  const searchInput = dialog.getByRole('combobox', { name: '検索クエリ' });
+  await searchInput.fill('Enhanced mode の利点');
+  await expect(dialog.getByRole('option', { selected: true })).toHaveText(/#Enhanced mode の利点$/);
+  await searchInput.press('Enter');
+
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/enhanced-mode-mobile\/?#/);
+  await expect(page.getByRole('heading', { name: 'Enhanced mode の利点' })).toBeInViewport();
+});
+
 test('先頭の結果にマウスを置いたまま、検索結果をスクロールできる', async ({ page }) => {
   await page.goto('/docs/overview/testim-overview');
 
   const searchInput = await openSearch(page);
   await searchInput.fill('テストを保存する');
-  await page.getByRole('option').first().hover({ position: { x: 100, y: 20 } });
+  await page
+    .getByRole('option')
+    .first()
+    .hover({ position: { x: 100, y: 20 } });
 
   const list = page.locator('div:has(> #search-listbox)');
   const firstOption = page.getByRole('option').first();

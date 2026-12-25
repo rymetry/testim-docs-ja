@@ -10,7 +10,7 @@ type Scores = Map<string, number>;
 
 const KATAKANA = '\\p{Script=Katakana}ー';
 const JAPANESE_LETTERS = `${KATAKANA}\\p{Script=Hiragana}\\p{Script=Han}`;
-const SEPARATORS = '\\n\\r\\p{Z}\\p{P}';
+const SEPARATORS = '\\s\\p{P}';
 
 const JAPANESE = new RegExp(`[${JAPANESE_LETTERS}]`, 'u');
 const STARTS_WITH_KATAKANA = new RegExp(`^[${KATAKANA}]`, 'u');
@@ -40,7 +40,7 @@ const COMPOUND_VERB_PREFIX = new RegExp(
 );
 /** 「2要素」「2つ」の「2」のような、名詞や助数詞の前の数。「例 2」にも一致するので、年月日のほかは検索に使わない。 */
 const COUNT_PREFIX = new RegExp(
-  `(?<![\\p{L}\\p{Nd}.])\\p{Nd}+(?![年月日])(?=[${KATAKANA}\\p{Script=Han}つ])`,
+  `(^|[^\\p{L}\\p{Nd}.])\\p{Nd}+(?![年月日])(?=[${KATAKANA}\\p{Script=Han}つ])`,
   'gu'
 );
 /**
@@ -74,22 +74,11 @@ const NAME_RATIO = 3;
 const defaultSegmenter: WordSegmenter | null =
   typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
 
-/**
- * 「結果表示」のような複合語を分ける。漢字の 1 文字の断片は接頭辞か接尾辞なので除く。
- * カタカナの短い断片は「サーバーレス」の「レス」のように「レスポンス」にも一致するので除き、代わりに元の語も使う。
- */
-function splitCompound(word: string, segmenter: WordSegmenter | null): string[] {
-  if (!segmenter) return [word];
-  const parts = [...segmenter.segment(word)].map(({ segment }) => segment);
-  if (!STARTS_WITH_KATAKANA.test(word)) return parts.filter(({ length }) => length >= 2);
-  const longParts = parts.filter(({ length }) => length >= 3);
-  return longParts.length === parts.length ? parts : [word, ...longParts];
-}
-
-function splitWords(text: string, segmenter: WordSegmenter | null): string[] {
-  const separated = text.replace(COMPOUND_VERB_PREFIX, '$1 ').replace(COUNT_PREFIX, ' ');
+/** 検索語を文字の種類で区切る。長い複合語は splitCompound で分ける。 */
+function splitWords(text: string, splitCompound: (word: string) => string[]): string[] {
+  const separated = text.replace(COMPOUND_VERB_PREFIX, '$1 ').replace(COUNT_PREFIX, '$1 ');
   return (separated.match(WORD) ?? []).flatMap((word) =>
-    COMPOUND.test(word) ? splitCompound(word, segmenter) : [word]
+    COMPOUND.test(word) ? splitCompound(word) : [word]
   );
 }
 
@@ -103,11 +92,11 @@ function toPattern(text: string): string {
     const characters = [...chunk.replace(LAST_LONG_VOWEL, '$1')];
     return characters
       .map((character, index) => {
-        const next = characters.at(index + 1) ?? '';
+        const next = characters[index + 1] ?? '';
         const isKatakanaEnd =
           STARTS_WITH_KATAKANA.test(character) && !STARTS_WITH_KATAKANA.test(next);
         const canHaveSpace = next !== '' && JAPANESE.test(character + next);
-        return `${escapeRegExp(character)}${isKatakanaEnd ? 'ー?' : ''}${canHaveSpace ? '\\p{Z}*' : ''}`;
+        return `${escapeRegExp(character)}${isKatakanaEnd ? 'ー?' : ''}${canHaveSpace ? '\\s*' : ''}`;
       })
       .join('');
   });
@@ -140,11 +129,9 @@ function createAllWordsMatch(words: string[]): (title: string) => boolean {
   const latinWords = words.filter((word) => !JAPANESE.test(word)).map((word) => word.toLowerCase());
 
   return (title) => {
+    if (!japanesePatterns.every((pattern) => pattern.test(title))) return false;
     const titleWords = new Set<string>(title.toLowerCase().match(WORD));
-    return (
-      japanesePatterns.every((pattern) => pattern.test(title)) &&
-      latinWords.every((word) => titleWords.has(word))
-    );
+    return latinWords.every((word) => titleWords.has(word));
   };
 }
 
@@ -291,11 +278,6 @@ export function createSearchEngine(
 ): SearchEngine {
   const docsById = new Map(docs.map((doc) => [doc.id, doc]));
   const titlesAndKeywords = new Set(docs.flatMap(({ title, keywords }) => [title, ...keywords]));
-  /** 内容を表さない語を除く。「はじめに」のように、題名かキーワードと同じ語は残す。 */
-  const toContentWords = (text: string) =>
-    splitWords(text, segmenter).filter(
-      (word) => !STOP_WORD.test(word) || titlesAndKeywords.has(word)
-    );
   /** 区切り方を変えると、英語だけの検索で出る項目と点が変わるので、MiniSearch の標準のままにする。 */
   const latinIndex = createIndex(docs, MiniSearch.getDefault('tokenize'));
   /** 使うのは打ち間違えたときだけなので、検索ダイアログを開くのが遅くならないように、そのときに作る。 */
@@ -311,44 +293,94 @@ export function createSearchEngine(
       )
     ));
 
+  /**
+   * 「テストクローン」のようなカタカナの複合語を、項目に単独で現れる語に分ける。分けきれなければ空の配列を返す。
+   * 「マッピングファイルアップロード」で「マッピングファイルのアップロード」も見つかるように、できるだけ短い語に分ける。
+   */
+  const splitIntoKatakanaWords = (word: string): string[] => {
+    /** 先頭からの文字数と、その範囲を分けた語。 */
+    const partsUntil = new Map<number, string[]>([[0, []]]);
+    for (let end = 2; end <= word.length; end += 1) {
+      for (const [start, parts] of partsUntil) {
+        const part = word.slice(start, end);
+        if (part.length > 1 && part !== word && getKatakanaWords().has(part)) {
+          partsUntil.set(end, [...parts, part]);
+        }
+      }
+    }
+    return partsUntil.get(word.length) ?? [];
+  };
+
+  /**
+   * 「結果表示」のような複合語を分ける。漢字の 1 文字の断片は接頭辞か接尾辞なので除く。
+   * カタカナの断片は、「ショートカットキー」の「キー」のように短い語と、「サブスクリプション」の「ション」のように
+   * 項目に単独で現れない語を除き、代わりに元の語も使う。
+   */
+  const splitCompound = (word: string): string[] => {
+    const segments = segmenter
+      ? [...segmenter.segment(word)].map(({ segment }) => segment)
+      : [word];
+    if (!STARTS_WITH_KATAKANA.test(word)) return segments.filter(({ length }) => length >= 2);
+    const katakanaWords = splitIntoKatakanaWords(word);
+    const parts = katakanaWords.length > 0 ? katakanaWords : segments;
+    const usedParts = parts.filter((part) => part.length >= 3 && getKatakanaWords().has(part));
+    return usedParts.length === parts.length ? parts : [word, ...usedParts];
+  };
+
+  /** 内容を表さない語を除く。「はじめに」のように、題名かキーワードと同じ語は残す。 */
+  const toContentWords = (text: string) =>
+    splitWords(text, splitCompound).filter(
+      (word) => !STOP_WORD.test(word) || titlesAndKeywords.has(word)
+    );
+
   const isUnknownLatinWord = (word: string) =>
     latinIndex.search(word, { prefix: true }).length === 0;
 
-  const matchJapaneseWord = (word: string, scores = scoreSubstring(word, docs)): Matches =>
+  /** 1 文字入力するたびに検索するので、同じ文字列を調べ直さないように結果を覚えておく。 */
+  const scoresOfTexts = new Map<string, Scores>();
+  const scoreText = (text: string): Scores => {
+    const scores = scoresOfTexts.get(text) ?? scoreSubstring(text, docs);
+    scoresOfTexts.set(text, scores);
+    return scores;
+  };
+
+  const matchJapaneseWord = (word: string, scores = scoreText(word)): Matches =>
     toMatches(scores, toRarity(scores.size, docs.length), [word]);
 
-  const isKnownWord = (word: string) =>
-    KANJI_WORD.test(word) ? scoreSubstring(word, docs).size > 0 : getKatakanaWords().has(word);
-
-  /** 「ステップコピー」を「ステップ」と「コピー」に分けるように、どこにもない単語を、どこかにある 2 文字以上の 2 語に分ける。 */
-  const splitIntoKnownWords = (word: string): string[] => {
+  /** 「要素非表示」を「要素」と「非表示」に分けるように、漢字の複合語を、どこかにある 2 文字以上の 2 語に分ける。 */
+  const splitIntoKanjiWords = (word: string): string[] => {
     const splits = Array.from(word.slice(1), (_, index) => [
       word.slice(0, index + 1),
       word.slice(index + 1),
     ]);
-    return (
-      splits.find((parts) => parts.every((part) => part.length > 1 && isKnownWord(part))) ?? []
-    );
+    const isKnownWord = (part: string) => part.length > 1 && scoreText(part).size > 0;
+    return splits.find((parts) => parts.every(isKnownWord)) ?? [];
   };
 
   /**
    * どこにもない単語の代わりに探す語を返す。
    * - 「レポト」: 「レポート」のように、長音だけが違う単語。
    * - 「取り消し」: 送り仮名の違う「取り消す」や「取消」に合う、「取り消」と「取消」。
-   * - 「変数名」: 前後の 2 文字の「変数」と「数名」。
-   * - 「ステップコピー」: どこかにある 2 語。
+   * - 「変数名」: 前後の 2 文字の「変数」と「数名」、間に助詞が入った「変数の名」など。
+   * - 「要素非表示」「コピーボタン」: 項目にある語に分けた「要素」と「非表示」、「コピー」と「ボタン」。
    */
   const toSimilarWords = (word: string): string[] => {
     if (STARTS_WITH_KATAKANA.test(word)) {
       const spelling = withoutLongVowels(word);
       const variants = [...getKatakanaWords()].filter((w) => withoutLongVowels(w) === spelling);
-      return variants.length > 0 && spelling.length >= 3 ? variants : splitIntoKnownWords(word);
+      return variants.length > 0 && spelling.length >= 3 ? variants : splitIntoKatakanaWords(word);
     }
     if (!KANJI_WORD.test(word)) {
       const stems = [word.replace(/\p{Script=Hiragana}+$/u, ''), word.replace(HIRAGANA, '')];
       return [...new Set(stems)].filter((stem) => KANJI.test(stem));
     }
-    return word.length === 3 ? [word.slice(0, 2), word.slice(1)] : splitIntoKnownWords(word);
+    if (word.length !== 3) return splitIntoKanjiWords(word);
+    const [first, second, third] = word;
+    const withParticle = ['の', 'を', 'が'].flatMap((particle) => [
+      first + particle + second + third,
+      first + second + particle + third,
+    ]);
+    return [first + second, second + third, ...withParticle];
   };
 
   const matchSimilarWord = (word: string): Matches => {
@@ -370,7 +402,7 @@ export function createSearchEngine(
       const names: string[] = [];
       for (const { 0: last, index } of phrases.slice(first)) {
         const name = query.slice(start, index + last.length);
-        const count = scoreSubstring(name, docs).size;
+        const count = scoreText(name).size;
         if (count === 0) break;
         const wordsInName = toContentWords(name);
         const isName = words.every(
@@ -395,7 +427,7 @@ export function createSearchEngine(
     let names: string[] = [];
 
     if (isJapanese) {
-      const scoresOfWords = new Map(words.map((word) => [word, scoreSubstring(word, docs)]));
+      const scoresOfWords = new Map(words.map((word) => [word, scoreText(word)]));
       const countOf = (word: string) => scoresOfWords.get(word)?.size ?? 0;
 
       for (const [word, scores] of scoresOfWords) {
@@ -405,7 +437,7 @@ export function createSearchEngine(
         );
       }
       for (const pair of toNeighborPairs(query, words)) {
-        const scores = scoreSubstring(pair.text, docs);
+        const scores = scoreText(pair.text);
         // 2 語の分と重ねて数えないように、珍しいほうの語を超える珍しさだけを加える。助詞は強調しないので、強調する語には入れない。
         const rarityOfWords = toRarity(Math.min(...pair.words.map(countOf)), docs.length);
         const rarity = toRarity(scores.size, docs.length) - rarityOfWords;

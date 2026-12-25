@@ -1,3 +1,4 @@
+import { readdir, readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -129,6 +130,54 @@ describe('日本語の検索', () => {
     assert.deepEqual(titles([heading('レスポンス')], 'サーバーレス'), []);
   });
 
+  it('カタカナの複合語は、項目に単独で現れない断片では探さない', () => {
+    const docs = [heading('ナビゲーションステップ'), heading('サブスクリプションプラン')];
+
+    assert.deepEqual(titles(docs, 'サブスクリプション'), ['サブスクリプションプラン']);
+    assert.deepEqual(titles(docs, 'マイグレーション'), []);
+  });
+
+  it('カタカナの複合語は、項目に単独で現れる語に分けて探す', () => {
+    const docs = [
+      ...headingsWith('テスト'),
+      heading('CSV を使ったテストのクローン'),
+      heading('マッピングを書いたファイルのアップロード'),
+    ];
+
+    for (const segmenter of [undefined, NO_SEGMENTER]) {
+      assert.equal(
+        titles(docs, 'テストクローン', { segmenter })[0],
+        'CSV を使ったテストのクローン'
+      );
+      assert.deepEqual(titles(docs, 'マッピングファイルアップロード', { segmenter }), [
+        'マッピングを書いたファイルのアップロード',
+      ]);
+    }
+    assert.deepEqual(titles([heading('タブの検証'), heading('テスト')], 'テストタブ').sort(), [
+      'タブの検証',
+      'テスト',
+    ]);
+  });
+
+  it('カタカナの複合語は、できるだけ短い語に分ける', () => {
+    const docs = [
+      heading('ファイルアップロードの検証'),
+      heading('マッピングファイルのアップロード'),
+      heading('ファイルのマッピング'),
+    ];
+
+    assert.equal(
+      titles(docs, 'マッピングファイルアップロード')[0],
+      'マッピングファイルのアップロード'
+    );
+  });
+
+  it('カタカナ 5 文字までの語は分けない', () => {
+    const docs = [heading('テストログの確認'), heading('テストの記録')];
+
+    assert.deepEqual(titles(docs, 'テストログ'), ['テストログの確認']);
+  });
+
   it('漢字 1 文字の動詞は、送り仮名の違う語に一致させない', () => {
     const docs = [heading('自動テスト'), heading('テストが動かない'), heading('動的な値')];
 
@@ -159,16 +208,23 @@ describe('日本語の検索', () => {
   });
 
   it('語の後に付けた数と、空白で区切った数は、検索に使う', () => {
-    const docs = [2, 3].flatMap((number) => [
+    const docs = [12, 13].flatMap((number) => [
       heading(`ステップ ${number} の検証`),
       heading(`EC${number} の設定`),
+      heading(`バージョン 1.${number} の変更`),
     ]);
 
-    assert.equal(titles(docs, '検証するステップ3の一覧')[0], 'ステップ 3 の検証');
-    for (const query of ['検証 3 ステップ', 'ステップ 3の一覧', 'ステップ 3を記録']) {
-      assert.equal(titles(docs, query)[0], 'ステップ 3 の検証', query);
+    for (const [query, title] of [
+      ['検証するステップ13の一覧', 'ステップ 13 の検証'],
+      ['検証 13 ステップ', 'ステップ 13 の検証'],
+      ['ステップ 13の一覧', 'ステップ 13 の検証'],
+      ['ステップ 13を記録', 'ステップ 13 の検証'],
+      ['ステップ13一覧', 'ステップ 13 の検証'],
+      ['EC13一覧', 'EC13 の設定'],
+      ['バージョン 1.13一覧', 'バージョン 1.13 の変更'],
+    ]) {
+      assert.equal(titles(docs, query)[0], title, query);
     }
-    assert.equal(titles(docs, 'EC3一覧')[0], 'EC3 の設定');
   });
 
   it('漢字 1 文字の名詞は、続く助詞の違いを無視する', () => {
@@ -217,6 +273,17 @@ describe('日本語の検索', () => {
     ]);
     assert.deepEqual(titles([...docs, heading('機能一覧')], '新機能'), ['機能一覧']);
     assert.deepEqual(titles(docs, '再実行'), ['テストの再実行']);
+  });
+
+  it('漢字 3 文字の語がどこにもなければ、間に助詞が入った語でも見つかる', () => {
+    const particles = ['の', 'を', 'が'];
+    for (const title of particles.flatMap((particle) => [
+      `値${particle}検証`,
+      `検証${particle}値`,
+    ])) {
+      const docs = [...headingsWith('検証'), heading(`一覧にある要素の${title}`)];
+      assert.equal(titles(docs, title.replace(/[のをが]/, ''))[0], `一覧にある要素の${title}`);
+    }
   });
 
   it('どこにもない漢字の語は、1 文字ずつに分けて探さない', () => {
@@ -271,6 +338,17 @@ describe('日本語の検索', () => {
 
     assert.deepEqual(titles(docs, 'ナビゲーション').sort(), ['キーワード', '説明文']);
     assert.deepEqual(titles(docs, 'Jenkins').sort(), ['キーワード', '説明文']);
+  });
+
+  it('全角の空白でも単語を区切る', () => {
+    const docs = [heading('テスト結果'), heading('結果を確認する'), heading('設定')];
+
+    assert.deepEqual(titles(docs, '結果\u3000確認'), titles(docs, '結果 確認'));
+    assert.deepEqual(titles(docs, 'テスト\u3000確認').sort(), ['テスト結果', '結果を確認する']);
+    assert.equal(
+      titles([...docs, heading('ローカル\u3000グリッド')], 'ローカルグリッド').length,
+      1
+    );
   });
 
   it('空白で区切った単語は、どれかを含めば出し、多く含む項目を先に出す', () => {
@@ -497,6 +575,19 @@ describe('日本語の検索', () => {
     );
   });
 
+  it('検索語の単語をすべて題名に含む項目を、検索語のまとまりだけを題名に含む項目より先に出す', () => {
+    const docs = [
+      ...headingsWith('パラメーター'),
+      heading('カスタムで使う検証のステップとパラメーターの一覧と、その詳しい説明'),
+      heading('カスタムステップの一覧'),
+    ];
+
+    assert.deepEqual(titles(docs, 'カスタムステップ パラメーター').slice(0, 2), [
+      'カスタムで使う検証のステップとパラメーターの一覧と、その詳しい説明',
+      'カスタムステップの一覧',
+    ]);
+  });
+
   it('1 語だけの題名は、検索語に含まれていても先に出さない', () => {
     const docs = [heading('テスト'), page('結果', { description: 'テストの共有' })];
 
@@ -586,7 +677,7 @@ describe('日本語の検索', () => {
   });
 
   it('ほかの単語が 3 倍以上の項目にあるまとまりだけを、見出しの名前として先に出す', () => {
-    const description = 'カスタムステップを使います';
+    const description = 'カスタムステップは、カスタムのステップです';
     const docsWith = (testimCount) => [
       heading('Testim', { description }),
       ...headingsWith('Testim', testimCount - 1),
@@ -728,10 +819,12 @@ describe('日本語の検索', () => {
       heading('キーの追加'),
     ];
 
-    assert.deepEqual(titles(docs, 'ショートカットキー'), [
-      'ショートカットキー',
-      'ショートカットの追加',
-    ]);
+    for (const segmenter of [undefined, NO_SEGMENTER]) {
+      assert.deepEqual(titles(docs, 'ショートカットキー', { segmenter }), [
+        'ショートカットキー',
+        'ショートカットの追加',
+      ]);
+    }
   });
 
   it('検索語をそのまま含む見出しを、単語を多く含むだけのページより先に出す', () => {
@@ -1101,7 +1194,7 @@ describe('Intl.Segmenter がないブラウザ', () => {
     ]);
   });
 
-  it('複合語は分けずに、そのまま含む項目を出す', () => {
+  it('分けられない複合語は、そのまま含む項目を出す', () => {
     const docs = [heading('テストデータファイルの管理'), heading('テストのファイル')];
 
     assert.deepEqual(titles(docs, 'テストデータファイル', { segmenter: NO_SEGMENTER }), [
@@ -1278,5 +1371,16 @@ describe('一致した語の強調', () => {
       { text: '設定ファイル', isMatch: false },
     ]);
     assert.deepEqual(splitByMatch('', ['api']), []);
+  });
+});
+
+describe('古いブラウザ', () => {
+  it('Safari 16.3 以前で検索ダイアログが動くように、正規表現の後読みを使わない', async () => {
+    const directory = new URL('../../src/components/search/', import.meta.url);
+    const files = await readdir(directory);
+    assert.ok(files.includes('searchEngine.ts'));
+    for (const file of files) {
+      assert.doesNotMatch(await readFile(new URL(file, directory), 'utf8'), /\(\?<[=!]/, file);
+    }
   });
 });

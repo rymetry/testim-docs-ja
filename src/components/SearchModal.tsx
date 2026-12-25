@@ -29,9 +29,14 @@ export default function SearchModal() {
   const { groups, flatResults, totalCount, selectedIndex, setSelectedIndex, searchError } =
     useSearchResults({ searchEngine, query, selectedCategory });
 
-  const navigateTo = useCallback((href: string) => {
-    window.location.href = href;
-  }, []);
+  /** 開いているページの見出しへは再読み込みせずに移動するので、先にダイアログを閉じる。 */
+  const navigateTo = useCallback(
+    (href: string) => {
+      closeModal();
+      window.location.href = href;
+    },
+    [closeModal]
+  );
 
   const { handleInputKeyDown } = useKeyboardNavigation({
     flatResults,

@@ -827,6 +827,7 @@ BASIC_AUTH_ENABLED=true npm run build && npm run test:ssr  # 認証付きビル�
 | `noto_sans_jp_vendor_assets.test.mjs`        | `public/fonts/noto-sans-jp/` (同梱フォントの出所と整合性)                           |
 | `remark_heading_ids.test.mjs`                | `src/lib/remark-heading-ids.mjs` (ID の生成)、公開済み見出しの維持、エラー名の一致  |
 | `search_engine.test.mjs`                     | `src/components/search/searchEngine.ts` (日本語と英語の検索、一致した語の強調)      |
+| `search_groups.test.mjs`                     | `src/components/search/groupResults.ts` (検索結果のページごとの並びと最初に選ぶ行)  |
 | `sidebar_external_links.test.mjs`            | `src/lib/sidebar-external-links.ts` (サイドバーの外部リンクの位置)                  |
 | `sidebar_ordering.test.mjs`                  | `src/lib/sidebar-ordering.ts` (並び順の一覧の解析と、各ページの `order` の順序)     |
 | `sync_detection_issues.test.mjs`             | `.github/scripts/sync-detection-issues.cjs` (Issue 同期。Phase 6.1 で扱う)          |
