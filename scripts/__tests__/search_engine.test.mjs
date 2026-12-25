@@ -571,9 +571,9 @@ describe('日本語の検索', () => {
     for (const query of ['テストｓ', 'テストｓｈ']) {
       assert.deepEqual(titles(docs, query), ['テストの保存'], query);
     }
-    for (const query of ['テストｔｓ', 'テストｋｙ']) {
+    for (const query of ['テストｔｓ', 'テストｋｙ', 'テストｋｗ']) {
       assert.deepEqual(
-        titles([...docs, heading('TS'), heading('KY')], query),
+        titles([...docs, heading('TS'), heading('KY'), heading('KW')], query),
         ['テストの保存'],
         query
       );
@@ -1840,6 +1840,19 @@ describe('一致した語の強調', () => {
     const [result] = createSearchEngine([heading('「〜回ループ」の設定')]).search('グループ', null);
 
     assert.equal(marked(result.title, result.terms), '「〜回[ループ]」の設定');
+  });
+
+  it('英単語が日本語とつながった題名でも、入力した英単語を強調する', () => {
+    const docs = [heading('Test Editorでモバイルテストを実行する手順')];
+
+    for (const query of ['Editor', 'Edit']) {
+      const [result] = createSearchEngine(docs).search(query, null);
+      assert.equal(
+        marked(result.title, result.terms),
+        'Test [Editor]でモバイルテストを実行する手順',
+        query
+      );
+    }
   });
 
   it('語末の長音も含めて強調する', () => {

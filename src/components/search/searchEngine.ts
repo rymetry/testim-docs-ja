@@ -253,14 +253,15 @@ function createIndex(docs: SearchDocument[], tokenize: (text: string) => string[
   return index;
 }
 
-/** words に一致した索引の語 term のうち、強調する部分を返す。「からの実行」なら「実行」、「回ループ」なら最も長い「ループ」。 */
+/** words に一致した索引の語 term のうち、強調する部分を返す。「Editor画面」なら「Editor」、「からの実行」なら「実行」。 */
 function toHighlightedText(term: string, words: string[]): string {
+  const typedWord = words.map((word) => word.toLowerCase()).find((word) => term.startsWith(word));
   // 「す」が「すべての要素」の先頭に一致したら、「す」だけを強調する。
-  const matched = words.find((word) => JAPANESE.test(word) && term.startsWith(word)) ?? term;
-  const [longest] = (matched.match(WORD) ?? [])
-    .filter((word) => !STOP_WORD.test(word))
-    .sort((left, right) => right.length - left.length);
-  return longest ?? matched;
+  const matched = typedWord && JAPANESE.test(typedWord) ? typedWord : term;
+  const contentWords = (matched.match(WORD) ?? []).filter((word) => !STOP_WORD.test(word));
+  // つづりが近いだけの「回ループ」は、短い「回」ではなく「ループ」を強調する。
+  if (!typedWord) contentWords.sort((left, right) => right.length - left.length);
+  return contentWords[0] ?? matched;
 }
 
 /** 単語の先頭か、つづりの近い単語（allowsTypo が false の単語は除く）に一致した項目を返す。 */
@@ -466,11 +467,10 @@ export function createSearchEngine(
    * - 「テストリト」: 「テストリトライ」に一致するので、打ち間違いとみなされず、「テストリスト」が漏れる。
    * - 「はじめ方」: 内容を表す単語がないので、ほかの単語と組み合わせると使われない。
    *
-   * 「について」のようなひらがなだけのまとまりと、「移行」で探せる「からの移行」は除く。
+   * 「移行」で探せる「からの移行」は除く。
    */
   const isSearchedAsChunk = (chunk: string) =>
     JAPANESE.test(chunk) &&
-    !STOP_WORD.test(chunk) &&
     (!STARTS_WITH_HIRAGANA.test(chunk) || toContentWords(chunk).length === 0);
 
   /** 「見る」のように、同じ漢字を含む項目でしか探せない単語。 */
@@ -581,25 +581,23 @@ export function createSearchEngine(
     // 英語だけの検索語は、単語で探した結果と同じになるので、まとまりでは探さない。
     const chunks = isJapanese ? (query.match(CHUNK) ?? []) : [];
     const matchesOfChunks = matchIndexedWords(chunks, chunkIndex);
+    /** 語が chunks と同じなら、同じ検索を繰り返さない。 */
+    const matchInChunks = (words: string[]) =>
+      words.join(' ') === chunks.join(' ') ? matchesOfChunks : matchIndexedWords(words, chunkIndex);
     const matchesOfAllWords = mergeMatches(matchesOfWords);
     const hasWordMatches = matchesOfAllWords.size > 0;
     // 「TestimLabs について」のように、どの単語もどこにもなければ、「について」のようなまとまりでも探す。
     const usedChunks = chunks.filter((chunk) =>
       hasWordMatches ? isSearchedAsChunk(chunk) : !ONLY_PARTICLE.test(chunk)
     );
-    const matchesOfUsedChunks =
-      // まとまりがすべて残れば、同じ検索を繰り返さない。
-      usedChunks.length === chunks.length
-        ? matchesOfChunks
-        : matchIndexedWords(usedChunks, chunkIndex);
     // 「テストのデバック」では、「テスト」と「デバッグ」を含む項目を先に出す。
     const matchesWithSimilarWords = mergeMatches([
       matchesOfAllWords,
-      matchIndexedWords(unmatchedWords, chunkIndex),
+      matchInChunks(unmatchedWords),
     ]);
     const matches: Matches = new Map([
-      // 「列から」とつづりの近い「から」だけに一致した項目は加えない。
-      ...[...matchesOfUsedChunks].filter(
+      // 「について」や、「列から」とつづりの近い「から」だけに一致した項目は加えない。
+      ...[...matchInChunks(usedChunks)].filter(
         ([, { terms }]) => !hasWordMatches || terms.some(isContentWord)
       ),
       ...matchesWithSimilarWords,
