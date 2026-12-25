@@ -527,6 +527,12 @@ describe('英語の検索', () => {
     }
   });
 
+  it('検索語が日本語とつながった題名より、単語として含む題名を先に出す', () => {
+    const docs = [heading('labIdオプション'), heading('Sealights labId')];
+
+    assert.deepEqual(titles(docs, 'labid'), ['Sealights labId', 'labIdオプション']);
+  });
+
   it('同じ単語を含む題名は、短い題名を先に出す', () => {
     const docs = [
       heading('Web の設定 一覧 表示'),
@@ -670,6 +676,13 @@ describe('一致した語の強調', () => {
     assert.equal(
       highlight('編集したテストを保存する', 'テストを保存'),
       '編集した[テストを保存]する'
+    );
+  });
+
+  it('検索語が何か所にあっても、すべて強調する', () => {
+    assert.equal(
+      highlight('バグレポートをバグトラッカーに接続する', 'バグ'),
+      '[バグ]レポートを[バグ]トラッカーに接続する'
     );
   });
 
