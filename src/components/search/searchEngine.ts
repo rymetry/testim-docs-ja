@@ -253,9 +253,9 @@ function createIndex(docs: SearchDocument[], tokenize: (text: string) => string[
   return index;
 }
 
-/** words に一致した索引の語 term のうち、強調する部分を返す。「Editor画面」なら「Editor」、「からの実行」なら「実行」。 */
+/** 小文字の words に一致した索引の語 term のうち、強調する部分を返す。「Editor画面」なら「Editor」、「からの実行」なら「実行」。 */
 function toHighlightedText(term: string, words: string[]): string {
-  const typedWord = words.map((word) => word.toLowerCase()).find((word) => term.startsWith(word));
+  const typedWord = words.find((word) => term.startsWith(word));
   // 「す」が「すべての要素」の先頭に一致したら、「す」だけを強調する。
   const matched = typedWord && JAPANESE.test(typedWord) ? typedWord : term;
   const contentWords = (matched.match(WORD) ?? []).filter((word) => !STOP_WORD.test(word));
@@ -275,8 +275,8 @@ function matchIndexedWords(
     fuzzy: (word) => allowsTypo(word) && 0.2,
     boost: BOOST,
   });
-  const rarities = words.map((word) => {
-    const queryTerm = word.toLowerCase();
+  const queryTermsOfWords = words.map((word) => word.toLowerCase());
+  const rarities = queryTermsOfWords.map((queryTerm) => {
     const matched = results.filter(({ queryTerms }) => queryTerms.includes(queryTerm));
     return { queryTerm, rarity: toRarity(matched.length, index.documentCount) };
   });
@@ -296,7 +296,7 @@ function matchIndexedWords(
       {
         rarity: sumRarity(queryTerms, terms),
         score,
-        terms: terms.map((term) => toHighlightedText(term, words)),
+        terms: terms.map((term) => toHighlightedText(term, queryTermsOfWords)),
       },
     ])
   );
@@ -581,9 +581,11 @@ export function createSearchEngine(
     // 英語だけの検索語は、単語で探した結果と同じになるので、まとまりでは探さない。
     const chunks = isJapanese ? (query.match(CHUNK) ?? []) : [];
     const matchesOfChunks = matchIndexedWords(chunks, chunkIndex);
-    /** 語が chunks と同じなら、同じ検索を繰り返さない。 */
-    const matchInChunks = (words: string[]) =>
-      words.join(' ') === chunks.join(' ') ? matchesOfChunks : matchIndexedWords(words, chunkIndex);
+    /** targets が chunks と同じなら、同じ検索を繰り返さない。 */
+    const matchInChunks = (targets: string[]) =>
+      targets.join(' ') === chunks.join(' ')
+        ? matchesOfChunks
+        : matchIndexedWords(targets, chunkIndex);
     const matchesOfAllWords = mergeMatches(matchesOfWords);
     const hasWordMatches = matchesOfAllWords.size > 0;
     // 「TestimLabs について」のように、どの単語もどこにもなければ、「について」のようなまとまりでも探す。
