@@ -571,6 +571,161 @@ test('検索インデックスとキーボード操作が機能する', async ({
   await expect(page).toHaveURL(/\/docs\/administration\/api-access\/?$/);
 });
 
+for (const { browser, removeSegmenter } of [
+  { browser: '標準のブラウザ', removeSegmenter: false },
+  { browser: 'Intl.Segmenter がないブラウザ', removeSegmenter: true },
+]) {
+  test(`見出しの途中にある日本語の単語で検索できる（${browser}）`, async ({ page }) => {
+    if (removeSegmenter) {
+      await page.addInitScript(() => Reflect.deleteProperty(Intl, 'Segmenter'));
+    }
+    await page.goto('/docs/overview/testim-overview');
+    expect(await page.evaluate(() => 'Segmenter' in Intl)).toBe(!removeSegmenter);
+
+    const searchInput = await openSearch(page);
+    for (const { word, title } of [
+      { word: '使い方', title: 'Testim の使い方を学ぶ' },
+      { word: '最適化', title: 'Fasten Your Seatbelts! Web テスト記録プロセスの最適化' },
+    ]) {
+      await searchInput.fill(word);
+      const result = page.getByRole('option').filter({ hasText: title });
+      await expect(result).toBeVisible();
+      await expect(result.locator('mark')).toHaveText([word]);
+    }
+  });
+}
+
+test('見出しを検索すると、ページの下に並んだその見出しが選ばれ、Enter で移動する', async ({
+  page,
+}) => {
+  await page.goto('/docs/overview/testim-overview');
+
+  const searchInput = await openSearch(page);
+  await searchInput.fill('設定');
+  await searchInput.press('ArrowUp');
+  await expect(page.getByRole('option').last()).toHaveAttribute('aria-selected', 'true');
+
+  await searchInput.fill('テストを記録する');
+  const selected = page.getByRole('option', { selected: true });
+  await expect(selected).toHaveText(/#テストを記録する$/);
+  const pageOption = page.getByRole('option').first();
+  await expect(pageOption).toHaveAttribute('aria-selected', 'false');
+  await expect(pageOption).toBeInViewport({ ratio: 1 });
+
+  await searchInput.press('Enter');
+  await expect(page).toHaveURL(/#/);
+  await expect(
+    page.getByRole('heading', { name: 'テストを記録する', exact: true })
+  ).toBeInViewport();
+});
+
+test('開いているページの見出しを検索して Enter を押すと、ダイアログが閉じて見出しが見える', async ({
+  page,
+}) => {
+  await page.goto('/docs/overview/testim-overview/enhanced-mode-mobile');
+  const dialog = page.getByRole('dialog', { name: 'ドキュメント検索' });
+  await page.getByRole('main').getByRole('link').first().focus();
+  await expect(async () => {
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(dialog).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+
+  const searchInput = dialog.getByRole('combobox', { name: '検索クエリ' });
+  await searchInput.fill('Enhanced mode の利点');
+  await expect(dialog.getByRole('option', { selected: true })).toHaveText(/#Enhanced mode の利点$/);
+  await searchInput.press('Enter');
+
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/enhanced-mode-mobile\/?#/);
+  await expect(page.getByRole('heading', { name: 'Enhanced mode の利点' })).toBeInViewport();
+});
+
+test('ほかのページの結果を開くときは、「戻る」で検索結果に戻れるように、ダイアログを閉じない', async ({
+  page,
+}) => {
+  await page.goto('/docs/overview/testim-overview');
+  // 204 を返すと、ブラウザは今のページに残る。
+  await page.route('**/docs/administration/api-access', (route) => route.fulfill({ status: 204 }));
+
+  const searchInput = await openSearch(page);
+  await searchInput.fill('REST API');
+  const request = page.waitForRequest('**/docs/administration/api-access');
+  await page.getByRole('option').filter({ hasText: 'Testim REST API' }).first().click();
+  await request;
+
+  await expect(searchInput).toHaveValue('REST API');
+  await expect(page.getByRole('option', { selected: true })).toBeVisible();
+});
+
+test('止まったマウスの下の行は、入力や矢印キーでは選ばれず、マウスを動かすかホイールを回すと選ばれる', async ({
+  page,
+}) => {
+  await page.goto('/docs/overview/testim-overview');
+  await page.mouse.move(640, 400);
+  await expect(async () => {
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+
+  const searchInput = page.getByRole('combobox', { name: '検索クエリ' });
+  const selected = page.getByRole('option', { selected: true });
+  const optionUnderMouse = page.locator('[role=option]:hover');
+  for (const useMouse of [
+    () => page.mouse.wheel(0, 100),
+    () => page.mouse.move(642, 400),
+    () => page.mouse.move(642, 402),
+  ]) {
+    // 空にすると Delete キーも送るので、別の語を入れて、入力だけで結果を変える。
+    await searchInput.fill('テスト');
+    await searchInput.fill('編集したテストを保存する');
+    await expect(selected).toHaveText(/#編集したテストを保存する$/);
+    // 止まったマウスの下で行が動いただけでも mousemove を送るブラウザの動作。
+    await optionUnderMouse.dispatchEvent('mousemove', { movementX: 0, movementY: 0 });
+    await expect(optionUnderMouse).toHaveAttribute('aria-selected', 'false');
+
+    await useMouse();
+    await expect(optionUnderMouse).toHaveAttribute('aria-selected', 'true');
+  }
+
+  const count = await page.getByRole('option').count();
+  const start = Number((await selected.getAttribute('id'))?.replace('search-result-', ''));
+  for (let step = 1; step < count; step += 1) {
+    await page.keyboard.press('ArrowDown');
+    await expect(selected).toHaveId(`search-result-${(start + step) % count}`);
+  }
+});
+
+test('先頭の結果にマウスを置いたまま、検索結果をスクロールできる', async ({ page }) => {
+  await page.goto('/docs/overview/testim-overview');
+
+  const searchInput = await openSearch(page);
+  await searchInput.fill('テストを保存する');
+  await page
+    .getByRole('option')
+    .first()
+    .hover({ position: { x: 100, y: 20 } });
+
+  const list = page.locator('div:has(> #search-listbox)');
+  const firstOption = page.getByRole('option').first();
+  await page.mouse.wheel(0, 100);
+  await expect(firstOption).toHaveAttribute('aria-selected', 'false');
+  await page.mouse.wheel(0, 100);
+  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(200);
+});
+
+test('カテゴリを選ぶと、そのカテゴリの検索結果だけを表示する', async ({ page }) => {
+  await page.goto('/docs/overview/testim-overview');
+
+  const searchInput = await openSearch(page);
+  await searchInput.fill('REST API');
+  const options = page.getByRole('option');
+  await expect(options.filter({ hasText: /^統合/ }).first()).toBeVisible();
+
+  await page.getByRole('button', { name: '管理者機能', exact: true }).click();
+  await expect(options.filter({ hasText: /^統合/ })).toHaveCount(0);
+  await expect(options.filter({ hasText: /^管理者機能Testim REST API/ })).toBeVisible();
+});
+
 test('モバイルのカテゴリナビゲーションからドキュメントへ遷移できる', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/docs/overview/testim-overview');

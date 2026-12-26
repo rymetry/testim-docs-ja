@@ -83,6 +83,20 @@ v expect "/件中 20件を表示$/.test(document.querySelector('[role=dialog] [a
 v proof search results
 ```
 
+- **日本語で探す。** 見出しの途中にある単語で見つかる。入力した文字列をそのまま含む箇所は助詞も
+  含めて 1 つに、それ以外は一致した単語だけが強調される。
+
+```bash
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "使い方"
+v expect "[...document.querySelectorAll('[role=option]')].some((option) => option.innerText.includes('Testim の使い方を学ぶ'))"
+v expect "[...document.querySelectorAll('[role=option] mark')].every((mark) => mark.textContent === '使い方')"
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "テストを保存する"
+v expect "[...document.querySelectorAll('[role=option]')].some((option) => option.innerText.includes('ステップ 5: テストを保存する'))"
+v expect "[...document.querySelectorAll('[role=option] mark')].every((mark) => /テスト|保存/.test(mark.textContent))"
+v proof search japanese
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "REST API"
+```
+
 - **カテゴリで絞り込む。** 表示されるカテゴリ名が `管理者機能` だけになり、`すべて` で元に戻る。
 
 ```bash
@@ -113,6 +127,19 @@ v pw press Enter
 v expect "location.pathname === '/docs/administration/api-access' && document.querySelector('main h1').innerText === 'Testim REST API'"
 ```
 
+- **見出しを探して Enter で開く。** 見出しと同じ文を入れると、ページの行の下に並んだその見出しが
+  最初から選ばれ、Enter でその見出しへ移動する。
+
+```bash
+v pw goto /docs/overview/testim-overview
+v pw press Control+k
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "テスト結果の確認"
+v expect "document.querySelector('[role=option][aria-selected=true]')?.innerText.endsWith('テスト結果の確認')"
+v proof search heading-selected
+v pw press Enter
+v expect "decodeURIComponent(location.hash) === '#テスト結果の確認'"
+```
+
 - **マウスで選ぶ。** ページの結果をクリックすると、そのページが開く。
 
 ```bash
@@ -138,12 +165,24 @@ v expect "(() => { const top = document.getElementById('api-キーの使用').ge
 v proof search heading-result
 ```
 
+- **開いているページの見出しを開く。** ページを読み込み直さずに移動するので、ダイアログが閉じ、見出しが画面内に入る。
+
+```bash
+v pw goto /docs/administration/api-access
+v pw press Control+k
+v pw fill "getByRole('combobox', { name: '検索クエリ' })" "API キーの使用"
+v pw click "getByRole('option', { name: 'Testim REST API # API キーの使用' })"
+v expect "decodeURIComponent(location.hash) === '#api-キーの使用'"
+v expect "document.querySelector('[role=dialog]') === null"
+v expect "(() => { const top = document.getElementById('api-キーの使用').getBoundingClientRect().top; return top >= document.querySelector('header').getBoundingClientRect().bottom && top < innerHeight; })()"
+v proof search heading-same-page
+```
+
 ## Gotchas
 
 - ダイアログを開いている間、検索ボタンは DOM から消える。ボタンを押し直す前に閉じる。
-- 既知の不具合が 2 件あり、手順に含めていない。直したら手順に加える。
+- 既知の不具合が 1 件あり、手順に含めていない。直したら手順に加える。
   - 背景をクリックしても、ヘッダーの範囲以外では閉じない。
-  - 表示中のページの見出しを結果から開くと、ダイアログが閉じずに見出しを覆う。
 - 検索対象は title・description・keywords と見出しだけ。本文の語では一致しないので、本文を編集しても
   結果は変わらない。
 - あいまい一致が効くため、短い語や実在語に近い語では 0 件にならない。0 件の確認には `zzzzqqqq` を使う。

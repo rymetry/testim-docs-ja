@@ -9,6 +9,7 @@ updated: '2025-09-22'
 sourceUrl: 'https://docs.tricentis.com/testim/content/running-tests/base-url.htm'
 keywords:
   - ベース URL
+  - Base URL
   - URL オーバーライド
   - 環境切り替え
   - ナビゲーションステップ

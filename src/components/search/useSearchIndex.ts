@@ -1,16 +1,16 @@
-/** モーダル表示時に `/api/search.json` から MiniSearch index を遅延ロードする hook。 */
+/** モーダル表示時に `/api/search.json` を読み込み、検索エンジンを用意する hook。 */
 import { useEffect, useRef, useState } from 'react';
-import MiniSearch from 'minisearch';
-import type { IndexedSearchDocument, SearchDocument, SearchIndexState } from './types';
+import { createSearchEngine } from './searchEngine';
+import type { SearchDocument, SearchEngine, SearchIndexState } from './types';
 
 export function useSearchIndex(isOpen: boolean): SearchIndexState {
-  const [miniSearch, setMiniSearch] = useState<MiniSearch<IndexedSearchDocument> | null>(null);
+  const [searchEngine, setSearchEngine] = useState<SearchEngine | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
   const [indexStatus, setIndexStatus] = useState<SearchIndexState['indexStatus']>('idle');
   const loadControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (!isOpen || miniSearch || loadControllerRef.current) return;
+    if (!isOpen || searchEngine || loadControllerRef.current) return;
 
     const controller = new AbortController();
     loadControllerRef.current = controller;
@@ -24,40 +24,13 @@ export function useSearchIndex(isOpen: boolean): SearchIndexState {
         }
 
         const docs: SearchDocument[] = await response.json();
-        const nextMiniSearch = new MiniSearch<IndexedSearchDocument>({
-          fields: ['title', 'description', 'keywords'],
-          storeFields: [
-            'type',
-            'title',
-            'slug',
-            'description',
-            'category',
-            'parentTitle',
-            'headingSlug',
-          ],
-          searchOptions: {
-            boost: { title: 3, description: 2, keywords: 2 },
-            fuzzy: 0.2,
-            prefix: true,
-            combineWith: 'OR',
-          },
-        });
-
-        nextMiniSearch.addAll(
-          docs.map((doc) => ({
-            ...doc,
-            keywords: Array.isArray(doc.keywords) ? doc.keywords.join(' ') : '',
-          }))
-        );
-
-        setMiniSearch(nextMiniSearch);
+        setSearchEngine(createSearchEngine(docs));
         setIndexStatus('ready');
         setCategories(
           [...new Set(docs.filter((doc) => doc.type === 'page').map((doc) => doc.category))].sort()
         );
       } catch (error) {
-        const isAbort =
-          error instanceof DOMException && error.name === 'AbortError';
+        const isAbort = error instanceof DOMException && error.name === 'AbortError';
         if (!isAbort) {
           console.error('Failed to load search index:', error);
           setIndexStatus('error');
@@ -77,7 +50,7 @@ export function useSearchIndex(isOpen: boolean): SearchIndexState {
         loadControllerRef.current = null;
       }
     };
-  }, [isOpen, miniSearch]);
+  }, [isOpen, searchEngine]);
 
-  return { miniSearch, categories, indexStatus };
+  return { searchEngine, categories, indexStatus };
 }

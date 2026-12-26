@@ -1,43 +1,30 @@
 /** 検索結果をグループ表示し、ヒット語の強調と状態表示を行う。 */
-import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import type { ReactNode } from 'react';
+import { splitByMatch } from './searchEngine';
 import type { ResultGroup, SearchIndexStatus, SearchResult } from './types';
 
 type SearchResultListProps = {
   flatResults: SearchResult[];
   groups: ResultGroup[];
   indexStatus: SearchIndexStatus;
+  onHover: (index: number) => void;
   onNavigate: (href: string) => void;
   query: string;
   searchError: boolean;
   selectedIndex: number;
-  setSelectedIndex: Dispatch<SetStateAction<number>>;
   totalCount: number;
 };
 
-/** ヒット語ごとに text を分割し、一致箇所を `<mark>` で包む。2 文字未満は過剰反応を避けるため無視する。 */
+/** text のうち、検索で一致した箇所を `<mark>` で包む。 */
 function highlightText(text: string, terms: string[]): ReactNode {
-  if (!text) return text;
-  const safeTerms = [...terms.filter((term) => term.length >= 2)].sort(
-    (left, right) => right.length - left.length
-  );
-  if (!safeTerms.length) return text;
-
-  const escapedTerms = safeTerms.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const pattern = new RegExp(`(${escapedTerms.join('|')})`, 'gi');
-  const parts = text.split(pattern);
-
-  return (
-    <>
-      {parts.map((part, index) =>
-        index % 2 === 1 ? (
-          <mark key={`${index}-${part}`} className="rounded bg-yellow-200 px-0.5 text-yellow-900">
-            {part}
-          </mark>
-        ) : (
-          part
-        )
-      )}
-    </>
+  return splitByMatch(text, terms).map((part, index) =>
+    part.isMatch ? (
+      <mark key={index} className="rounded bg-yellow-200 px-0.5 text-yellow-900">
+        {part.text}
+      </mark>
+    ) : (
+      part.text
+    )
   );
 }
 
@@ -45,11 +32,11 @@ export function SearchResultList({
   flatResults,
   groups,
   indexStatus,
+  onHover,
   onNavigate,
   query,
   searchError,
   selectedIndex,
-  setSelectedIndex,
   totalCount,
 }: SearchResultListProps) {
   return (
@@ -153,7 +140,8 @@ export function SearchResultList({
                             ? 'border-l-4 border-blue-500 bg-blue-50'
                             : 'border-l-4 border-transparent hover:bg-slate-50'
                         }`}
-                        onMouseEnter={() => setSelectedIndex(flatIndex)}
+                        onMouseEnter={() => onHover(flatIndex)}
+                        onMouseMove={() => onHover(flatIndex)}
                         onClick={() => onNavigate(`/docs/${result.slug}`)}
                       >
                         <div className="flex items-center gap-2">
@@ -184,7 +172,8 @@ export function SearchResultList({
                           ? 'border-l-4 border-blue-500 bg-blue-50'
                           : 'border-l-4 border-transparent hover:bg-slate-50'
                       }`}
-                      onMouseEnter={() => setSelectedIndex(flatIndex)}
+                      onMouseEnter={() => onHover(flatIndex)}
+                      onMouseMove={() => onHover(flatIndex)}
                       onClick={() => onNavigate(`/docs/${heading.slug}#${heading.headingSlug}`)}
                     >
                       <span className="shrink-0 text-xs text-slate-600">{heading.parentTitle}</span>

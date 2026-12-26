@@ -1,59 +1,48 @@
-/** 読み込み済み index に対して MiniSearch query を実行し、結果 state を組み立てる hook。 */
-import { useEffect, useMemo, useState } from 'react';
-import type MiniSearch from 'minisearch';
-import type { IndexedSearchDocument, SearchResult } from './types';
+/** 読み込み済みの検索エンジンで検索し、結果 state を組み立てる hook。 */
+import { useMemo, useState } from 'react';
+import { groupSearchResults } from './groupResults';
+import type { SearchEngine, SearchResult } from './types';
 
-function isValidType(value: unknown): value is 'page' | 'heading' {
-  return value === 'page' || value === 'heading';
-}
+const MAX_VISIBLE_RESULTS = 20;
 
 type UseSearchResultsOptions = {
-  miniSearch: MiniSearch<IndexedSearchDocument> | null;
+  searchEngine: SearchEngine | null;
   query: string;
   selectedCategory: string | null;
 };
 
-export function useSearchResults({ miniSearch, query, selectedCategory }: UseSearchResultsOptions) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
-
+export function useSearchResults({
+  searchEngine,
+  query,
+  selectedCategory,
+}: UseSearchResultsOptions) {
   const { results, totalCount, searchError } = useMemo(() => {
-    if (!miniSearch || !query.trim()) {
+    if (!searchEngine || !query.trim()) {
       return { results: [] as SearchResult[], totalCount: 0, searchError: false };
     }
 
     try {
-      const searchResults = miniSearch.search(query, {
-        fuzzy: 0.2,
-        prefix: true,
-        filter: selectedCategory ? (result) => result.category === selectedCategory : undefined,
-      });
-
-      const validResults = searchResults.filter((result) => isValidType(result.type));
-
-      const formattedResults: SearchResult[] = validResults.slice(0, 20).map((result) => ({
-        id: result.id,
-        type: result.type as 'page' | 'heading',
-        title: String(result.title ?? ''),
-        slug: String(result.slug ?? ''),
-        description: String(result.description ?? ''),
-        category: String(result.category ?? ''),
-        score: result.score,
-        terms: result.terms,
-        parentTitle: String(result.parentTitle ?? ''),
-        headingSlug: String(result.headingSlug ?? ''),
-      }));
-
-      return { results: formattedResults, totalCount: validResults.length, searchError: false };
+      const matches = searchEngine.search(query, selectedCategory);
+      return {
+        results: matches.slice(0, MAX_VISIBLE_RESULTS),
+        totalCount: matches.length,
+        searchError: false,
+      };
     } catch (error) {
       console.error('Search error:', error);
       return { results: [] as SearchResult[], totalCount: 0, searchError: true };
     }
-  }, [miniSearch, query, selectedCategory]);
+  }, [searchEngine, query, selectedCategory]);
 
-  // 結果が変わったら選択位置を先頭に戻す。
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [results]);
+  const { groups, flatResults, bestIndex } = useMemo(() => groupSearchResults(results), [results]);
 
-  return { results, totalCount, selectedIndex, setSelectedIndex, searchError };
+  // 結果が変わったら、最も関連度の高い項目を選び直す。前の選択位置で一覧がスクロールしないように、effect ではなく描画中に変える。
+  const [selectedIndex, setSelectedIndex] = useState(bestIndex);
+  const [previousResults, setPreviousResults] = useState(flatResults);
+  if (flatResults !== previousResults) {
+    setPreviousResults(flatResults);
+    setSelectedIndex(bestIndex);
+  }
+
+  return { groups, flatResults, totalCount, selectedIndex, setSelectedIndex, searchError };
 }
