@@ -581,6 +581,29 @@ describe('日本語の検索', () => {
     assert.deepEqual(titles(docs, 'ｓ'), []);
   });
 
+  it('ひらがなの後に半角で現れる、入力の途中の子音も、検索に使わない', () => {
+    const docs = ['テストの保存', '変数の設定', 'SMS の検証', 'Shared Step', 'TS', 'Next'];
+
+    for (const query of ['保存のs', '保存のsh', '保存のts']) {
+      assert.deepEqual(
+        titles(
+          docs.map((title) => heading(title)),
+          query
+        ),
+        ['テストの保存'],
+        query
+      );
+    }
+  });
+
+  it('ひらがな以外の後にある半角の 1 文字と、半角の英単語は、入力の途中の子音とみなさない', () => {
+    const docs = ['変数の設定', 'X 座標', 'JS'].map((title) => heading(title));
+
+    assert.ok(titles(docs, '変数x').includes('X 座標'));
+    assert.ok(titles(docs, '変数のjs').includes('JS'));
+    assert.deepEqual(titles(docs, 'x'), ['X 座標']);
+  });
+
   it('末尾にある 2 文字の全角の英単語は、入力の途中の子音とみなさない', () => {
     const docs = ['CI', 'ID', 'JS'].map((word) => heading(`${word} の設定`));
 
@@ -1584,6 +1607,12 @@ describe('空白と記号で区切った語の一致', () => {
     assert.equal(titles(docs, 'Testim Mobile の').indexOf(target), 1);
   });
 
+  it('日本語の検索語に含まれる英単語も、混ぜる順番を決めるときに使う', () => {
+    const docs = [...headingsWith('ローカルテストを CLI で実行', 12), heading('CLI の管理')];
+
+    assert.equal(titles(docs, 'CLI テスト').indexOf('CLI の管理'), 1);
+  });
+
   it('先頭の項目は変えない', () => {
     const [first] = titles(docs, 'Testim へようこそ');
     assert.match(first, /^Testim の項目/);
@@ -1603,18 +1632,19 @@ describe('単語の一致だけでは漏れる項目', () => {
     assert.deepEqual(titles(docs, 'テストリト'), ['テストリトライの設定', 'テストリスト']);
   });
 
-  it('つづりが近いだけの項目を、検索語の単語を含む項目より先に出さない', () => {
-    const docs = [
-      'テストの停止、一時停止、デバッグ',
-      'テストへのラベルの追加と削除',
-      'テストを別のフォルダーに移動する',
-      'テストの依存関係と順序',
-      ...['ホスト', '要素の検証', 'グループ', 'ループ', '条件', '変数'],
-    ].map((title) => heading(title));
-    const results = titles(docs, 'テスト メモ');
+  it('項目にある単語では、つづりが近いだけの項目を出さない', () => {
+    const docs = ['リストの表示', 'ホスト', 'テストの停止'].map((title) => heading(title));
 
-    assert.match(results[0], /^テスト/);
-    assert.ok(results.includes('ホスト'));
+    assert.deepEqual(titles(docs, 'リスト'), ['リストの表示']);
+    assert.deepEqual(titles(docs, 'リスト メモ'), ['リストの表示']);
+  });
+
+  it('打ち間違えた語につづりが近いだけの項目を、検索語の単語を含む項目より先に出さない', () => {
+    const docs = [...headingsWith('自動テストリトライ', 5), heading('テストリスト')];
+    const results = titles(docs, 'テストリト メモ');
+
+    assert.match(results[0], /^自動テストリトライ/);
+    assert.ok(results.includes('テストリスト'));
   });
 
   it('どこにもない短い単語につづりが近いだけの項目を、検索語の単語を含む項目より先に出さない', () => {
@@ -1666,6 +1696,7 @@ describe('単語の一致だけでは漏れる項目', () => {
 
     assert.deepEqual(titles(docs, 'Testim について'), ['Testim の設定']);
     assert.deepEqual(titles(docs, 'Testim からの移行'), ['Testim の設定']);
+    assert.deepEqual(titles([...docs, heading('まとめ')], 'Testim まとめて'), ['Testim の設定']);
     assert.deepEqual(
       titles([heading('値の抽出'), heading('Testim から GitHub を開く')], '列から 値を抽出'),
       ['値の抽出']

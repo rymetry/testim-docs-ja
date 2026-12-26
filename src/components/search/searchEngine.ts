@@ -100,10 +100,13 @@ const findKanjiAffixes = (query: string): { kanji: string; word: string }[] => [
 const FULL_WIDTH = /[０-９Ａ-Ｚａ-ｚｦ-ﾟ]+/gu;
 /** 日本語の入力中に、かなになる前の子音として末尾に現れる「ｓ」や「ｓｈ」。「ｃｉ」や「ｊｓ」は英単語とみなす。 */
 const UNFINISHED_ROMAJI = /(^|[^Ａ-Ｚａ-ｚ])(?:[ｂ-ｄｆ-ｈｊ-ｎｐ-ｔｖ-ｚ][ｈｗｙ]?|ｔｓ)$/u;
+/** 半角のまま現れる、入力の途中の子音。「変数x」のような名前と区別できるように、ひらがなの後だけを対象にする。 */
+const UNFINISHED_HALF_WIDTH_ROMAJI = /(\p{Script=Hiragana})(?:[b-df-hj-np-tv-z][hwy]?|ts)$/u;
 
 const normalizeInput = (input: string) =>
   input
     .replace(UNFINISHED_ROMAJI, '$1')
+    .replace(UNFINISHED_HALF_WIDTH_ROMAJI, '$1')
     .replace(FULL_WIDTH, (characters) => characters.normalize('NFKC'));
 
 const withoutLastLongVowel = (text: string) => text.replace(LAST_LONG_VOWEL, '$1');
@@ -467,10 +470,12 @@ export function createSearchEngine(
    * - 「テストリト」: 「テストリトライ」に一致するので、打ち間違いとみなされず、「テストリスト」が漏れる。
    * - 「はじめ方」: 内容を表す単語がないので、ほかの単語と組み合わせると使われない。
    *
-   * 「移行」で探せる「からの移行」は除く。
+   * 「移行」で探せる「からの移行」、ひらがなだけの「まとめて」、項目にある単語の「リスト」は除く。
    */
   const isSearchedAsChunk = (chunk: string) =>
     JAPANESE.test(chunk) &&
+    !STOP_WORD.test(chunk) &&
+    !isKnownWord(chunk) &&
     (!STARTS_WITH_HIRAGANA.test(chunk) || toContentWords(chunk).length === 0);
 
   /** 「見る」のように、同じ漢字を含む項目でしか探せない単語。 */
@@ -619,7 +624,7 @@ export function createSearchEngine(
       })
       .sort(
         (left, right) =>
-          // 「テスト メモ」で、つづりが近いだけの「ホスト」を、「テスト」を含む項目より先に出さない。
+          // 「スロー テスト」で、つづりが近いだけの「Salesforce フロー」を、「テスト」を含む項目より先に出さない。
           Number(right.hasWord) - Number(left.hasWord) ||
           left.rank - right.rank ||
           toRelevance(right.match) - toRelevance(left.match)
