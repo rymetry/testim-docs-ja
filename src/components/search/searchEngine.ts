@@ -101,7 +101,7 @@ const FULL_WIDTH = /[０-９Ａ-Ｚａ-ｚｦ-ﾟ]+/gu;
 /** 日本語の入力中に、かなになる前の子音として末尾に現れる「ｓ」や「ｓｈ」。「ｃｉ」や「ｊｓ」は英単語とみなす。 */
 const UNFINISHED_ROMAJI = /(^|[^Ａ-Ｚａ-ｚ])(?:[ｂ-ｄｆ-ｈｊ-ｎｐ-ｔｖ-ｚ][ｈｗｙ]?|ｔｓ)$/u;
 /** 半角のまま現れる、入力の途中の子音。「変数x」のような名前と区別できるように、ひらがなの後だけを対象にする。 */
-const UNFINISHED_HALF_WIDTH_ROMAJI = /(\p{Script=Hiragana})(?:[b-df-hj-np-tv-z][hwy]?|ts)$/u;
+const UNFINISHED_HALF_WIDTH_ROMAJI = /(\p{Script=Hiragana}ー?)(?:[b-df-hj-np-tv-z][hwy]?|ts)$/u;
 
 const normalizeInput = (input: string) =>
   input

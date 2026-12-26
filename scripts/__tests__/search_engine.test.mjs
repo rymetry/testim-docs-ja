@@ -582,26 +582,24 @@ describe('日本語の検索', () => {
   });
 
   it('ひらがなの後に半角で現れる、入力の途中の子音も、検索に使わない', () => {
-    const docs = ['テストの保存', '変数の設定', 'SMS の検証', 'Shared Step', 'TS', 'Next'];
+    const consonants = [...'bcdfghjklmnpqrstvwxyz', 'sh', 'ky', 'ts'];
 
-    for (const query of ['保存のs', '保存のsh', '保存のts']) {
-      assert.deepEqual(
-        titles(
-          docs.map((title) => heading(title)),
-          query
-        ),
-        ['テストの保存'],
-        query
-      );
+    for (const consonant of consonants) {
+      const docs = [heading('テストの保存'), heading(`${consonant}1`)];
+
+      assert.deepEqual(titles(docs, `保存の${consonant}`), ['テストの保存'], consonant);
+      assert.deepEqual(titles(docs, `保存 れぽー${consonant}`), ['テストの保存'], consonant);
+      assert.deepEqual(titles(docs, `け${consonant}`), [], consonant);
     }
   });
 
-  it('ひらがな以外の後にある半角の 1 文字と、半角の英単語は、入力の途中の子音とみなさない', () => {
-    const docs = ['変数の設定', 'X 座標', 'JS'].map((title) => heading(title));
+  it('カタカナか漢字の後にある半角の 1 文字と、半角の英単語は、入力の途中の子音とみなさない', () => {
+    const docs = ['変数の設定', 'サーバー', 'X 座標', 'JS'].map((title) => heading(title));
 
-    assert.ok(titles(docs, '変数x').includes('X 座標'));
+    for (const query of ['x', '変数x', 'テストx', 'サーバーx']) {
+      assert.ok(titles(docs, query).includes('X 座標'), query);
+    }
     assert.ok(titles(docs, '変数のjs').includes('JS'));
-    assert.deepEqual(titles(docs, 'x'), ['X 座標']);
   });
 
   it('末尾にある 2 文字の全角の英単語は、入力の途中の子音とみなさない', () => {
@@ -1637,6 +1635,9 @@ describe('単語の一致だけでは漏れる項目', () => {
 
     assert.deepEqual(titles(docs, 'リスト'), ['リストの表示']);
     assert.deepEqual(titles(docs, 'リスト メモ'), ['リストの表示']);
+    assert.deepEqual(titles([heading('ログの有効化'), heading('無効化')], '有効化'), [
+      'ログの有効化',
+    ]);
   });
 
   it('打ち間違えた語につづりが近いだけの項目を、検索語の単語を含む項目より先に出さない', () => {
